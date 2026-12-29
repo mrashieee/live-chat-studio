@@ -689,12 +689,12 @@ void render_widget_content(cairo_t* cr, int pad, int top, int content_w, int bot
     } else if (widget_type == "goal") {
         double value = goal_widget_value();
         double fraction = widget_goal > 0.0 ? std::clamp(value / widget_goal, 0.0, 1.0) : 0.0;
-        char value_buf[64];
-        if (widget_counter_source == "superchat")
+        char value_buf[96];
+        if (widget_counter_source == "superchat") {
+            std::string cur = superchat_display_currency(counters.superchat_currency);
             std::snprintf(value_buf, sizeof(value_buf), "%s%.2f / %s%.0f",
-                          counters.superchat_currency.c_str(), value,
-                          counters.superchat_currency.c_str(), widget_goal);
-        else
+                          cur.c_str(), value, cur.c_str(), widget_goal);
+        } else
             std::snprintf(value_buf, sizeof(value_buf), "%.0f / %.0f", value, widget_goal);
         std::string value_text = inline_title ? inline_title_wrap(value_buf) : std::string(value_buf);
         int value_px = std::max(12, static_cast<int>(std::lround(font_size * 1.5)));

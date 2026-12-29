@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 import time
 import urllib.parse
 
@@ -285,8 +286,12 @@ def youtube_worker(url: str, sink, stop_event=None) -> None:
         try:
             video_id = resolve_youtube_video(session, url)
             if not video_id:
-                sink.system(
-                    "yt", f"Could not find a live video from: {url}", "yt-resolve"
+                # Being offline is normal; do not spam the overlay with system
+                # notices while waiting for the channel to go live.
+                print(
+                    f"[youtube] no active live stream for {url}; waiting",
+                    file=sys.stderr,
+                    flush=True,
                 )
                 time.sleep(15)
                 continue
@@ -303,10 +308,10 @@ def youtube_worker(url: str, sink, stop_event=None) -> None:
             client_version = ytcfg.get("INNERTUBE_CLIENT_VERSION") or "2.20260101.00.00"
             token = find_live_chat_token(data) if data else None
             if not token:
-                sink.system(
-                    "yt",
-                    f"No live chat found for video {video_id} (is it live?)",
-                    "yt-chat",
+                print(
+                    f"[youtube] no live chat found for video {video_id}; waiting",
+                    file=sys.stderr,
+                    flush=True,
                 )
                 time.sleep(15)
                 continue
@@ -364,5 +369,5 @@ def youtube_worker(url: str, sink, stop_event=None) -> None:
                 token = next_token
                 time.sleep(max(1.0, min(timeout_ms / 1000.0, 5.0)))
         except Exception as exc:  # noqa: BLE001
-            sink.system("yt", f"YouTube chat error: {exc}", "yt-error")
+            print(f"[youtube] chat error: {exc}", file=sys.stderr, flush=True)
             time.sleep(8)

@@ -303,24 +303,26 @@ void update_counter_set(StreamCounters& c, const ChatMessage& msg)
         std::string digits;
         bool dot = false;
         for (char ch : msg.badge) {
-            if (ch >= '0' && ch <= '9')
+            if (ch >= '0' && ch <= '9') {
                 digits.push_back(ch);
-            else if ((ch == '.' || ch == ',') && !digits.empty()) {
-                if (ch == '.' && !dot) {
-                    digits.push_back('.');
-                    dot = true;
-                }
-            } else if (!digits.empty())
+            } else if (ch == ',' ) {
+                continue;
+            } else if (ch == '.' && !digits.empty() && !dot) {
+                digits.push_back('.');
+                dot = true;
+            } else if (!digits.empty()) {
                 break;
+            } else if (!std::isspace(static_cast<unsigned char>(ch)) && ch != '-' && ch != '+') {
+                symbol.push_back(ch);
+            }
         }
         double amount = 0.0;
         try { amount = digits.empty() ? 0.0 : std::stod(digits); } catch (...) {}
-        if (msg.badge.find('$') != std::string::npos)
-            symbol = "$";
+        symbol = trim_copy(symbol);
+        if (!symbol.empty() && symbol.size() <= 8)
+            c.superchat_currency = symbol;
         c.superchat_count++;
         c.superchat_total += amount;
-        if (!symbol.empty())
-            c.superchat_currency = symbol;
     }
 }
 

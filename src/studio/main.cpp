@@ -53,6 +53,11 @@ static void setup_gsettings_env()
 
 int main(int argc, char** argv)
 {
+    // The default GTK GL/NGL renderer leaves tiny white speckle artifacts when
+    // switching pages inside the preferences stack on some Wayland/Mesa
+    // setups. Studio is a light settings UI, so prefer the Cairo renderer
+    // unless the user explicitly selected another renderer.
+    g_setenv("GSK_RENDERER", "cairo", FALSE);
     int out_argc = 1;
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--history") == 0 && i + 1 < argc) {

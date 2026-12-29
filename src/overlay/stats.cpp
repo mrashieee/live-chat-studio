@@ -48,13 +48,22 @@ static std::string format_count_value(long long all, long long session)
     return std::to_string(all);
 }
 
+std::string superchat_display_currency(const std::string& detected)
+{
+    std::string configured = trim_copy(superchat_currency_config);
+    if (!configured.empty())
+        return configured;
+    std::string fallback = trim_copy(detected);
+    return fallback.empty() ? std::string("$") : fallback;
+}
+
 static std::string format_money_value(const StreamCounters& all, const StreamCounters& session)
 {
-    char s_val[64], a_val[64];
-    std::snprintf(s_val, sizeof(s_val), "%s%.2f", session.superchat_currency.c_str(),
-                  session.superchat_total);
-    std::snprintf(a_val, sizeof(a_val), "%s%.2f", all.superchat_currency.c_str(),
-                  all.superchat_total);
+    char s_val[80], a_val[80];
+    std::string s_cur = superchat_display_currency(session.superchat_currency);
+    std::string a_cur = superchat_display_currency(all.superchat_currency);
+    std::snprintf(s_val, sizeof(s_val), "%s%.2f", s_cur.c_str(), session.superchat_total);
+    std::snprintf(a_val, sizeof(a_val), "%s%.2f", a_cur.c_str(), all.superchat_total);
     if (stats_counter_scope == "session")
         return s_val;
     if (stats_counter_scope == "both")
@@ -104,7 +113,7 @@ static void add_superchat_stat(std::vector<StatRow>& rows, const StreamCounters&
     if (goal > 0.0) {
         row.has_goal = true;
         row.fraction = std::clamp(selected_total / goal, 0.0, 1.0);
-        row.value += " / " + fmt_goal_number(goal);
+        row.value += " / " + superchat_display_currency(all.superchat_currency) + fmt_goal_number(goal);
     }
     rows.push_back(row);
 }

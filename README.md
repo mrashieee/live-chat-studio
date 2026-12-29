@@ -30,6 +30,8 @@ source under the MIT license.
   Subscribers, Gifted Memberships, Super Chats, Likes and Comments; Twitch
   and Kick track Subs, Gifts, Raids and Comments. Counters can show all-time,
   the current stream session, or both; sessions archive to `sessions.tsv`.
+  Super Chat totals and goals use the configurable `superchat_currency`
+  symbol/code (empty detects the symbol from badges).
 - **Overlay Maker widgets**: counter, stopwatch, static text, image/GIF
   (Media), countdown, clock, goal progress and recent-event ticker. Every
   widget is its own independent layer surface with saved position and state.
@@ -347,6 +349,9 @@ DESIGN.md                    Studio design contract and review checklist
   compositors the automatic first-output option is still available.
 - Changing the target output requires restarting overlays to recreate their
   layer surfaces.
+- Studio defaults to GTK's Cairo renderer (`GSK_RENDERER=cairo`) to avoid tiny
+  white speckle artifacts from the GL renderer on some Wayland/Mesa setups.
+  Export a different `GSK_RENDERER` before launching Studio to override it.
 - Alert TTS uses `spd-say`; alert sounds use `pw-play`, `paplay` or `mpv` when
   available.
 - Clipboard privacy and KDE/Noctalia integration live in the separate

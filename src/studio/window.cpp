@@ -81,6 +81,8 @@ void on_apply(GtkButton*, gpointer)
     const char* scope_values[] = {"all", "session", "both"};
     guint scope_idx = gtk_drop_down_get_selected(g_stats_scope);
     updates["stats_counter_scope"] = scope_values[scope_idx <= 2 ? scope_idx : 0];
+    updates["superchat_currency"] =
+        trim_copy(gtk_editable_get_text(GTK_EDITABLE(g_superchat_currency)));
     for (const auto& [plat, metrics] : g_stat_metric_uis) {
         for (const auto& m : metrics) {
             if (!m.show || !m.goal)
@@ -822,6 +824,12 @@ static AdwPreferencesPage* build_stats_page(const std::map<std::string, std::str
     std::string scope = cfg_str(kv, "stats_counter_scope", "all");
     gtk_drop_down_set_selected(g_stats_scope, scope == "session" ? 1 : scope == "both" ? 2 : 0);
     adw_preferences_group_add(stats_style, GTK_WIDGET(scope_row));
+    g_superchat_currency = ADW_ENTRY_ROW(adw_entry_row_new());
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(g_superchat_currency),
+        "Super Chat currency symbol or code (leave empty to detect, e.g. $, ₹, €, £)");
+    gtk_editable_set_text(GTK_EDITABLE(g_superchat_currency),
+                          cfg_str(kv, "superchat_currency", "").c_str());
+    adw_preferences_group_add(stats_style, GTK_WIDGET(g_superchat_currency));
     adw_preferences_page_add(page, stats_style);
 
     struct MetricSpec {
@@ -1208,6 +1216,7 @@ static void connect_all_dirty_signals()
     connect_spin(GTK_WIDGET(g_stats_scale));
     connect_spin(GTK_WIDGET(g_stats_opacity));
     connect_dropdown(GTK_WIDGET(g_stats_scope));
+    connect_entry(GTK_WIDGET(g_superchat_currency));
     for (const auto& [plat, metrics] : g_stat_metric_uis) {
         for (const auto& m : metrics) {
             if (m.show)
@@ -1424,6 +1433,7 @@ void build_main_window(GApplication* app)
         g_header_subtitle = nullptr;
         g_nav_list = nullptr;
         g_page_stack = nullptr;
+        g_superchat_currency = nullptr;
         g_chat_state_label = nullptr;
         g_alerts_state_label = nullptr;
         g_stats_state_label = nullptr;

@@ -22,6 +22,7 @@
 #include <sys/stat.h>
 #include <signal.h>
 #include <cstdlib>
+#include <cctype>
 #include <cerrno>
 #include <cmath>
 #include <cstdio>
@@ -182,6 +183,8 @@ inline double stats_superchat_goal = 0.0;
 inline double stats_likes_goal = 0.0;
 inline PlatformStatsConfig platform_stats_cfg[3]; // 0=YouTube, 1=Twitch, 2=Kick
 inline std::string stats_counter_scope = "all"; // all | session | both
+inline std::string superchat_currency_config; // empty = auto-detect from badges
+std::string superchat_display_currency(const std::string& detected);
 
 // Media overlay settings.
 inline std::string media_spec;
