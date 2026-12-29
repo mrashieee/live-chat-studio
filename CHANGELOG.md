@@ -74,6 +74,10 @@ use [Semantic Versioning](https://semver.org/).
 - Widget ticker/goal source labels show “Chats” while storing the legacy
   `comments` value.
 
+### Documentation
+
+- Added `AI_DISCLOSURE.md` and a README AI disclosure section.
+
 ### Licensing
 
 - Core project remains MIT. The optional OBS source plugin links libobs and is

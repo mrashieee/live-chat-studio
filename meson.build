@@ -162,7 +162,7 @@ install_data('data/icons/dev.rashix.LiveChatStudio.svg',
 install_data('data/icons/dev.rashix.LiveChatStudio.png',
   install_dir : join_paths(get_option('datadir'), 'icons', 'hicolor', '256x256', 'apps'))
 
-install_data(['README.md', 'CHANGELOG.md', 'CONTRIBUTING.md', 'DESIGN.md', 'LICENSE', 'NOTICE.md'],
+install_data(['README.md', 'CHANGELOG.md', 'CONTRIBUTING.md', 'DESIGN.md', 'LICENSE', 'NOTICE.md', 'AI_DISCLOSURE.md'],
   install_dir : join_paths(get_option('datadir'), 'doc', 'live-chat-overlay'))
 install_subdir('docs',
   install_dir : join_paths(get_option('datadir'), 'doc', 'live-chat-overlay'))

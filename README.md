@@ -373,6 +373,7 @@ research/                    dated competitor/UX research notes
 DESIGN.md                    Studio design contract and review checklist
 CHANGELOG.md                 release history
 NOTICE.md                    third-party / OBS license notice
+AI_DISCLOSURE.md             AI-assisted development disclosure
 LICENSES/                    GPL-2.0 text for the OBS plugin
 ```
 
@@ -391,7 +392,8 @@ See [CHANGELOG.md](CHANGELOG.md) for release history and
 - Run `./scripts/check.sh`; it runs Python backend tests in
   [tests/test_backend.py](tests/test_backend.py) and compiles the project.
 - Release history lives in [CHANGELOG.md](CHANGELOG.md); licensing details for
-  the OBS plugin are in [NOTICE.md](NOTICE.md).
+  the OBS plugin are in [NOTICE.md](NOTICE.md); AI-assisted development is
+  disclosed in [AI_DISCLOSURE.md](AI_DISCLOSURE.md).
 - Read [DESIGN.md](DESIGN.md) before changing Studio UI.
 - See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the process model and
   module responsibilities.
@@ -415,6 +417,15 @@ See [CHANGELOG.md](CHANGELOG.md) for release history and
   available.
 - Clipboard privacy and KDE/Noctalia integration live in the separate
   `rashix` NixOS configuration, not in this repository.
+
+## AI disclosure
+
+Substantial portions of the code, tests, documentation and packaging in this
+repository were written with AI coding assistance (OpenCode / DeepSeek) and
+reviewed, live-tested and directed by the maintainer. See
+[AI_DISCLOSURE.md](AI_DISCLOSURE.md) for details. AI-generated code can contain
+mistakes; run the checks and test on your compositor/OBS setup before relying on
+it for a stream.
 
 ## License
 
