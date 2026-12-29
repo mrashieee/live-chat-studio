@@ -40,7 +40,7 @@ Use libadwaita named colors and classes instead of hardcoded hex values:
 - Sidebar (`.navigation-sidebar`, 224 px): Live / Configure / Data sections.
 - Content: page heading + one-line description fixed above a scrolling
   `AdwPreferencesPage` (libadwaita clamp width keeps forms readable).
-- Persistent status bar at the bottom of the window.
+- No bottom status bar; the header shows live process count and Apply state.
 - One primary action visible at all times: Apply changes.
 
 ## Component inventory

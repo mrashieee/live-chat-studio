@@ -1390,23 +1390,6 @@ void build_main_window(GApplication* app)
             gtk_stack_set_visible_child_name(GTK_STACK(g_page_stack), name);
     }), nullptr);
 
-    // Persistent status bar.
-    GtkWidget* status_bar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
-    gtk_widget_add_css_class(status_bar, "status-bar");
-    GtkWidget* status_icon = gtk_image_new_from_icon_name("dialog-information-symbolic");
-    gtk_widget_set_valign(status_icon, GTK_ALIGN_CENTER);
-    GtkWidget* status_title = gtk_label_new("Last action");
-    gtk_widget_add_css_class(status_title, "status-bar-title");
-    g_status_label = gtk_label_new("Ready");
-    gtk_widget_add_css_class(g_status_label, "dim-label");
-    gtk_label_set_xalign(GTK_LABEL(g_status_label), 0.0f);
-    gtk_label_set_ellipsize(GTK_LABEL(g_status_label), PANGO_ELLIPSIZE_END);
-    gtk_widget_set_hexpand(g_status_label, TRUE);
-    gtk_box_append(GTK_BOX(status_bar), status_icon);
-    gtk_box_append(GTK_BOX(status_bar), status_title);
-    gtk_box_append(GTK_BOX(status_bar), g_status_label);
-    adw_toolbar_view_add_bottom_bar(toolbar, status_bar);
-
     adw_toolbar_view_set_content(toolbar, root);
     adw_application_window_set_content(win, GTK_WIDGET(toolbar));
 

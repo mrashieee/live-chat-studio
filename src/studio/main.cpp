@@ -26,9 +26,7 @@ static void load_studio_css()
         ".studio-sidebar { border-right: 1px solid alpha(@window_fg_color, 0.10); }\n"
         ".recent-card { padding: 12px 16px; border-radius: 12px;"
         " background-color: @card_bg_color; color: @card_fg_color; }\n"
-        ".recent-line { font-size: 0.95em; }\n"
-        ".status-bar { padding: 6px 16px; }\n"
-        ".status-bar-title { font-weight: 600; }\n");
+        ".recent-line { font-size: 0.95em; }\n");
     gtk_style_context_add_provider_for_display(gdk_display_get_default(),
                                                GTK_STYLE_PROVIDER(provider),
                                                GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);

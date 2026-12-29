@@ -162,8 +162,8 @@ How it works:
 
 The header has the master overlay switch (top-left, unlabeled), **Edit all**
 for placement mode, **Apply changes**, and a menu with **About** and **Open
-configuration folder**. A persistent status bar at the bottom shows the last
-action. Unsaved config edits show `Apply changes *` and are guarded on close.
+configuration folder**. Unsaved config edits show `Apply changes *` and are
+guarded on close.
 
 | Page | What you do there |
 | --- | --- |

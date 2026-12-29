@@ -125,7 +125,7 @@ Overlay sockets accept one short command per connection. Key commands:
 | `ui_helpers.cpp` | Reusable Adwaita rows/buttons, status pills, process controls, file picker helper |
 | `history.cpp` | History file decode, recent-activity helper and viewer windows |
 | `widgets.cpp` | Overlay Maker expander cards, immediate widget persistence/reload, widget process actions |
-| `window.cpp` | Studio shell (header, sidebar navigation, page stack, status bar), Overview, Surfaces, Channels, Chat, Alerts, Stats, Widgets, Data, Apply/reload, alert tests, export/import, About |
+| `window.cpp` | Studio shell (header, sidebar navigation, page stack), Overview, Surfaces, Channels, Chat, Alerts, Stats, Widgets, Data, Apply/reload, alert tests, export/import, About |
 
 Studio launches overlays and invokes CLI commands through the scripts in
 `bin/`, using `g_spawn_sync` / `g_spawn_async`. It performs no network access
