@@ -3,8 +3,8 @@
 A native Wayland overlay suite for streamers: unified live chat from **YouTube
 Live, Twitch and Kick**, animated event alerts, per-platform statistics, and a
 placeable widget builder — all drawn directly on your Wayland output as
-click-through layer-shell surfaces. No browser source, no OBS plugin, no
-account login.
+click-through layer-shell surfaces. Optional native OBS source plugin for
+camera-only scenes, no browser source, no account login.
 
 **Live Chat Studio** is the companion GTK4/libadwaita control room. It is a
 local desktop app that connects the channels, edits styles and widgets, and
