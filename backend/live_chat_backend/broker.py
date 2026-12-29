@@ -145,10 +145,24 @@ class Broker:
 
     def watch_config(self) -> None:
         last_links = self._links()
+        had_client = False
+        zero_since: float | None = None
         while self.running:
-            time.sleep(1.5)
+            time.sleep(1.0)
             if not self.running:
                 break
+            with self.clients_lock:
+                client_count = len(self.clients)
+            if client_count > 0:
+                had_client = True
+                zero_since = None
+            elif had_client:
+                if zero_since is None:
+                    zero_since = time.monotonic()
+                elif time.monotonic() - zero_since >= 8.0:
+                    print("[broker] no overlays connected; exiting", file=sys.stderr, flush=True)
+                    self.running = False
+                    break
             try:
                 mtime = self._mtime()
                 if mtime != self.config_mtime:
