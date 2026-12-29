@@ -76,7 +76,7 @@ with the platform logo only when that platform's link (`youtube_url`,
 
 | Platform code | Link | Metrics shown |
 | --- | --- | --- |
-| `yt` | `youtube_url` | Subs, Gifts, Super Chat, Likes, Comments |
+| `yt` | `youtube_url` | Subscribers, Gifted Memberships, Super Chat, Likes, Comments |
 | `tw` | `twitch_url` | Subs, Gifts, Raids, Comments |
 | `kk` | `kick_url` | Subs, Gifts, Raids, Comments |
 

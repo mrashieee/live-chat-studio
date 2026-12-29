@@ -500,16 +500,16 @@ static void build_stats_groups(AdwPreferencesPage* page, const std::map<std::str
     g_stat_group_yt = build_platform_group("yt", "YouTube statistics",
         "Visible only when a YouTube link is set. Rows appear in the overlay under the YouTube logo.",
         {
-            {"subs", "sub", "Subs and memberships", "stats_show_subs", "stats_sub_goal"},
-            {"gifts", "gift", "Gifted memberships", "stats_show_gifts", "stats_gift_goal"},
-            {"superchat", "superchat", "Super Chats and stickers", "stats_show_superchat", "stats_superchat_goal"},
-            {"likes", "likes", "Likes (live video)", "stats_show_likes", "stats_likes_goal"},
+            {"subs", "sub", "Subscribers", "stats_show_subs", "stats_sub_goal"},
+            {"gifts", "gift", "Gifted Memberships", "stats_show_gifts", "stats_gift_goal"},
+            {"superchat", "superchat", "Super Chats", "stats_show_superchat", "stats_superchat_goal"},
+            {"likes", "likes", "Likes", "stats_show_likes", "stats_likes_goal"},
             {"comments", "comments", "Comments", "stats_show_comments", "stats_comments_goal"},
         });
     std::vector<MetricSpec> twitch_kick_specs = {
-        {"subs", "sub", "Subs and resubs", "stats_show_subs", "stats_sub_goal"},
-        {"gifts", "gift", "Gifts and gift subs", "stats_show_gifts", "stats_gift_goal"},
-        {"raids", "raid", "Raids and hosts", "stats_show_raids", "stats_raid_goal"},
+        {"subs", "sub", "Subs", "stats_show_subs", "stats_sub_goal"},
+        {"gifts", "gift", "Gifts", "stats_show_gifts", "stats_gift_goal"},
+        {"raids", "raid", "Raids", "stats_show_raids", "stats_raid_goal"},
         {"comments", "comments", "Comments", "stats_show_comments", "stats_comments_goal"},
     };
     g_stat_group_tw = build_platform_group("tw", "Twitch statistics",

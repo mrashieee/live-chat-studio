@@ -118,10 +118,12 @@ static void build_platform_section(std::vector<StatRow>& rows, int idx)
     const StreamCounters& session = session_platform_counters[idx];
     std::vector<StatRow> metrics;
 
-    add_count_stat(metrics, pc.show_subs, "Subs", all.subs, session.subs,
-                   pc.sub_goal, 0.74, 0.58, 1.0);
-    add_count_stat(metrics, pc.show_gifts, "Gifts", all.gifts, session.gifts,
-                   pc.gift_goal, 0.84, 0.66, 1.0);
+    // Platform-specific naming: YouTube has Subscribers and Gifted Memberships;
+    // Twitch/Kick use Subs and Gifts.
+    add_count_stat(metrics, pc.show_subs, idx == 0 ? "Subscribers" : "Subs",
+                   all.subs, session.subs, pc.sub_goal, 0.74, 0.58, 1.0);
+    add_count_stat(metrics, pc.show_gifts, idx == 0 ? "Gifted Memberships" : "Gifts",
+                   all.gifts, session.gifts, pc.gift_goal, 0.84, 0.66, 1.0);
     if (idx != 0) {
         // Raids and hosts are Twitch/Kick events.
         add_count_stat(metrics, pc.show_raids, "Raids", all.raids, session.raids,
@@ -176,6 +178,7 @@ int stats_min_height()
     const int pad = std::max(8, static_cast<int>(std::lround(14.0 * scale)));
     const int gap = std::max(4, static_cast<int>(std::lround(8.0 * scale)));
     const int bar_h = std::max(4, static_cast<int>(std::lround(5.0 * scale)));
+    const int bar_gap = std::max(3, static_cast<int>(std::lround(4.0 * scale)));
     const int line_h = static_cast<int>(std::lround(font_size * 1.45));
     const int logo = stats_logo_size(font_size);
     int content = 0;
@@ -185,7 +188,7 @@ int stats_min_height()
         } else {
             content += line_h + gap;
             if (row.has_goal)
-                content += bar_h + gap / 2;
+                content += bar_gap + bar_h + gap / 2;
         }
     }
     // Reserve edit-mode controls so placement buttons are never clipped.
@@ -234,6 +237,7 @@ void draw_stats_content(cairo_t* cr, int pad, int top, int content_w, int bottom
     char font_name[32];
     std::snprintf(font_name, sizeof(font_name), "Sans %d", font_size);
     const int bar_h = std::max(4, static_cast<int>(std::lround(5.0 * scale)));
+    const int bar_gap = std::max(3, static_cast<int>(std::lround(4.0 * scale)));
     const int gap = std::max(4, static_cast<int>(std::lround(8.0 * scale)));
     const int line_h = static_cast<int>(std::lround(font_size * 1.45));
     const int logo = stats_logo_size(font_size);
@@ -256,7 +260,7 @@ void draw_stats_content(cairo_t* cr, int pad, int top, int content_w, int bottom
             y += needed;
             continue;
         }
-        int needed = line_h + (row.has_goal ? bar_h + gap / 2 : 0);
+        int needed = line_h + (row.has_goal ? bar_gap + bar_h + gap / 2 : 0);
         if (y + needed > bottom && y > top)
             break;
         draw_plain_text(cr, row.label, pad, y, content_w, font_name,
@@ -264,7 +268,8 @@ void draw_stats_content(cairo_t* cr, int pad, int top, int content_w, int bottom
         draw_plain_text_right(cr, row.value, pad, y, content_w, font_name,
                               row.r, row.g, row.b, 0.98, true);
         if (row.has_goal) {
-            int by = y + line_h - static_cast<int>(std::lround(2.0 * scale));
+            // Leave breathing room between the text baseline and progress bar.
+            int by = y + line_h + bar_gap;
             double bx = pad;
             double bw = content_w;
             rounded_rect(cr, bx, by, bw, bar_h, bar_h / 2.0);
@@ -277,7 +282,7 @@ void draw_stats_content(cairo_t* cr, int pad, int top, int content_w, int bottom
                 cairo_set_source_rgba(cr, row.r, row.g, row.b, 0.80);
                 cairo_fill(cr);
             }
-            y += bar_h + gap / 2;
+            y += bar_gap + bar_h + gap / 2;
         }
         y += line_h + gap;
     }

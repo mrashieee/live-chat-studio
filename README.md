@@ -26,10 +26,11 @@ packages are required.
   - Platform-separated sections for YouTube, Twitch and Kick, identified in the
     overlay by their logos. A section appears only while that platform's link
     is configured in Studio.
-  - YouTube: Subs, Gifts, Super Chat, Likes, Comments. Twitch/Kick: Subs, Gifts,
-    Raids, Comments. Each platform's counters have their own show switches and
-    goals; values with a goal display as `current / target` with a progress
-    bar. Likes come from the YouTube live watch page.
+  - YouTube: Subscribers, Gifted Memberships, Super Chat, Likes, Comments.
+    Twitch/Kick: Subs, Gifts, Raids, Comments. Each platform's counters have
+    their own show switches and goals; values with a goal display as
+    `current / target` with a progress bar. Likes come from the YouTube live
+    watch page.
   - Studio shows separate YouTube, Twitch and Kick statistics groups, shown or
     hidden as the corresponding link is present.
   - All-time totals, current stream session, or both. End a session to archive

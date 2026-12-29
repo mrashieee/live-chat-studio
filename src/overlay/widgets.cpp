@@ -696,7 +696,7 @@ void render_widget_content(cairo_t* cr, int pad, int top, int content_w, int bot
         std::snprintf(vfont, sizeof(vfont), "Sans %d", value_px);
         y += draw_widget_value_line(cr, value_text, x, y, w, vfont,
                                     0.98, 0.98, 1.0, 0.98, true, align_to_title);
-        y += std::max(2, static_cast<int>(std::lround(4.0 * scale)));
+        y += std::max(5, static_cast<int>(std::lround(6.0 * scale)));
         int bar_h = std::max(5, static_cast<int>(std::lround(8.0 * scale)));
         if (y + bar_h <= content_bottom) {
             rounded_rect(cr, x, y, w, bar_h, bar_h / 2.0);
