@@ -1,0 +1,590 @@
+#include "overlay.hpp"
+
+std::string trim_copy(const std::string& input)
+{
+    size_t a = input.find_first_not_of(" \t\r\n");
+    if (a == std::string::npos)
+        return "";
+    size_t b = input.find_last_not_of(" \t\r\n");
+    return input.substr(a, b - a + 1);
+}
+
+std::string fmt_num_plain(double v)
+{
+    char buf[64];
+    std::snprintf(buf, sizeof(buf), "%.2f", v);
+    return buf;
+}
+
+std::string read_text_file(const fs::path& path)
+{
+    std::ifstream in(path);
+    if (!in)
+        return "";
+    return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+}
+
+const char* mode_tag()
+{
+    if (alerts_mode)
+        return "alerts";
+    if (stats_mode)
+        return "stats";
+    if (media_mode)
+        return "media";
+    if (widget_mode)
+        return "widget";
+    return "overlay";
+}
+
+std::string geometry_filename()
+{
+    if (alerts_mode)
+        return "alerts-geometry.conf";
+    if (stats_mode)
+        return "stats-geometry.conf";
+    if (media_mode)
+        return "media-geometry.conf";
+    if (widget_mode)
+        return "widget-" + widget_id + "-geometry.conf";
+    return "geometry.conf";
+}
+
+int min_geom_w()
+{
+    if (alerts_mode)
+        return 260;
+    if (stats_mode)
+        return 240;
+    if (media_mode)
+        return 80;
+    if (widget_mode)
+        return 120;
+    return 220;
+}
+
+int min_geom_h()
+{
+    if (alerts_mode)
+        return 100;
+    if (stats_mode)
+        return 120;
+    if (media_mode)
+        return 80;
+    if (widget_mode)
+        return 60;
+    return 140;
+}
+
+fs::path config_dir()
+{
+    const char* xdg = std::getenv("XDG_CONFIG_HOME");
+    const char* home = std::getenv("HOME");
+    fs::path base = (xdg && *xdg) ? fs::path(xdg)
+                                 : fs::path(home && *home ? home : "/tmp") / ".config";
+    return base / "live-chat-overlay";
+}
+
+fs::path config_file() { return config_dir() / "config.conf"; }
+fs::path widgets_file() { return config_dir() / "widgets.conf"; }
+
+fs::path state_dir()
+{
+    const char* xdg = std::getenv("XDG_STATE_HOME");
+    const char* home = std::getenv("HOME");
+    fs::path base = (xdg && *xdg) ? fs::path(xdg)
+                                 : fs::path(home && *home ? home : "/tmp") / ".local" / "state";
+    return base / "live-chat-overlay";
+}
+
+fs::path cache_dir()
+{
+    const char* xdg = std::getenv("XDG_CACHE_HOME");
+    const char* home = std::getenv("HOME");
+    fs::path base = (xdg && *xdg) ? fs::path(xdg)
+                                 : fs::path(home && *home ? home : "/tmp") / ".cache";
+    return base / "live-chat-overlay";
+}
+
+fs::path counters_file() { return state_dir() / "counters.conf"; }
+fs::path session_file() { return state_dir() / "session.conf"; }
+fs::path sessions_archive_file() { return state_dir() / "sessions.tsv"; }
+fs::path widget_state_file() { return state_dir() / ("widget-" + widget_id + ".conf"); }
+
+std::vector<std::string> list_widget_ids()
+{
+    std::vector<std::string> ids;
+    std::ifstream in(widgets_file());
+    std::string line;
+    while (std::getline(in, line)) {
+        auto eq = line.find('=');
+        if (eq == std::string::npos)
+            continue;
+        if (trim_copy(line.substr(0, eq)) != "widgets")
+            continue;
+        std::string value = line.substr(eq + 1);
+        size_t pos = 0;
+        while (pos <= value.size()) {
+            size_t comma = value.find(',', pos);
+            std::string id = trim_copy(value.substr(
+                pos, comma == std::string::npos ? std::string::npos : comma - pos));
+            if (!id.empty() && std::find(ids.begin(), ids.end(), id) == ids.end())
+                ids.push_back(id);
+            if (comma == std::string::npos)
+                break;
+            pos = comma + 1;
+        }
+    }
+    return ids;
+}
+
+bool load_geometry()
+{
+    std::ifstream in(config_dir() / geometry_filename());
+    if (!in)
+        return false;
+    std::string line;
+    while (std::getline(in, line)) {
+        auto eq = line.find('=');
+        if (eq == std::string::npos)
+            continue;
+        std::string key = trim_copy(line.substr(0, eq));
+        std::string val = trim_copy(line.substr(eq + 1));
+        try {
+            int n = std::stoi(val);
+            if (key == "x") geom.x = n;
+            else if (key == "y") geom.y = n;
+            else if (key == "w") geom.w = n;
+            else if (key == "h") geom.h = n;
+        } catch (...) {
+        }
+    }
+    geom.w = std::max(geom.w, min_geom_w());
+    geom.h = std::max(geom.h, min_geom_h());
+    geom.x = std::max(geom.x, 0);
+    geom.y = std::max(geom.y, 0);
+    return true;
+}
+
+void save_geometry()
+{
+    std::error_code ec;
+    fs::create_directories(config_dir(), ec);
+    std::string out;
+    out += "x=" + std::to_string(geom.x) + "\n";
+    out += "y=" + std::to_string(geom.y) + "\n";
+    out += "w=" + std::to_string(geom.w) + "\n";
+    out += "h=" + std::to_string(geom.h) + "\n";
+    fs::path tmp = config_dir() / (geometry_filename() + ".tmp");
+    {
+        std::ofstream f(tmp);
+        f << out;
+    }
+    fs::rename(tmp, config_dir() / geometry_filename(), ec);
+}
+
+static void default_geometry()
+{
+    if (alerts_mode) {
+        geom.w = 500;
+        geom.h = 300;
+        geom.x = std::max(24, (output_w - geom.w) / 2);
+        geom.y = 90;
+    } else if (stats_mode) {
+        geom.w = 420;
+        geom.h = 240;
+        geom.x = std::max(24, output_w - geom.w - 24);
+        geom.y = 90;
+    } else if (media_mode) {
+        geom.w = 400;
+        geom.h = 300;
+        geom.x = std::max(24, output_w - geom.w - 24);
+        geom.y = std::max(24, output_h - geom.h - 60);
+    } else if (widget_mode) {
+        geom.w = 260;
+        geom.h = 110;
+        auto ids = list_widget_ids();
+        int idx = 0;
+        for (size_t i = 0; i < ids.size(); ++i) {
+            if (ids[i] == widget_id) {
+                idx = static_cast<int>(i);
+                break;
+            }
+        }
+        geom.x = 80 + (idx % 3) * 280;
+        geom.y = 120 + (idx / 3) * 140;
+    } else {
+        geom.w = 420;
+        geom.h = 560;
+        geom.x = std::max(24, output_w - geom.w - 24);
+        geom.y = 80;
+    }
+    geom.x = std::clamp(geom.x, 0, std::max(0, output_w - 60));
+    geom.y = std::clamp(geom.y, 0, std::max(0, output_h - 40));
+    geom.w = std::clamp(geom.w, min_geom_w(), std::max(min_geom_w(), output_w - geom.x));
+    geom.h = std::clamp(geom.h, min_geom_h(), std::max(min_geom_h(), output_h - geom.y));
+}
+
+void reset_geometry()
+{
+    std::error_code ec;
+    fs::remove(config_dir() / geometry_filename(), ec);
+    default_geometry();
+    save_geometry();
+    if (layer_surface) {
+        zwlr_layer_surface_v1_set_size(layer_surface, geom.w, geom.h);
+        zwlr_layer_surface_v1_set_margin(layer_surface, geom.y, 0, 0, geom.x);
+    }
+    std::fprintf(stderr, "[%s] geometry reset to %d,%d %dx%d\n", mode_tag(),
+                 geom.x, geom.y, geom.w, geom.h);
+    request_render();
+}
+
+void apply_geometry_defaults()
+{
+    default_geometry();
+    if (load_geometry()) {
+        geom.x = std::clamp(geom.x, 0, std::max(0, output_w - 60));
+        geom.y = std::clamp(geom.y, 0, std::max(0, output_h - 40));
+        geom.w = std::clamp(geom.w, min_geom_w(), std::max(min_geom_w(), output_w - geom.x));
+        geom.h = std::clamp(geom.h, min_geom_h(), std::max(min_geom_h(), output_h - geom.y));
+    }
+    save_geometry();
+}
+
+void ensure_config_exists()
+{
+    fs::path path = config_file();
+    if (fs::exists(path))
+        return;
+    std::error_code ec;
+    fs::create_directories(path.parent_path(), ec);
+    std::string out =
+        "youtube_url=\n"
+        "twitch_url=\n"
+        "kick_url=\n"
+        "font_size=13\n"
+        "scale=1.0\n"
+        "background_opacity=0.36\n"
+        "alerts_font_size=13\n"
+        "alerts_scale=1.0\n"
+        "alerts_background_opacity=0.36\n"
+        "alert_duration=8.0\n"
+        "alerts_youtube_color=#ffd15c\n"
+        "alerts_twitch_color=#cc9eff\n"
+        "alerts_kick_color=#53fc18\n"
+        "alert_show_superchat=true\n"
+        "alert_show_memberships=true\n"
+        "alert_show_subs=true\n"
+        "alert_show_gifts=true\n"
+        "alert_show_raids=true\n"
+        "alert_show_bits=true\n"
+        "alert_show_announcements=true\n"
+        "alert_image_superchat=\n"
+        "alert_image_sub=\n"
+        "alert_image_gift=\n"
+        "alert_image_raid=\n"
+        "alert_image_bits=\n"
+        "alert_sound_enabled=false\n"
+        "alert_sound_file=\n"
+        "alert_tts_enabled=false\n"
+        "alert_tts_template={platform} {badge} {author}: {text}\n"
+        "stats_font_size=13\n"
+        "stats_scale=1.0\n"
+        "stats_background_opacity=0.36\n"
+        "stats_counter_scope=all\n"
+        "stats_show_comments=true\n"
+        "stats_show_subs=true\n"
+        "stats_show_gifts=true\n"
+        "stats_show_raids=true\n"
+        "stats_show_superchat=true\n"
+        "stats_comments_goal=0\n"
+        "stats_sub_goal=0\n"
+        "stats_gift_goal=0\n"
+        "stats_raid_goal=0\n"
+        "stats_superchat_goal=0\n"
+        "media_path=\n"
+        "media_fit=contain\n"
+        "media_opacity=1.0\n"
+        "media_radius=0\n"
+        "media_text=\n"
+        "media_text_size=28\n"
+        "media_text_color=#ffffff\n"
+        "media_text_pos=bottom\n"
+        "output_name=\n";
+    std::ofstream f(path);
+    f << out;
+}
+
+bool parse_bool_value(const std::string& value, bool fallback)
+{
+    std::string v = value;
+    std::transform(v.begin(), v.end(), v.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (v == "1" || v == "true" || v == "yes" || v == "on")
+        return true;
+    if (v == "0" || v == "false" || v == "no" || v == "off")
+        return false;
+    return fallback;
+}
+
+bool parse_hex_color_value(const std::string& value, double& r, double& g, double& b)
+{
+    std::string v = trim_copy(value);
+    if (!v.empty() && v[0] == '#')
+        v.erase(0, 1);
+    if (v.size() != 6)
+        return false;
+    try {
+        unsigned long n = std::stoul(v, nullptr, 16);
+        r = static_cast<double>((n >> 16) & 0xff) / 255.0;
+        g = static_cast<double>((n >> 8) & 0xff) / 255.0;
+        b = static_cast<double>(n & 0xff) / 255.0;
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
+void apply_style_from_config()
+{
+    overlay_cfg = OverlayConfig{};
+    overlay_cfg.font_size = std::clamp(stats_font_size, 8.0, 64.0);
+    overlay_cfg.scale = std::clamp(stats_scale, 0.5, 3.0);
+    overlay_cfg.background_opacity = std::clamp(stats_background_opacity, 0.05, 1.0);
+    if (alerts_mode) {
+        overlay_cfg.font_size = std::clamp(alerts_font_size, 8.0, 64.0);
+        overlay_cfg.scale = std::clamp(alerts_scale, 0.5, 3.0);
+        overlay_cfg.background_opacity = std::clamp(alerts_background_opacity, 0.05, 1.0);
+    } else if (stats_mode) {
+        // already loaded above
+    } else if (widget_mode) {
+        overlay_cfg.font_size = std::clamp(widget_font_size, 8.0, 64.0);
+        overlay_cfg.scale = std::clamp(widget_scale, 0.5, 3.0);
+        overlay_cfg.background_opacity = std::clamp(widget_opacity, 0.05, 1.0);
+    } else {
+        overlay_cfg.font_size = std::clamp(chat_font_size, 8.0, 64.0);
+        overlay_cfg.scale = std::clamp(chat_scale, 0.5, 3.0);
+        overlay_cfg.background_opacity = std::clamp(chat_background_opacity, 0.05, 1.0);
+    }
+}
+
+void load_overlay_config()
+{
+    auto kv = std::map<std::string, std::string>{};
+    {
+        std::ifstream in(config_file());
+        std::string line;
+        while (std::getline(in, line)) {
+            auto eq = line.find('=');
+            if (eq == std::string::npos)
+                continue;
+            kv[trim_copy(line.substr(0, eq))] = trim_copy(line.substr(eq + 1));
+        }
+    }
+    auto get_str = [&](const std::string& key, const std::string& fallback) {
+        auto it = kv.find(key);
+        return it == kv.end() ? fallback : it->second;
+    };
+    auto get_dbl = [&](const std::string& key, double fallback) {
+        auto it = kv.find(key);
+        if (it == kv.end())
+            return fallback;
+        try { return std::stod(it->second); } catch (...) { return fallback; }
+    };
+    auto get_bool = [&](const std::string& key, bool fallback) {
+        auto it = kv.find(key);
+        return it == kv.end() ? fallback : parse_bool_value(it->second, fallback);
+    };
+
+    double chat_font = std::clamp(get_dbl("font_size", 13.0), 8.0, 64.0);
+    double chat_scale = std::clamp(get_dbl("scale", 1.0), 0.5, 3.0);
+    double chat_opacity = std::clamp(get_dbl("background_opacity", 0.36), 0.05, 1.0);
+    // Chat style is stored in overlay_cfg for chat mode in apply_style_from_config.
+    alerts_font_size = std::clamp(get_dbl("alerts_font_size", chat_font), 8.0, 64.0);
+    alerts_scale = std::clamp(get_dbl("alerts_scale", chat_scale), 0.5, 3.0);
+    alerts_background_opacity =
+        std::clamp(get_dbl("alerts_background_opacity", chat_opacity), 0.05, 1.0);
+    alert_duration_config = std::clamp(get_dbl("alert_duration", 8.0), 1.0, 300.0);
+    alert_duration_seconds = alert_duration_config;
+
+    double r, g, b;
+    if (parse_hex_color_value(get_str("alerts_youtube_color", "#ffd15c"), r, g, b)) {
+        alert_youtube_r = r; alert_youtube_g = g; alert_youtube_b = b;
+    }
+    if (parse_hex_color_value(get_str("alerts_twitch_color", "#cc9eff"), r, g, b)) {
+        alert_twitch_r = r; alert_twitch_g = g; alert_twitch_b = b;
+    }
+    if (parse_hex_color_value(get_str("alerts_kick_color", "#53fc18"), r, g, b)) {
+        alert_kick_r = r; alert_kick_g = g; alert_kick_b = b;
+    }
+    alert_show_superchat = get_bool("alert_show_superchat", true);
+    alert_show_memberships = get_bool("alert_show_memberships", true);
+    alert_show_subs = get_bool("alert_show_subs", true);
+    alert_show_gifts = get_bool("alert_show_gifts", true);
+    alert_show_raids = get_bool("alert_show_raids", true);
+    alert_show_bits = get_bool("alert_show_bits", true);
+    alert_show_announcements = get_bool("alert_show_announcements", true);
+    alert_image_superchat = get_str("alert_image_superchat", "");
+    alert_image_sub = get_str("alert_image_sub", "");
+    alert_image_gift = get_str("alert_image_gift", "");
+    alert_image_raid = get_str("alert_image_raid", "");
+    alert_image_bits = get_str("alert_image_bits", "");
+    alert_sound_enabled = get_bool("alert_sound_enabled", false);
+    alert_sound_file = get_str("alert_sound_file", "");
+    alert_tts_enabled = get_bool("alert_tts_enabled", false);
+    alert_tts_template = get_str("alert_tts_template", "{platform} {badge} {author}: {text}");
+
+    stats_font_size = std::clamp(get_dbl("stats_font_size", chat_font), 8.0, 64.0);
+    stats_scale = std::clamp(get_dbl("stats_scale", chat_scale), 0.5, 3.0);
+    stats_background_opacity =
+        std::clamp(get_dbl("stats_background_opacity", chat_opacity), 0.05, 1.0);
+    stats_counter_scope = get_str("stats_counter_scope", "all");
+    if (stats_counter_scope != "all" && stats_counter_scope != "session" &&
+        stats_counter_scope != "both")
+        stats_counter_scope = "all";
+    stats_show_comments = get_bool("stats_show_comments", true);
+    stats_show_subs = get_bool("stats_show_subs", true);
+    stats_show_gifts = get_bool("stats_show_gifts", true);
+    stats_show_raids = get_bool("stats_show_raids", true);
+    stats_show_superchat = get_bool("stats_show_superchat", true);
+    stats_comments_goal = std::max(0.0, get_dbl("stats_comments_goal", 0.0));
+    stats_sub_goal = std::max(0.0, get_dbl("stats_sub_goal", 0.0));
+    stats_gift_goal = std::max(0.0, get_dbl("stats_gift_goal", 0.0));
+    stats_raid_goal = std::max(0.0, get_dbl("stats_raid_goal", 0.0));
+    stats_superchat_goal = std::max(0.0, get_dbl("stats_superchat_goal", 0.0));
+
+    media_spec = get_str("media_path", "");
+    media_fit = get_str("media_fit", "contain");
+    if (media_fit != "contain" && media_fit != "cover" && media_fit != "stretch")
+        media_fit = "contain";
+    media_opacity = std::clamp(get_dbl("media_opacity", 1.0), 0.05, 1.0);
+    media_radius = std::clamp(get_dbl("media_radius", 0.0), 0.0, 400.0);
+    media_text = get_str("media_text", "");
+    media_text_size = std::clamp(get_dbl("media_text_size", 28.0), 8.0, 200.0);
+    if (parse_hex_color_value(get_str("media_text_color", "#ffffff"), r, g, b)) {
+        media_text_r = r; media_text_g = g; media_text_b = b;
+    }
+    media_text_pos = get_str("media_text_pos", "bottom");
+    if (media_text_pos != "top" && media_text_pos != "center" && media_text_pos != "bottom")
+        media_text_pos = "bottom";
+    output_name_config = get_str("output_name", "");
+
+    chat_font_size = chat_font;
+    chat_scale = chat_scale;
+    chat_background_opacity = chat_opacity;
+    apply_style_from_config();
+}
+
+void set_config_value(const std::string& key, const std::string& value)
+{
+    ensure_config_exists();
+    fs::path path = config_file();
+    std::vector<std::string> lines;
+    std::string line;
+    bool replaced = false;
+    {
+        std::ifstream in(path);
+        while (std::getline(in, line)) {
+            auto eq = line.find('=');
+            if (eq != std::string::npos && trim_copy(line.substr(0, eq)) == key) {
+                lines.push_back(key + "=" + value);
+                replaced = true;
+            } else {
+                lines.push_back(line);
+            }
+        }
+    }
+    if (!replaced)
+        lines.push_back(key + "=" + value);
+    fs::path tmp = path;
+    tmp += ".tmp";
+    {
+        std::ofstream out(tmp);
+        for (const auto& l : lines)
+            out << l << "\n";
+    }
+    std::error_code ec;
+    fs::rename(tmp, path, ec);
+}
+
+int close_button_size()
+{
+    return std::max(20, static_cast<int>(std::lround(24.0 * overlay_cfg.scale)));
+}
+
+int close_button_margin()
+{
+    return std::max(6, static_cast<int>(std::lround(10.0 * overlay_cfg.scale)));
+}
+
+double button_gap()
+{
+    return std::max(4.0, static_cast<double>(std::lround(6.0 * overlay_cfg.scale)));
+}
+
+ButtonRect close_button_rect()
+{
+    int size = close_button_size();
+    int margin = close_button_margin();
+    return {geom.w - margin - size, static_cast<double>(margin),
+            static_cast<double>(size), static_cast<double>(size)};
+}
+
+ButtonRect opacity_plus_rect()
+{
+    ButtonRect c = close_button_rect();
+    return {c.x - button_gap() - c.w, c.y, c.w, c.h};
+}
+
+ButtonRect opacity_minus_rect()
+{
+    ButtonRect p = opacity_plus_rect();
+    return {p.x - button_gap() - p.w, p.y, p.w, p.h};
+}
+
+bool point_in_rect(int x, int y, const ButtonRect& r)
+{
+    return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+}
+
+void adjust_background_opacity(double delta)
+{
+    if (media_mode) {
+        media_opacity = std::clamp(media_opacity + delta, 0.05, 1.0);
+        set_config_value("media_opacity", fmt_num_plain(media_opacity));
+        std::fprintf(stderr, "[media] opacity: %.0f%%\n", media_opacity * 100.0);
+        request_render();
+        return;
+    }
+    double value = std::clamp(overlay_cfg.background_opacity + delta, 0.05, 1.0);
+    overlay_cfg.background_opacity = value;
+    if (alerts_mode) {
+        alerts_background_opacity = value;
+        set_config_value("alerts_background_opacity", fmt_num_plain(value));
+    } else if (stats_mode) {
+        stats_background_opacity = value;
+        set_config_value("stats_background_opacity", fmt_num_plain(value));
+    } else if (widget_mode) {
+        widget_set_opacity(value);
+    } else {
+        set_config_value("background_opacity", fmt_num_plain(value));
+    }
+    std::fprintf(stderr, "[%s] opacity: %.0f%%\n", mode_tag(), value * 100.0);
+    request_render();
+}
+
+void request_render()
+{
+    render_requested = true;
+}
+
+fs::path project_root()
+{
+    char buf[PATH_MAX];
+    ssize_t n = readlink("/proc/self/exe", buf, sizeof(buf) - 1);
+    if (n <= 0)
+        return ".";
+    buf[n] = '\0';
+    return fs::path(buf).parent_path().parent_path().string();
+}

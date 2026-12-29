@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Compatibility alias: the shared broker replaced the per-overlay backend.
+set -euo pipefail
+dir="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+exec "$dir/bin/live-chat-broker" "$@"

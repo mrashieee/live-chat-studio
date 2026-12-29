@@ -1,0 +1,140 @@
+# Architecture
+
+## Process model
+
+```
+┌──────────────────────────────┐
+│ live-chat-broker (Python)    │  one per desktop session
+│  ├─ youtube_worker           │
+│  ├─ twitch_worker            │
+│  ├─ kick_worker              │
+│  ├─ HistoryStore             │
+│  └─ Unix socket clients      │
+└──────────────┬───────────────┘
+               │ newline-delimited base64 fields
+   ┌───────────┼────────────┬──────────────────┐
+   ▼           ▼            ▼                  ▼
+ chat        alerts       stats          (ignored modes)
+ overlay     overlay      overlay
+```
+
+Each overlay is its own process from the same `live-chat-overlay` binary, selected
+by mode (`--alerts`, `--stats`, `--media`, `--widget ID`). Each owns a Wayland
+layer-shell surface, an IPC socket and a geometry file. Media and widget
+overlays do not connect to the broker (goal/ticker widgets read files written by
+the broker/stats overlay).
+
+### Shared broker lifecycle
+
+- An overlay connects to `$XDG_RUNTIME_DIR/live-chat-broker.sock`.
+- If no socket is reachable, the first overlay spawns `bin/live-chat-broker`
+  detached and logs its output to `~/.local/state/live-chat-overlay/broker.log`.
+- `backend/live_chat_backend/broker.py` takes an exclusive file lock in
+  `broker.lock`, so concurrent overlay starts cannot create duplicate brokers.
+- The broker watches `config.conf`. When a stream link changes, it restarts its
+  platform workers with a new generation; messages from old workers are ignored.
+- When the last overlay disconnects, the broker waits 8 seconds and exits.
+
+## Wire protocol
+
+Overlay-facing records are one line per event:
+
+```
+base64(platform) TAB base64(kind) TAB base64(author) TAB base64(text) TAB base64(badge)
+```
+
+- `platform`: `yt`, `tw`, `kk`, or `info` for local notices.
+- `kind`: `chat`, `superchat`, `sub`, `bits`, or `system`.
+- `badge`: event detail such as `SUB`, `RESUB`, `GIFT`, `RAID`, `MEMBER`,
+  `ANNOUNCE`, `$9.99`, or `500 bits`.
+- Emote tokens inside `text` use `\x01<cache_id>\x02`. The overlay resolves the
+  ID to `~/.cache/live-chat-overlay/emotes/<cache_id>.png` and renders the image
+  (PNG/JPEG/WebP/GIF supported through GdkPixbuf).
+
+History files use a timestamp column followed by the same five base64 fields.
+
+## C++ overlay modules (`src/overlay/`)
+
+| File | Responsibility |
+| --- | --- |
+| `overlay.hpp` | Shared runtime state, data structures, constants and module API |
+| `main.cpp` | Mode parsing, CLI command dispatch, startup and shutdown |
+| `config.cpp` | XDG paths, geometry load/save/reset, config parsing/writing, mode style, edit control geometry |
+| `storage.cpp` | Base64 codec, all-time counters, stream sessions and archive |
+| `broker.cpp` | IPC sockets, CLI forwarding, broker spawning/reconnect, incoming event routing, socket command handling |
+| `wayland.cpp` | Layer-shell setup, output selection/HiDPI scale, pointer handling/drag, edit mode, event loop |
+| `render.cpp` | SHM buffers, feathered panel, edit controls, frame composition |
+| `chat.cpp` | Pango markup/layout for messages, emote shapes, chat scrolling renderer, message card art |
+| `emojis.cpp` | Emote cache loading and GIF frame timing |
+| `alerts.cpp` | Alert filtering, queue, fade/slide transition, images, sound/TTS, queue commands, alert renderer |
+| `stats.cpp` | Statistics rows, goals/progress bars and scope formatting |
+| `media.cpp` | URL media download/cache, image decode/animation, media renderer, alert image animation |
+| `widgets.cpp` | Widget config/state, counters/stopwatches/countdowns, text/image/clock/goal/ticker renderers |
+
+The modules share the state declared inline in `overlay.hpp`. No module starts
+threads; all rendering and IPC handling happens on the single Wayland poll loop.
+Slow work (platform networking) is isolated in the Python broker, and media
+downloads happen in a short-lived `curl` child before decode.
+
+### Rendering pipeline
+
+1. Event loop receives events from Wayland, overlay IPC or broker socket.
+2. `request_render()` sets a flag; rendering is rate-limited to ~80 fps.
+3. `render()` allocates a `wl_shm` buffer scaled by the output scale, draws in
+   logical coordinates with Cairo, and commits the layer surface.
+4. Hidden overlays commit a fully transparent frame once. Click-through
+   overlays set an empty input region; edit mode clears it.
+
+### IPC commands
+
+Overlay sockets accept one short command per connection. Key commands:
+
+- Common: `toggle-edit`, `toggle-visibility`, `hide`, `show`, `quit`,
+  `reload-style`, `reload-widget`, `reload-media`, `reset-geometry`.
+- Alerts: `emulate`, `alert-skip`, `alert-clear`, `alert-test <kind>`.
+- Statistics: `reset-counters`, `session-start`, `session-end`,
+  `session-reset`.
+- Widgets: `widget-increment`, `widget-decrement`, `widget-reset`,
+  `widget-toggle-stopwatch`, `widget-reset-stopwatch`,
+  `widget-toggle-countdown`, `widget-reset-countdown`.
+
+## Python backend package (`backend/live_chat_backend/`)
+
+| File | Responsibility |
+| --- | --- |
+| `broker.py` | Socket server, client fan-out, generation-scoped workers, config watch, auto exit |
+| `config.py` | XDG paths, config parser, HTTP user agent |
+| `protocol.py` | Base64 record encoding, platform labels, system message throttle |
+| `history.py` | Bounded comment/alert history files |
+| `emotes.py` | Download/cache Twitch, Kick and YouTube emote images and emit emote tokens |
+| `youtube.py` | Live video resolution, InnerTube chat polling, YouTube renderer parsing |
+| `twitch.py` | Anonymous IRC-over-WebSocket client, tags/emotes, USERNOTICE events |
+| `kick.py` | Channel lookup, realtime token negotiation, Centrifugo WebSocket events |
+
+`backend/chat_backend.py` is a compatibility entry point that delegates to
+`live_chat_backend.broker.main`.
+
+## Studio modules (`src/studio/`)
+
+| File | Responsibility |
+| --- | --- |
+| `studio.hpp` | GTK widget state, `WidgetDef`/`WidgetUi`, shared declarations |
+| `main.cpp` | Gtk/Adwaita application setup and `--history` argument handling |
+| `config.cpp` | Config/widget read-write, cleanup, CLI helpers, process detection, state refresh |
+| `ui_helpers.cpp` | Reusable Adwaita rows/buttons, process controls, file picker helper |
+| `history.cpp` | History file decode and viewer windows |
+| `widgets.cpp` | Overlay Maker UI, immediate widget persistence/reload, widget process actions |
+| `window.cpp` | Main window groups, Apply/reload logic, alert tests, media cache, config export/import |
+
+Studio launches overlays and invokes CLI commands through the scripts in
+`bin/`, using `g_spawn_sync` / `g_spawn_async`. It performs no network access
+itself.
+
+## External tools
+
+- `niri` (optional): output discovery in Studio; keybinds in the example NixOS
+  config.
+- `curl`: URL media download for alert images and the media overlay.
+- `pw-play` / `paplay` / `mpv`: alert sound playback when enabled.
+- `spd-say`: spoken alerts when enabled.
+- `tar`: configuration export/import bundles.

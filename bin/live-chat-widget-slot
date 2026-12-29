@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Apply an action to the Nth overlay-maker widget (1-based slot order in widgets.conf).
+# usage: live-chat-widget-slot SLOT [reset|toggle|edit]
+set -euo pipefail
+slot="${1:-1}"
+action="${2:-reset}"
+dir="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+cfg="${XDG_CONFIG_HOME:-$HOME/.config}/live-chat-overlay/widgets.conf"
+[[ -f "$cfg" ]] || exit 0
+widgets="$(sed -n 's/^widgets=//p' "$cfg" | tail -n 1)"
+IFS=',' read -r -a ids <<< "$widgets"
+id="${ids[$((slot - 1))]:-}"
+[[ -n "$id" ]] || exit 0
+type="$(sed -n "s/^widget\\.${id//./\\\\.}\\.type=//p" "$cfg" | tail -n 1)"
+cmd=""
+case "$action" in
+  reset)
+    case "$type" in
+      counter) cmd="reset" ;;
+      stopwatch) cmd="reset-stopwatch" ;;
+      countdown) cmd="reset-countdown" ;;
+      *) exit 0 ;;
+    esac
+    ;;
+  toggle)
+    case "$type" in
+      stopwatch) cmd="toggle-stopwatch" ;;
+      countdown) cmd="toggle-countdown" ;;
+      *) exit 0 ;;
+    esac
+    ;;
+  edit) cmd="toggle-edit" ;;
+  *) exit 0 ;;
+esac
+exec "$dir/bin/live-chat-widget" "$id" "$cmd"

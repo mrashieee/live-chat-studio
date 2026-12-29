@@ -1,0 +1,211 @@
+#pragma once
+
+#include <adwaita.h>
+#include <gtk/gtk.h>
+#include <unistd.h>
+
+#include <algorithm>
+#include <cerrno>
+#include <cmath>
+#include <ctime>
+#include <deque>
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <string>
+#include <vector>
+
+namespace fs = std::filesystem;
+
+struct WidgetDef {
+    std::string id;
+    std::string type = "counter";
+    std::string title = "Counter";
+    bool show_title = true;
+    std::string text;
+    std::string image_path;
+    std::string counter_source = "subs";
+    double goal = 10.0;
+    double opacity = 0.36;
+    double font_size = 13.0;
+    double scale = 1.0;
+    double countdown_seconds = 300.0;
+};
+
+struct WidgetUi {
+    WidgetDef def;
+    bool removed = false;
+    AdwEntryRow* title_entry = nullptr;
+    GtkSwitch* show_switch = nullptr;
+    AdwEntryRow* text_entry = nullptr;
+    AdwEntryRow* image_entry = nullptr;
+    GtkDropDown* source_dropdown = nullptr;
+    GtkSpinButton* goal_spin = nullptr;
+    GtkSpinButton* countdown_spin = nullptr;
+    GtkSpinButton* opacity_spin = nullptr;
+    GtkSpinButton* font_spin = nullptr;
+    GtkSpinButton* scale_spin = nullptr;
+    AdwActionRow* action_row = nullptr;
+    GtkWidget* value_label = nullptr;
+    std::vector<GtkWidget*> rows;
+};
+
+inline GtkWindow* g_main_window = nullptr;
+inline int g_auto_history = -1;
+inline GtkWidget* g_status_label = nullptr;
+inline GtkWidget* g_chat_state_label = nullptr;
+inline GtkWidget* g_alerts_state_label = nullptr;
+inline GtkWidget* g_stats_state_label = nullptr;
+inline GtkWidget* g_media_state_label = nullptr;
+
+inline AdwEntryRow* g_yt_entry = nullptr;
+inline AdwEntryRow* g_tw_entry = nullptr;
+inline AdwEntryRow* g_kick_entry = nullptr;
+inline GtkDropDown* g_output_dropdown = nullptr;
+inline std::vector<std::string> g_output_names;
+inline GtkSpinButton* g_chat_font = nullptr;
+inline GtkSpinButton* g_chat_scale = nullptr;
+inline GtkSpinButton* g_chat_opacity = nullptr;
+inline GtkSpinButton* g_alerts_font = nullptr;
+inline GtkSpinButton* g_alerts_scale = nullptr;
+inline GtkSpinButton* g_alerts_opacity = nullptr;
+inline GtkSpinButton* g_alerts_duration = nullptr;
+inline GtkColorDialogButton* g_yt_color = nullptr;
+inline GtkColorDialogButton* g_tw_color = nullptr;
+inline GtkColorDialogButton* g_kick_color = nullptr;
+inline GtkSwitch* g_show_superchat = nullptr;
+inline GtkSwitch* g_show_memberships = nullptr;
+inline GtkSwitch* g_show_subs = nullptr;
+inline GtkSwitch* g_show_gifts = nullptr;
+inline GtkSwitch* g_show_raids = nullptr;
+inline GtkSwitch* g_show_bits = nullptr;
+inline GtkSwitch* g_show_announcements = nullptr;
+
+// Alert presentation: images, sound and TTS.
+inline AdwEntryRow* g_alert_image_superchat = nullptr;
+inline AdwEntryRow* g_alert_image_sub = nullptr;
+inline AdwEntryRow* g_alert_image_gift = nullptr;
+inline AdwEntryRow* g_alert_image_raid = nullptr;
+inline AdwEntryRow* g_alert_image_bits = nullptr;
+inline GtkSwitch* g_alert_sound_enabled = nullptr;
+inline AdwEntryRow* g_alert_sound_file = nullptr;
+inline GtkSwitch* g_alert_tts_enabled = nullptr;
+inline AdwEntryRow* g_alert_tts_template = nullptr;
+inline GtkDropDown* g_alert_test_kind = nullptr;
+
+// Media overlay.
+inline AdwEntryRow* g_media_path_entry = nullptr;
+inline AdwEntryRow* g_media_text_entry = nullptr;
+inline GtkDropDown* g_media_fit = nullptr;
+inline GtkDropDown* g_media_text_pos = nullptr;
+inline GtkSpinButton* g_media_opacity = nullptr;
+inline GtkSpinButton* g_media_radius = nullptr;
+inline GtkSpinButton* g_media_text_size = nullptr;
+inline GtkColorDialogButton* g_media_text_color = nullptr;
+
+// Statistics.
+inline GtkSpinButton* g_stats_font = nullptr;
+inline GtkSpinButton* g_stats_scale = nullptr;
+inline GtkSpinButton* g_stats_opacity = nullptr;
+inline GtkDropDown* g_stats_scope = nullptr;
+inline GtkSwitch* g_stats_show_comments = nullptr;
+inline GtkSwitch* g_stats_show_subs = nullptr;
+inline GtkSwitch* g_stats_show_gifts = nullptr;
+inline GtkSwitch* g_stats_show_raids = nullptr;
+inline GtkSwitch* g_stats_show_superchat = nullptr;
+inline GtkSpinButton* g_stats_comments_goal = nullptr;
+inline GtkSpinButton* g_stats_sub_goal = nullptr;
+inline GtkSpinButton* g_stats_gift_goal = nullptr;
+inline GtkSpinButton* g_stats_raid_goal = nullptr;
+inline GtkSpinButton* g_stats_superchat_goal = nullptr;
+
+// Overlay maker.
+inline std::vector<WidgetUi*> g_widget_uis;
+inline AdwPreferencesGroup* g_widgets_group = nullptr;
+inline GtkDropDown* g_new_widget_type = nullptr;
+
+// ---------------------------------------------------------------------------
+// config.cpp
+// ---------------------------------------------------------------------------
+std::string project_root();
+fs::path config_path();
+fs::path widgets_file_path();
+fs::path history_state_dir();
+fs::path history_file_path(bool alerts);
+std::string trim_copy(const std::string& s);
+std::vector<WidgetDef> read_widgets();
+bool write_widgets(const std::vector<WidgetDef>& defs);
+std::map<std::string, std::string> read_config();
+bool write_config_values(const std::map<std::string, std::string>& updates);
+bool clean_legacy_config_keys();
+std::string cfg_str(const std::map<std::string, std::string>& kv,
+                    const std::string& key, const std::string& fallback);
+double cfg_num(const std::map<std::string, std::string>& kv,
+               const std::string& key, double fallback);
+bool cfg_bool(const std::map<std::string, std::string>& kv,
+              const std::string& key, bool fallback);
+bool parse_hex_color(const std::string& text, GdkRGBA& out);
+std::string rgba_to_hex(const GdkRGBA* c);
+std::string fmt_num(double v, int digits = 2);
+int run_cmd(const std::vector<std::string>& args, std::string* output = nullptr);
+void spawn_overlay(const std::string& wrapper);
+void spawn_widget_process(const std::string& id);
+std::string overlay_cli(const std::string& args);
+void set_status(const std::string& text);
+void set_status_from_error(const std::string& prefix, const std::string& output);
+std::string format_sw_value(double sec);
+bool process_running(const std::string& list, int kind);
+void refresh_states();
+std::vector<std::string> fetch_output_names();
+void cleanup_widget_files(const std::string& id);
+
+// ---------------------------------------------------------------------------
+// ui_helpers.cpp
+// ---------------------------------------------------------------------------
+AdwActionRow* make_spin_row(const char* title, const char* subtitle,
+                            double min, double max, double step,
+                            int digits, GtkSpinButton** out_spin);
+AdwActionRow* make_switch_row(const char* title, const char* subtitle,
+                              bool active, GtkSwitch** out_sw);
+AdwActionRow* make_counter_row(const char* title, bool active, double goal,
+                               GtkSwitch** out_sw, GtkSpinButton** out_goal);
+AdwActionRow* make_dropdown_row_options(const char* title, const char* subtitle,
+                                        const char* const* items, GtkDropDown** out_dd);
+AdwActionRow* make_dropdown_row(const char* title, const char* subtitle,
+                                GtkDropDown** out_dd);
+AdwActionRow* make_color_row(const char* title, const char* subtitle,
+                             const GdkRGBA& initial, GtkColorDialogButton** out_btn);
+AdwActionRow* make_entry_row(const char* title, const char* subtitle,
+                             const std::string& value, AdwEntryRow** out_entry);
+void add_action_button(AdwActionRow* row, const char* label, const char* cli_arg,
+                       bool suggested, const char* ok_status);
+std::string pretty_overlay_name(const std::string& wrapper);
+void add_process_buttons(AdwActionRow* row, const char* wrapper);
+void add_button_to_row(AdwActionRow* row, GtkWidget* button);
+GtkWidget* make_group(const char* title);
+void attach_file_picker(AdwEntryRow* entry, const char* title, bool folder);
+
+// ---------------------------------------------------------------------------
+// history.cpp
+// ---------------------------------------------------------------------------
+void add_history_button(AdwActionRow* row, bool alerts);
+void open_history_window(bool alerts);
+
+// ---------------------------------------------------------------------------
+// widgets.cpp
+// ---------------------------------------------------------------------------
+void update_widget_def(WidgetUi* ui);
+void persist_widget_defs();
+void create_widget_ui(const WidgetDef& def);
+void add_new_widget(const std::string& type);
+void on_add_widget(GtkButton*, gpointer);
+void on_widget_button(GtkButton* button, gpointer data);
+
+// ---------------------------------------------------------------------------
+// window.cpp
+// ---------------------------------------------------------------------------
+void on_apply(GtkButton*, gpointer);
+void on_edit_both(GtkButton*, gpointer);
+void build_main_window(GApplication* app);

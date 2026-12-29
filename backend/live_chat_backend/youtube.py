@@ -1,0 +1,322 @@
+from __future__ import annotations
+
+import json
+import re
+import time
+import urllib.parse
+
+import requests
+
+from .config import UA
+from .emotes import ensure_youtube_emoji
+
+YOUTUBE_HEADERS = {
+    "User-Agent": UA,
+    "Accept-Language": "en-US,en;q=0.9",
+}
+
+
+def extract_json_after(text: str, marker: str):
+    idx = text.find(marker)
+    if idx < 0:
+        return None
+    start = text.find("{", idx)
+    if start < 0:
+        return None
+    depth = 0
+    in_str = False
+    esc = False
+    for i in range(start, len(text)):
+        c = text[i]
+        if in_str:
+            if esc:
+                esc = False
+            elif c == "\\":
+                esc = True
+            elif c == '"':
+                in_str = False
+        else:
+            if c == '"':
+                in_str = True
+            elif c == "{":
+                depth += 1
+            elif c == "}":
+                depth -= 1
+                if depth == 0:
+                    try:
+                        return json.loads(text[start : i + 1])
+                    except ValueError:
+                        return None
+    return None
+
+
+def runs_text(obj, use_emote_images: bool = False) -> str:
+    if not obj:
+        return ""
+    if isinstance(obj, str):
+        return obj
+    if "simpleText" in obj:
+        return obj["simpleText"]
+    parts: list[str] = []
+    for run in obj.get("runs", []) or []:
+        if "text" in run:
+            parts.append(run["text"])
+        elif "emoji" in run:
+            emoji = run["emoji"]
+            emoji_id = emoji.get("emojiId", "")
+            if emoji_id and any(ord(ch) > 127 for ch in emoji_id):
+                parts.append(emoji_id)
+                continue
+            label = (
+                ((emoji.get("image") or {}).get("accessibility") or {}).get(
+                    "accessibilityData"
+                )
+                or {}
+            ).get("label", "")
+            if use_emote_images:
+                thumbs = (emoji.get("image") or {}).get("thumbnails") or []
+                url = ""
+                if thumbs and isinstance(thumbs[0], dict):
+                    url = thumbs[0].get("url", "")
+                token = ensure_youtube_emoji(url, label) if url else None
+                if token:
+                    parts.append(token)
+                    continue
+            shortcut = (emoji.get("shortcuts") or [""])[0]
+            parts.append(label or shortcut or emoji_id)
+    return "".join(parts)
+
+
+def youtube_video_id(url: str) -> str | None:
+    s = url.strip()
+    if re.fullmatch(r"[A-Za-z0-9_-]{11}", s):
+        return s
+    m = re.search(r"(?:v=|youtu\.be/|/live/|/embed/|/shorts/)([A-Za-z0-9_-]{11})", s)
+    return m.group(1) if m else None
+
+
+def resolve_youtube_video(session: requests.Session, url: str) -> str | None:
+    vid = youtube_video_id(url)
+    if vid:
+        return vid
+    raw = url.strip()
+    if not re.match(r"https?://", raw):
+        if raw.startswith("@"):
+            raw = "https://www.youtube.com/" + raw
+        else:
+            raw = "https://www.youtube.com/@" + raw.lstrip("/@")
+    for candidate in [raw.rstrip("/") + "/live", raw]:
+        try:
+            resp = session.get(
+                candidate, headers=YOUTUBE_HEADERS, timeout=20, allow_redirects=True
+            )
+        except requests.RequestException:
+            continue
+        vid = youtube_video_id(resp.url)
+        if vid:
+            return vid
+        m = re.search(r'"videoId"\s*:\s*"([A-Za-z0-9_-]{11})"', resp.text)
+        if m:
+            return m.group(1)
+        m = re.search(
+            r'<link rel="canonical" href="https://www.youtube.com/watch\?v=([A-Za-z0-9_-]{11})"',
+            resp.text,
+        )
+        if m:
+            return m.group(1)
+    return None
+
+
+def _find_continuation_token_in(obj):
+    if isinstance(obj, dict):
+        for key in (
+            "reloadContinuationData",
+            "invalidationContinuationData",
+            "timedContinuationData",
+            "liveChatReplayContinuationData",
+        ):
+            data = obj.get(key)
+            if isinstance(data, dict) and data.get("continuation"):
+                return data["continuation"]
+        cc = obj.get("continuationCommand")
+        if isinstance(cc, dict) and cc.get("token"):
+            return cc["token"]
+        for value in obj.values():
+            found = _find_continuation_token_in(value)
+            if found:
+                return found
+    elif isinstance(obj, list):
+        for value in obj:
+            found = _find_continuation_token_in(value)
+            if found:
+                return found
+    return None
+
+
+def find_live_chat_token(obj):
+    if isinstance(obj, dict):
+        if "liveChatRenderer" in obj:
+            token = _find_continuation_token_in(obj["liveChatRenderer"])
+            if token:
+                return token
+        for value in obj.values():
+            token = find_live_chat_token(value)
+            if token:
+                return token
+    elif isinstance(obj, list):
+        for value in obj:
+            token = find_live_chat_token(value)
+            if token:
+                return token
+    return None
+
+
+def find_continuation(resp: dict) -> tuple[str | None, int]:
+    cont = (resp.get("continuationContents") or {}).get("liveChatContinuation") or {}
+    timeout_ms = 3000
+    for item in cont.get("continuations", []) or []:
+        if isinstance(item, dict) and item.get("timeoutMs"):
+            try:
+                timeout_ms = int(item["timeoutMs"])
+            except (TypeError, ValueError):
+                pass
+        for key in (
+            "invalidationContinuationData",
+            "timedContinuationData",
+            "reloadContinuationData",
+            "liveChatReplayContinuationData",
+        ):
+            data = item.get(key) if isinstance(item, dict) else None
+            if isinstance(data, dict) and data.get("continuation"):
+                return data["continuation"], timeout_ms
+    return None, timeout_ms
+
+
+def parse_youtube_action(action: dict, sink) -> None:
+    item = (action.get("addChatItemAction") or {}).get("item") or {}
+    if not item:
+        return
+    if "liveChatTextMessageRenderer" in item:
+        r = item["liveChatTextMessageRenderer"]
+        author = runs_text(r.get("authorName")) or "YouTube"
+        text = runs_text(r.get("message"), use_emote_images=True)
+        if text:
+            sink.emit("yt", "chat", author, text)
+        return
+    if "liveChatPaidRenderer" in item:
+        r = item["liveChatPaidRenderer"]
+        author = runs_text(r.get("authorName")) or "YouTube"
+        amount = runs_text(r.get("purchaseAmountText"))
+        text = (
+            runs_text(r.get("message"), use_emote_images=True) or f"Super Chat {amount}"
+        )
+        sink.emit("yt", "superchat", author, text, amount)
+        return
+    if "liveChatPaidStickerRenderer" in item:
+        r = item["liveChatPaidStickerRenderer"]
+        author = runs_text(r.get("authorName")) or "YouTube"
+        amount = runs_text(r.get("purchaseAmountText"))
+        sink.emit("yt", "superchat", author, "Sent a Super Sticker", amount)
+        return
+    if "liveChatMembershipItemRenderer" in item:
+        r = item["liveChatMembershipItemRenderer"]
+        author = runs_text(r.get("authorName")) or "YouTube"
+        text = (
+            runs_text(r.get("message"), use_emote_images=True)
+            or "Became a channel member"
+        )
+        sink.emit("yt", "sub", author, text, "MEMBER")
+        return
+    if "liveChatSponsorshipsGiftPurchaseAnnouncementRenderer" in item:
+        r = item["liveChatSponsorshipsGiftPurchaseAnnouncementRenderer"]
+        author = runs_text(r.get("authorName")) or "YouTube"
+        header = r.get("header") or {}
+        text = (
+            runs_text(header.get("primaryText"), use_emote_images=True)
+            or "Gifted channel memberships"
+        )
+        sink.emit("yt", "sub", author, text, "GIFT")
+        return
+    if "liveChatSponsorshipsGiftRedemptionAnnouncementRenderer" in item:
+        r = item["liveChatSponsorshipsGiftRedemptionAnnouncementRenderer"]
+        author = runs_text(r.get("authorName")) or "YouTube"
+        text = (
+            runs_text(r.get("message"), use_emote_images=True)
+            or "Redeemed a gifted membership"
+        )
+        sink.emit("yt", "sub", author, text, "MEMBER")
+
+
+def youtube_worker(url: str, sink, stop_event=None) -> None:
+    session = requests.Session()
+    while not (stop_event and stop_event.is_set()):
+        try:
+            video_id = resolve_youtube_video(session, url)
+            if not video_id:
+                sink.system(
+                    "yt", f"Could not find a live video from: {url}", "yt-resolve"
+                )
+                time.sleep(15)
+                continue
+            watch_url = f"https://www.youtube.com/watch?v={video_id}&hl=en"
+            resp = session.get(watch_url, headers=YOUTUBE_HEADERS, timeout=20)
+            resp.raise_for_status()
+            html = resp.text
+            ytcfg = extract_json_after(html, "ytcfg.set({") or {}
+            data = extract_json_after(html, "ytInitialData")
+            api_key = (
+                ytcfg.get("INNERTUBE_API_KEY")
+                or "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8"
+            )
+            client_version = ytcfg.get("INNERTUBE_CLIENT_VERSION") or "2.20260101.00.00"
+            token = find_live_chat_token(data) if data else None
+            if not token:
+                sink.system(
+                    "yt",
+                    f"No live chat found for video {video_id} (is it live?)",
+                    "yt-chat",
+                )
+                time.sleep(15)
+                continue
+            sink.system("yt", f"Connected to YouTube live chat ({video_id})", "yt-ok")
+            poll_url = (
+                "https://www.youtube.com/youtubei/v1/live_chat/get_live_chat"
+                f"?key={urllib.parse.quote(api_key)}&prettyPrint=false"
+            )
+            headers = {
+                **YOUTUBE_HEADERS,
+                "Content-Type": "application/json",
+                "Origin": "https://www.youtube.com",
+                "Referer": watch_url,
+                "X-YouTube-Client-Name": "1",
+                "X-YouTube-Client-Version": client_version,
+            }
+            context = {
+                "client": {
+                    "clientName": "WEB",
+                    "clientVersion": client_version,
+                    "hl": "en",
+                    "gl": "US",
+                }
+            }
+            while not (stop_event and stop_event.is_set()):
+                payload = {"context": context, "continuation": token}
+                chat_resp = session.post(
+                    poll_url, headers=headers, json=payload, timeout=20
+                )
+                chat_resp.raise_for_status()
+                chat_json = chat_resp.json()
+                cont = (chat_json.get("continuationContents") or {}).get(
+                    "liveChatContinuation"
+                ) or {}
+                for action in cont.get("actions") or []:
+                    if isinstance(action, dict):
+                        parse_youtube_action(action, sink)
+                next_token, timeout_ms = find_continuation(chat_json)
+                if not next_token:
+                    break
+                token = next_token
+                time.sleep(max(1.0, min(timeout_ms / 1000.0, 5.0)))
+        except Exception as exc:  # noqa: BLE001
+            sink.system("yt", f"YouTube chat error: {exc}", "yt-error")
+            time.sleep(8)

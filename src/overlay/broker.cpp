@@ -1,0 +1,414 @@
+#include "overlay.hpp"
+
+std::string runtime_socket_path(const std::string& name)
+{
+    const char* rtd = std::getenv("XDG_RUNTIME_DIR");
+    if (rtd && *rtd)
+        return std::string(rtd) + "/" + name + ".sock";
+    return std::string("/tmp/") + name + "-" + std::to_string(getuid()) + ".sock";
+}
+
+std::string socket_path_for_kind(int kind)
+{
+    const char* name = kind == 1 ? "live-chat-alerts"
+                       : kind == 2 ? "live-chat-stats"
+                       : kind == 3 ? "live-chat-media"
+                                   : "live-chat-overlay";
+    return runtime_socket_path(name);
+}
+
+std::string socket_path_for_widget(const std::string& id)
+{
+    return runtime_socket_path("live-chat-widget-" + id);
+}
+
+std::string socket_path()
+{
+    if (widget_mode)
+        return socket_path_for_widget(widget_id);
+    int kind = alerts_mode ? 1 : stats_mode ? 2 : media_mode ? 3 : 0;
+    return socket_path_for_kind(kind);
+}
+
+int send_ipc_to(const std::string& path, const char* command, bool quiet)
+{
+    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    if (fd < 0) {
+        if (!quiet)
+            std::fprintf(stderr, "[overlay] socket() failed: %s\n", std::strerror(errno));
+        return 1;
+    }
+    sockaddr_un addr{};
+    addr.sun_family = AF_UNIX;
+    if (path.size() >= sizeof(addr.sun_path)) {
+        close(fd);
+        if (!quiet)
+            std::fprintf(stderr, "[overlay] socket path too long\n");
+        return 1;
+    }
+    std::strncpy(addr.sun_path, path.c_str(), sizeof(addr.sun_path) - 1);
+    if (connect(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) < 0) {
+        if (!quiet)
+            std::fprintf(stderr, "[overlay] no running overlay at %s (%s)\n",
+                         path.c_str(), std::strerror(errno));
+        close(fd);
+        return 1;
+    }
+    ssize_t written = write(fd, command, std::strlen(command));
+    (void)written;
+    close(fd);
+    return 0;
+}
+
+int send_ipc_command(const char* command)
+{
+    return send_ipc_to(socket_path(), command, false);
+}
+
+int send_to_all_overlays(const char* command, bool quiet_if_none)
+{
+    int ok = 0;
+    for (int kind = 0; kind < 4; ++kind) {
+        if (send_ipc_to(socket_path_for_kind(kind), command, true) == 0)
+            ++ok;
+    }
+    for (const auto& id : list_widget_ids()) {
+        if (send_ipc_to(socket_path_for_widget(id), command, true) == 0)
+            ++ok;
+    }
+    if (ok == 0 && !quiet_if_none)
+        std::fprintf(stderr, "[overlay] no running overlays\n");
+    return ok > 0 ? 0 : 1;
+}
+
+bool setup_socket()
+{
+    std::string p = socket_path();
+    ::unlink(p.c_str());
+    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+    if (fd < 0)
+        return false;
+    sockaddr_un addr{};
+    addr.sun_family = AF_UNIX;
+    if (p.size() >= sizeof(addr.sun_path)) {
+        close(fd);
+        return false;
+    }
+    std::strncpy(addr.sun_path, p.c_str(), sizeof(addr.sun_path) - 1);
+    if (bind(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) < 0 || listen(fd, 8) < 0) {
+        close(fd);
+        return false;
+    }
+    chmod(p.c_str(), 0600);
+    listen_fd = fd;
+    std::fprintf(stderr, "[%s] IPC socket %s\n", mode_tag(), p.c_str());
+    return true;
+}
+
+// ---------------------------------------------------------------------------
+// Shared broker client
+// ---------------------------------------------------------------------------
+
+static std::chrono::steady_clock::time_point g_broker_last_try{};
+
+int ensure_broker_connected()
+{
+    if (broker_fd >= 0)
+        return 0;
+    auto now = std::chrono::steady_clock::now();
+    if (broker_spawn_attempted && now - g_broker_last_try < std::chrono::milliseconds(600))
+        return 1;
+    g_broker_last_try = now;
+
+    std::string path = runtime_socket_path("live-chat-broker");
+    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    if (fd >= 0) {
+        sockaddr_un addr{};
+        addr.sun_family = AF_UNIX;
+        if (path.size() < sizeof(addr.sun_path)) {
+            std::strncpy(addr.sun_path, path.c_str(), sizeof(addr.sun_path) - 1);
+            if (connect(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == 0) {
+                int flags = fcntl(fd, F_GETFL, 0);
+                fcntl(fd, F_SETFL, flags | O_NONBLOCK);
+                broker_fd = fd;
+                broker_buffer.clear();
+                std::fprintf(stderr, "[%s] connected to shared chat broker\n", mode_tag());
+                return 0;
+            }
+        }
+        close(fd);
+    }
+
+    if (!broker_spawn_attempted) {
+        broker_spawn_attempted = true;
+        std::string wrapper = (project_root() / "bin/live-chat-broker").string();
+        if (fs::exists(wrapper)) {
+            pid_t pid = fork();
+            if (pid == 0) {
+                setsid();
+                std::error_code ec;
+                fs::create_directories(state_dir(), ec);
+                std::string log_path = (state_dir() / "broker.log").string();
+                int logfd = open(log_path.c_str(), O_WRONLY | O_CREAT | O_APPEND, 0644);
+                if (logfd >= 0) {
+                    dup2(logfd, STDOUT_FILENO);
+                    dup2(logfd, STDERR_FILENO);
+                    close(logfd);
+                }
+                execl(wrapper.c_str(), wrapper.c_str(), nullptr);
+                _exit(127);
+            }
+        }
+    }
+    return 1;
+}
+
+void handle_broker_data()
+{
+    if (broker_fd < 0)
+        return;
+    bool closed = false;
+    for (;;) {
+        char buf[8192];
+        ssize_t n = read(broker_fd, buf, sizeof(buf));
+        if (n > 0) {
+            broker_buffer.append(buf, static_cast<size_t>(n));
+        } else if (n == 0) {
+            closed = true;
+            break;
+        } else {
+            if (errno == EINTR)
+                continue;
+            if (errno == EAGAIN || errno == EWOULDBLOCK)
+                break;
+            closed = true;
+            break;
+        }
+    }
+    size_t nl;
+    while ((nl = broker_buffer.find('\n')) != std::string::npos) {
+        std::string line = broker_buffer.substr(0, nl);
+        broker_buffer.erase(0, nl + 1);
+        if (!line.empty())
+            parse_chat_line(line);
+    }
+    if (closed) {
+        close(broker_fd);
+        broker_fd = -1;
+        broker_buffer.clear();
+        broker_spawn_attempted = false;
+        std::fprintf(stderr, "[%s] broker disconnected; will reconnect\n", mode_tag());
+    }
+}
+
+void broker_request_reload()
+{
+    // Links are watched by the broker itself; overlays only need a style refresh.
+    request_style_reload(false, false);
+}
+
+bool parse_chat_line(const std::string& line)
+{
+    if (std::count(line.begin(), line.end(), '\t') < 4)
+        return false;
+    std::vector<std::string> fields;
+    size_t pos = 0;
+    for (int i = 0; i < 5; ++i) {
+        size_t tab = line.find('\t', pos);
+        if (tab == std::string::npos) {
+            fields.push_back(base64_decode(line.substr(pos)));
+            pos = line.size();
+        } else {
+            fields.push_back(base64_decode(line.substr(pos, tab - pos)));
+            pos = tab + 1;
+        }
+    }
+    if (fields.size() < 4)
+        return false;
+    ChatMessage msg;
+    msg.platform = fields[0];
+    msg.kind = fields[1];
+    msg.author = fields[2];
+    msg.text = fields[3];
+    msg.badge = fields.size() > 4 ? fields[4] : "";
+    if (msg.platform.empty() || msg.author.empty())
+        return false;
+
+    if (alerts_mode) {
+        if (!is_alert_event(msg))
+            return true;
+        prune_expired_alerts();
+        auto now = std::chrono::steady_clock::now();
+        auto ttl = std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+            std::chrono::duration<double>(alert_duration_seconds));
+        bool was_empty = alert_events.empty();
+        alert_events.push_back({std::move(msg), now + ttl});
+        while (alert_events.size() > kAlertQueueMax)
+            alert_events.pop_front();
+        if (was_empty)
+            alert_feedback_played = false;
+        request_render();
+        return true;
+    }
+    if (stats_mode) {
+        update_counters(msg);
+        request_render();
+        return true;
+    }
+    if (media_mode)
+        return true;
+    // Emote-only system notices are kept in the chat stream.
+    chat_messages.push_back(std::move(msg));
+    while (chat_messages.size() > kChatMessagesMax)
+        chat_messages.pop_front();
+    request_render();
+    return true;
+}
+
+// ---------------------------------------------------------------------------
+// IPC command handling
+// ---------------------------------------------------------------------------
+
+void handle_widget_command(const std::string& cmd)
+{
+    if (!widget_mode)
+        return;
+    if (cmd.rfind("widget-increment", 0) == 0)
+        widget_increment();
+    else if (cmd.rfind("widget-decrement", 0) == 0)
+        widget_decrement();
+    else if (cmd.rfind("widget-reset-stopwatch", 0) == 0)
+        widget_reset_stopwatch();
+    else if (cmd.rfind("widget-toggle-stopwatch", 0) == 0)
+        widget_toggle_stopwatch();
+    else if (cmd.rfind("widget-reset-countdown", 0) == 0)
+        widget_reset_countdown();
+    else if (cmd.rfind("widget-toggle-countdown", 0) == 0)
+        widget_toggle_countdown();
+    else if (cmd.rfind("widget-reset", 0) == 0)
+        widget_reset_counter();
+}
+
+void handle_stats_command(const std::string& cmd)
+{
+    if (!stats_mode)
+        return;
+    if (cmd.rfind("session-start", 0) == 0) {
+        start_session();
+    } else if (cmd.rfind("session-end", 0) == 0) {
+        end_session();
+    } else if (cmd.rfind("session-reset", 0) == 0) {
+        reset_session_counters();
+    } else if (cmd.rfind("reset-counters", 0) == 0) {
+        reset_all_counters();
+    }
+}
+
+void request_style_reload(bool include_media, bool include_widget)
+{
+    load_overlay_config();
+    if (widget_mode && include_widget) {
+        load_widget_config();
+        widget_refresh_content_caches(true);
+    }
+    if (media_mode && include_media) {
+        clear_media_cache();
+        load_media();
+    }
+    if (alerts_mode)
+        clear_alert_images();
+    apply_style_from_config();
+    request_render();
+}
+
+void handle_socket_event()
+{
+    for (;;) {
+        int cfd = accept4(listen_fd, nullptr, nullptr, SOCK_NONBLOCK | SOCK_CLOEXEC);
+        if (cfd < 0) {
+            if (errno == EAGAIN || errno == EWOULDBLOCK)
+                return;
+            if (errno == EINTR)
+                continue;
+            return;
+        }
+        std::string cmd;
+        char buf[256];
+        for (;;) {
+            ssize_t n = read(cfd, buf, sizeof(buf) - 1);
+            if (n > 0) {
+                cmd.append(buf, static_cast<size_t>(n));
+                break;
+            }
+            if (n == 0)
+                break;
+            if (errno == EINTR)
+                continue;
+            if (errno == EAGAIN || errno == EWOULDBLOCK) {
+                pollfd pfd{cfd, POLLIN, 0};
+                if (poll(&pfd, 1, 200) > 0)
+                    continue;
+            }
+            break;
+        }
+        close(cfd);
+        std::string c = trim_copy(cmd);
+        if (c.rfind("quit", 0) == 0) {
+            std::fprintf(stderr, "[overlay] quit requested\n");
+            g_running = 0;
+        } else if (c.rfind("reload-style", 0) == 0) {
+            request_style_reload(true, true);
+        } else if (c.rfind("reload-widget", 0) == 0) {
+            if (widget_mode) {
+                load_widget_config();
+                widget_refresh_content_caches(true);
+                apply_style_from_config();
+                request_render();
+            }
+        } else if (c.rfind("reload-media", 0) == 0) {
+            load_overlay_config();
+            if (media_mode) {
+                clear_media_cache();
+                load_media();
+            }
+            request_render();
+        } else if (c.rfind("reload", 0) == 0) {
+            // Backwards-compatible alias: style-only reload; broker watches links.
+            request_style_reload(true, true);
+        } else if (c.rfind("reset-geometry", 0) == 0) {
+            reset_geometry();
+        } else if (c.rfind("emulate", 0) == 0 || c.rfind("demo", 0) == 0) {
+            inject_demo_alerts();
+        } else if (c.rfind("alert-", 0) == 0) {
+            handle_alert_command(c);
+        } else if (c.rfind("widget-", 0) == 0) {
+            handle_widget_command(c);
+        } else if (c.rfind("session-", 0) == 0 || c.rfind("reset-counters", 0) == 0) {
+            handle_stats_command(c);
+        } else if (c.rfind("toggle-visibility", 0) == 0) {
+            hidden = !hidden;
+            hidden_committed = false;
+            if (hidden && edit_toggled) {
+                edit_toggled = false;
+                update_interactive();
+            }
+            std::fprintf(stderr, "[%s] visibility: %s\n", mode_tag(), hidden ? "hidden" : "shown");
+            request_render();
+        } else if (c.rfind("hide", 0) == 0) {
+            hidden = true;
+            hidden_committed = false;
+            if (edit_toggled) {
+                edit_toggled = false;
+                update_interactive();
+            }
+            request_render();
+        } else if (c.rfind("show", 0) == 0) {
+            hidden = false;
+            hidden_committed = false;
+            request_render();
+        } else if (c.rfind("toggle-edit", 0) == 0) {
+            edit_toggled = !edit_toggled;
+            update_interactive();
+        }
+    }
+}

@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+dir="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+bin="$dir/build/live-chat-overlay"
+if [[ ! -x "$bin" ]]; then
+    echo "live-chat-overlay not built; run: cd $dir && nix develop -c meson compile -C build" >&2
+    exit 1
+fi
+exec "$bin" --widget "$@"

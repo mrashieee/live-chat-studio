@@ -1,0 +1,562 @@
+#include "studio.hpp"
+
+std::string project_root()
+{
+    char buf[4096];
+    ssize_t n = readlink("/proc/self/exe", buf, sizeof(buf) - 1);
+    if (n <= 0)
+        return ".";
+    buf[n] = '\0';
+    return fs::path(buf).parent_path().parent_path().string();
+}
+
+fs::path config_path()
+{
+    const char* xdg = g_getenv("XDG_CONFIG_HOME");
+    fs::path base = (xdg && *xdg) ? fs::path(xdg) : fs::path(g_get_home_dir()) / ".config";
+    return base / "live-chat-overlay" / "config.conf";
+}
+
+std::string trim_copy(const std::string& s)
+{
+    size_t a = s.find_first_not_of(" \t\r\n");
+    if (a == std::string::npos)
+        return "";
+    size_t b = s.find_last_not_of(" \t\r\n");
+    return s.substr(a, b - a + 1);
+}
+
+fs::path widgets_file_path()
+{
+    return config_path().parent_path() / "widgets.conf";
+}
+
+std::map<std::string, std::string> read_config()
+{
+    std::map<std::string, std::string> kv;
+    std::ifstream in(config_path());
+    std::string line;
+    while (std::getline(in, line)) {
+        auto eq = line.find('=');
+        if (eq == std::string::npos)
+            continue;
+        std::string key = trim_copy(line.substr(0, eq));
+        if (!key.empty() && key[0] != '#')
+            kv[key] = trim_copy(line.substr(eq + 1));
+    }
+    return kv;
+}
+
+bool write_config_values(const std::map<std::string, std::string>& updates)
+{
+    std::error_code ec;
+    fs::path path = config_path();
+    fs::create_directories(path.parent_path(), ec);
+    std::vector<std::string> out;
+    std::map<std::string, bool> written;
+    {
+        std::ifstream in(path);
+        std::string line;
+        while (std::getline(in, line)) {
+            auto eq = line.find('=');
+            if (eq != std::string::npos && line[0] != '#') {
+                std::string key = trim_copy(line.substr(0, eq));
+                auto it = updates.find(key);
+                if (it != updates.end()) {
+                    if (!written[key]) {
+                        out.push_back(key + "=" + it->second);
+                        written[key] = true;
+                    }
+                    continue;
+                }
+            }
+            out.push_back(line);
+        }
+    }
+    for (const auto& [key, value] : updates) {
+        if (!written[key])
+            out.push_back(key + "=" + value);
+    }
+    fs::path tmp = path;
+    tmp += ".tmp";
+    {
+        std::ofstream f(tmp);
+        if (!f)
+            return false;
+        for (const auto& line : out)
+            f << line << "\n";
+    }
+    fs::rename(tmp, path, ec);
+    return !ec;
+}
+
+std::string cfg_str(const std::map<std::string, std::string>& kv,
+                           const std::string& key, const std::string& fallback)
+{
+    auto it = kv.find(key);
+    return it == kv.end() ? fallback : it->second;
+}
+
+double cfg_num(const std::map<std::string, std::string>& kv,
+                      const std::string& key, double fallback)
+{
+    auto it = kv.find(key);
+    if (it == kv.end())
+        return fallback;
+    try {
+        return std::stod(it->second);
+    } catch (...) {
+        return fallback;
+    }
+}
+
+bool cfg_bool(const std::map<std::string, std::string>& kv,
+                     const std::string& key, bool fallback)
+{
+    auto it = kv.find(key);
+    if (it == kv.end())
+        return fallback;
+    std::string v = it->second;
+    std::transform(v.begin(), v.end(), v.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (v == "1" || v == "true" || v == "yes" || v == "on")
+        return true;
+    if (v == "0" || v == "false" || v == "no" || v == "off")
+        return false;
+    return fallback;
+}
+
+bool parse_hex_color(const std::string& text, GdkRGBA& out)
+{
+    std::string v = trim_copy(text);
+    if (!v.empty() && v[0] == '#')
+        v.erase(0, 1);
+    if (v.size() != 6)
+        return false;
+    try {
+        unsigned long n = std::stoul(v, nullptr, 16);
+        out.red = static_cast<float>((n >> 16) & 0xff) / 255.0f;
+        out.green = static_cast<float>((n >> 8) & 0xff) / 255.0f;
+        out.blue = static_cast<float>(n & 0xff) / 255.0f;
+        out.alpha = 1.0f;
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
+std::string rgba_to_hex(const GdkRGBA* c)
+{
+    auto channel = [](float v) {
+        return static_cast<int>(std::lround(std::clamp(v, 0.0f, 1.0f) * 255.0f));
+    };
+    char buf[16];
+    std::snprintf(buf, sizeof(buf), "#%02x%02x%02x",
+                  channel(c->red), channel(c->green), channel(c->blue));
+    return buf;
+}
+
+std::string fmt_num(double v, int digits)
+{
+    char buf[64];
+    std::snprintf(buf, sizeof(buf), "%.*f", digits, v);
+    std::string s = buf;
+    if (s.find('.') != std::string::npos) {
+        while (!s.empty() && s.back() == '0')
+            s.pop_back();
+        if (!s.empty() && s.back() == '.')
+            s.pop_back();
+    }
+    return s;
+}
+
+int run_cmd(const std::vector<std::string>& args, std::string* output)
+{
+    std::vector<gchar*> argv;
+    argv.reserve(args.size() + 1);
+    for (const auto& a : args)
+        argv.push_back(const_cast<gchar*>(a.c_str()));
+    argv.push_back(nullptr);
+
+    gchar* out_buf = nullptr;
+    gchar* err_buf = nullptr;
+    gint wait_status = 0;
+    GError* error = nullptr;
+    gboolean ok = g_spawn_sync(nullptr, argv.data(), nullptr,
+                               G_SPAWN_SEARCH_PATH, nullptr, nullptr,
+                               &out_buf, &err_buf, &wait_status, &error);
+    std::string combined;
+    if (out_buf)
+        combined += out_buf;
+    if (err_buf) {
+        if (!combined.empty() && combined.back() != '\n')
+            combined += "\n";
+        combined += err_buf;
+    }
+    if (output)
+        *output = trim_copy(combined);
+    if (out_buf)
+        g_free(out_buf);
+    if (err_buf)
+        g_free(err_buf);
+    if (!ok) {
+        if (output)
+            *output = error ? error->message : "command failed";
+        if (error)
+            g_error_free(error);
+        return -1;
+    }
+    if (error)
+        g_error_free(error);
+    return g_spawn_check_wait_status(wait_status, nullptr) ? 0 : 1;
+}
+
+void spawn_overlay(const std::string& wrapper)
+{
+    std::string path = project_root() + "/bin/" + wrapper;
+    if (!fs::exists(path))
+        return;
+    gchar* argv[] = {
+        const_cast<gchar*>("setsid"),
+        const_cast<gchar*>("-f"),
+        const_cast<gchar*>(path.c_str()),
+        nullptr,
+    };
+    g_spawn_async(nullptr, argv, nullptr,
+                  static_cast<GSpawnFlags>(G_SPAWN_SEARCH_PATH |
+                                           G_SPAWN_STDOUT_TO_DEV_NULL |
+                                           G_SPAWN_STDERR_TO_DEV_NULL),
+                  nullptr, nullptr, nullptr, nullptr);
+}
+
+std::string overlay_cli(const std::string& args)
+{
+    std::string out;
+    run_cmd({project_root() + "/bin/live-chat-overlay", args}, &out);
+    return out;
+}
+
+void set_status(const std::string& text)
+{
+    if (g_status_label)
+        gtk_label_set_text(GTK_LABEL(g_status_label), text.c_str());
+}
+
+void set_status_from_error(const std::string& prefix, const std::string& output)
+{
+    std::string msg = output;
+    std::replace(msg.begin(), msg.end(), '\n', ' ');
+    if (msg.size() > 120)
+        msg = msg.substr(0, 117) + "...";
+    set_status(msg.empty() ? prefix : prefix + ": " + msg);
+}
+
+std::string format_sw_value(double sec)
+{
+    long long total = static_cast<long long>(sec);
+    long long h = total / 3600;
+    long long m = (total % 3600) / 60;
+    long long s = total % 60;
+    char buf[64];
+    if (h > 0)
+        std::snprintf(buf, sizeof(buf), "%lld:%02lld:%02lld", h, m, s);
+    else
+        std::snprintf(buf, sizeof(buf), "%02lld:%02lld", m, s);
+    return buf;
+}
+
+bool process_running(const std::string& list, int kind)
+{
+    size_t start = 0;
+    while (start < list.size()) {
+        size_t end = list.find('\n', start);
+        std::string line = list.substr(start, end == std::string::npos ? std::string::npos : end - start);
+        if (line.find("/build/live-chat-overlay") != std::string::npos &&
+            line.find("pgrep") == std::string::npos &&
+            line.find("sh -c") == std::string::npos) {
+            int line_kind = line.find("--alerts") != std::string::npos ? 1
+                            : line.find("--stats") != std::string::npos ? 2
+                            : line.find("--media") != std::string::npos ? 3
+                                                                        : 0;
+            if (line_kind == kind)
+                return true;
+        }
+        if (end == std::string::npos)
+            break;
+        start = end + 1;
+    }
+    return false;
+}
+
+std::vector<WidgetDef> read_widgets()
+{
+    auto kv = read_config();
+    // widgets.conf is parsed as key=value just like config.conf.
+    std::map<std::string, std::string> wkv;
+    std::vector<std::string> order;
+    {
+        std::ifstream in(widgets_file_path());
+        std::string line;
+        while (std::getline(in, line)) {
+            auto eq = line.find('=');
+            if (eq == std::string::npos)
+                continue;
+            std::string key = trim_copy(line.substr(0, eq));
+            std::string val = trim_copy(line.substr(eq + 1));
+            if (key == "widgets") {
+                size_t pos = 0;
+                while (pos <= val.size()) {
+                    size_t comma = val.find(',', pos);
+                    std::string id = trim_copy(val.substr(
+                        pos, comma == std::string::npos ? std::string::npos : comma - pos));
+                    if (!id.empty() && std::find(order.begin(), order.end(), id) == order.end())
+                        order.push_back(id);
+                    if (comma == std::string::npos)
+                        break;
+                    pos = comma + 1;
+                }
+            } else {
+                wkv[key] = val;
+            }
+        }
+    }
+    (void)kv;
+    auto get = [&](const std::string& id, const std::string& field,
+                   const std::string& fallback = "") {
+        auto it = wkv.find("widget." + id + "." + field);
+        return it == wkv.end() ? fallback : it->second;
+    };
+    auto to_double = [](const std::string& v, double fb) {
+        try { return std::stod(v); } catch (...) { return fb; }
+    };
+    std::vector<WidgetDef> defs;
+    for (const auto& id : order) {
+        WidgetDef def;
+        def.id = id;
+        std::string type = get(id, "type", "counter");
+        if (type == "counter" || type == "stopwatch" || type == "text" || type == "image" ||
+            type == "countdown" || type == "clock" || type == "goal" || type == "ticker")
+            def.type = type;
+        def.title = get(id, "title", def.type == "stopwatch" ? "Stopwatch"
+                                       : def.type == "counter" ? "Counter" : "");
+        std::string st = get(id, "show_title", "true");
+        std::transform(st.begin(), st.end(), st.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        def.show_title = !(st == "0" || st == "false" || st == "no" || st == "off");
+        def.text = get(id, "text", "");
+        def.image_path = get(id, "image_path", "");
+        def.counter_source = get(id, "counter_source", "subs");
+        def.goal = std::max(1.0, to_double(get(id, "goal", "10"), 10.0));
+        def.opacity = std::clamp(to_double(get(id, "opacity", "0.36"), 0.36), 0.05, 1.0);
+        def.font_size = std::clamp(to_double(get(id, "font_size", "13"), 13.0), 8.0, 64.0);
+        def.scale = std::clamp(to_double(get(id, "scale", "1.0"), 1.0), 0.5, 3.0);
+        def.countdown_seconds = std::max(1.0, to_double(get(id, "countdown_seconds", "300"), 300.0));
+        defs.push_back(def);
+    }
+    return defs;
+}
+
+bool write_widgets(const std::vector<WidgetDef>& defs)
+{
+    fs::path path = widgets_file_path();
+    std::error_code ec;
+    fs::create_directories(path.parent_path(), ec);
+    fs::path tmp = path;
+    tmp += ".tmp";
+    {
+        std::ofstream out(tmp);
+        if (!out)
+            return false;
+        std::string ids;
+        for (size_t i = 0; i < defs.size(); ++i) {
+            if (i)
+                ids += ",";
+            ids += defs[i].id;
+        }
+        out << "widgets=" << ids << "\n";
+        for (const auto& d : defs) {
+            out << "widget." << d.id << ".type=" << d.type << "\n"
+                << "widget." << d.id << ".title=" << d.title << "\n"
+                << "widget." << d.id << ".show_title=" << (d.show_title ? "true" : "false") << "\n"
+                << "widget." << d.id << ".text=" << d.text << "\n"
+                << "widget." << d.id << ".image_path=" << d.image_path << "\n"
+                << "widget." << d.id << ".counter_source=" << d.counter_source << "\n"
+                << "widget." << d.id << ".goal=" << fmt_num(d.goal, 2) << "\n"
+                << "widget." << d.id << ".opacity=" << fmt_num(d.opacity, 2) << "\n"
+                << "widget." << d.id << ".font_size=" << fmt_num(d.font_size, 2) << "\n"
+                << "widget." << d.id << ".scale=" << fmt_num(d.scale, 2) << "\n"
+                << "widget." << d.id << ".countdown_seconds=" << fmt_num(d.countdown_seconds, 1)
+                << "\n";
+        }
+    }
+    fs::rename(tmp, path, ec);
+    return !ec;
+}
+
+
+fs::path history_state_dir()
+{
+    const char* xdg = g_getenv("XDG_STATE_HOME");
+    fs::path base = (xdg && *xdg) ? fs::path(xdg)
+                                  : fs::path(g_get_home_dir()) / ".local" / "state";
+    return base / "live-chat-overlay";
+}
+
+fs::path history_file_path(bool alerts)
+{
+    return history_state_dir() /
+           (alerts ? "alerts.history.tsv" : "comments.history.tsv");
+}
+
+bool clean_legacy_config_keys()
+{
+    const std::vector<std::string> legacy = {
+        "stats_show_bits", "stats_bits_goal", "stats_show_stopwatch",
+        "stats_custom_1_label", "stats_custom_2_label", "stats_custom_3_label"};
+    fs::path path = config_path();
+    std::ifstream in(path);
+    if (!in)
+        return true;
+    std::vector<std::string> out;
+    std::string line;
+    bool changed = false;
+    while (std::getline(in, line)) {
+        auto eq = line.find('=');
+        std::string key = eq == std::string::npos ? "" : trim_copy(line.substr(0, eq));
+        if (std::find(legacy.begin(), legacy.end(), key) != legacy.end()) {
+            changed = true;
+            continue;
+        }
+        out.push_back(line);
+    }
+    in.close();
+    if (!changed)
+        return true;
+    std::error_code ec;
+    fs::path tmp = path;
+    tmp += ".tmp";
+    {
+        std::ofstream f(tmp);
+        if (!f)
+            return false;
+        for (const auto& l : out)
+            f << l << "\n";
+    }
+    fs::rename(tmp, path, ec);
+    return !ec;
+}
+
+std::vector<std::string> fetch_output_names()
+{
+    std::string out;
+    run_cmd({"niri", "msg", "outputs"}, &out);
+    std::vector<std::string> names;
+    size_t pos = 0;
+    while (pos < out.size()) {
+        size_t nl = out.find('\n', pos);
+        std::string line = trim_copy(out.substr(pos, nl == std::string::npos ? std::string::npos : nl - pos));
+        const std::string prefix = "Output \"";
+        if (line.rfind(prefix, 0) == 0) {
+            size_t end = line.find('"', prefix.size());
+            if (end != std::string::npos) {
+                std::string name = line.substr(prefix.size(), end - prefix.size());
+                if (!name.empty() && std::find(names.begin(), names.end(), name) == names.end())
+                    names.push_back(name);
+            }
+        }
+        if (nl == std::string::npos)
+            break;
+        pos = nl + 1;
+    }
+    return names;
+}
+
+void cleanup_widget_files(const std::string& id)
+{
+    std::error_code ec;
+    fs::remove(history_state_dir() / ("widget-" + id + ".conf"), ec);
+    fs::remove(config_path().parent_path() / ("widget-" + id + "-geometry.conf"), ec);
+}
+
+void spawn_widget_process(const std::string& id)
+{
+    std::string path = project_root() + "/bin/live-chat-widget";
+    if (!fs::exists(path))
+        return;
+    gchar* argv[] = {
+        const_cast<gchar*>("setsid"),
+        const_cast<gchar*>("-f"),
+        const_cast<gchar*>(path.c_str()),
+        const_cast<gchar*>(id.c_str()),
+        nullptr,
+    };
+    g_spawn_async(nullptr, argv, nullptr,
+                  static_cast<GSpawnFlags>(G_SPAWN_SEARCH_PATH |
+                                           G_SPAWN_STDOUT_TO_DEV_NULL |
+                                           G_SPAWN_STDERR_TO_DEV_NULL),
+                  nullptr, nullptr, nullptr, nullptr);
+}
+
+void refresh_states()
+{
+    std::string out;
+    run_cmd({"pgrep", "-af", "/build/live-chat-overlay"}, &out);
+    if (g_chat_state_label)
+        gtk_label_set_text(GTK_LABEL(g_chat_state_label),
+                           process_running(out, 0) ? "Running" : "Stopped");
+    if (g_alerts_state_label)
+        gtk_label_set_text(GTK_LABEL(g_alerts_state_label),
+                           process_running(out, 1) ? "Running" : "Stopped");
+    if (g_stats_state_label)
+        gtk_label_set_text(GTK_LABEL(g_stats_state_label),
+                           process_running(out, 2) ? "Running" : "Stopped");
+    if (g_media_state_label)
+        gtk_label_set_text(GTK_LABEL(g_media_state_label),
+                           process_running(out, 3) ? "Running" : "Stopped");
+    for (WidgetUi* ui : g_widget_uis) {
+        if (!ui || ui->removed || !ui->action_row)
+            continue;
+        std::ifstream win(history_state_dir() / ("widget-" + ui->def.id + ".conf"));
+        std::string line;
+        double elapsed = 0.0;
+        double remaining = 0.0;
+        bool running = false;
+        bool cd_running = false;
+        long long count = 0;
+        while (std::getline(win, line)) {
+            auto eq = line.find('=');
+            if (eq == std::string::npos)
+                continue;
+            std::string key = trim_copy(line.substr(0, eq));
+            std::string v = trim_copy(line.substr(eq + 1));
+            try {
+                if (key == "count") count = std::stoll(v);
+                else if (key == "elapsed") elapsed = std::stod(v);
+                else if (key == "running") running = (v == "true" || v == "1");
+                else if (key == "countdown_remaining") remaining = std::stod(v);
+                else if (key == "countdown_running") cd_running = (v == "true" || v == "1");
+            } catch (...) {
+            }
+        }
+        std::string val;
+        if (ui->def.type == "stopwatch") {
+            val = format_sw_value(elapsed) + (running ? " (running)" : "");
+        } else if (ui->def.type == "countdown") {
+            val = format_sw_value(remaining) + (cd_running ? " (running)" : "");
+        } else if (ui->def.type == "counter") {
+            val = std::to_string(count);
+        } else if (ui->def.type == "goal") {
+            val = "reads counters live";
+        } else if (ui->def.type == "clock") {
+            val = "live clock";
+        } else if (ui->def.type == "ticker") {
+            val = "latest history lines";
+        } else if (ui->def.type == "image") {
+            val = ui->def.image_path.empty() ? "no image selected" : fs::path(ui->def.image_path).filename().string();
+        } else {
+            val = ui->def.text.empty() ? "empty text" : "text";
+        }
+        std::string sub = "Current: " + val;
+        adw_action_row_set_subtitle(ui->action_row, sub.c_str());
+    }
+}

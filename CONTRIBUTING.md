@@ -1,0 +1,72 @@
+# Contributing
+
+Thanks for helping improve Live Chat Overlay. The project favours small, focused
+changes and readable module boundaries.
+
+## Development setup
+
+```bash
+git clone <your-fork-url> live-chat-overlay
+cd live-chat-overlay
+nix develop --accept-flake-config
+meson setup build
+meson compile -C build
+```
+
+Run the Python backend syntax check:
+
+```bash
+python3 -m py_compile backend/chat_backend.py backend/live_chat_backend/*.py
+```
+
+## Project conventions
+
+- **C++ overlay**: put new behaviour in the module that owns that responsibility
+  (see `docs/ARCHITECTURE.md`). Shared globals live in
+  `src/overlay/overlay.hpp`. Avoid growing `main.cpp`.
+- **Studio**: Gtk widget state lives in `src/studio/studio.hpp`; keep config
+  reading/writing in `config.cpp`, generic rows in `ui_helpers.cpp`, and window
+  construction in `window.cpp`.
+- **Backend**: one module per platform under `backend/live_chat_backend/`.
+  Network/platform parsing must not leak into the C++ processes.
+- **No new global dependencies**: add build/runtime tools to `flake.nix` and
+  document runtime command requirements.
+- Keep config files backwards compatible: missing keys should fall back to
+  defaults and removed keys should be cleaned by Studio's
+  `clean_legacy_config_keys()`.
+- Overlay state belongs in XDG paths. Do not hardcode user home paths in code.
+- Do not commit secrets, tokens, local config files, build directories or
+  downloaded media/emote caches.
+
+## Adding a platform or event
+
+1. Add/finish the worker in `backend/live_chat_backend/<platform>.py`.
+2. Emit records through `sink.emit(platform, kind, author, text, badge)`.
+3. Add alert filtering in `src/overlay/alerts.cpp` and, if needed, a Studio
+   switch/config key in `src/studio/`.
+4. Document new keys in `docs/CONFIGURATION.md`.
+
+## Testing checklist
+
+Before opening a pull request:
+
+- `meson compile -C build` succeeds.
+- `python3 -m py_compile backend/chat_backend.py backend/live_chat_backend/*.py`
+  succeeds.
+- Start each overlay mode you touched and confirm it connects/renders without
+  errors in stderr.
+- For Studio changes, open Studio, exercise the affected rows, and confirm Apply
+  updates a running overlay live.
+- For widget changes, add/remove the widget and check that
+  `widget-<id>.conf` and `widget-<id>-geometry.conf` are cleaned up.
+
+## Pull requests
+
+- Keep changes scoped and explain user-visible behaviour.
+- Include manual verification notes (commands/screenshots) in the description.
+- Update docs when adding config keys, commands, widget types or keybinds.
+
+## License
+
+By contributing, you agree that your contributions are licensed under the MIT
+License.

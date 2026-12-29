@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+dir="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+export PYTHONPATH="$dir/backend${PYTHONPATH:+:$PYTHONPATH}"
+exec nix develop "$dir" --accept-flake-config --command python3 -m live_chat_backend.broker "$@"

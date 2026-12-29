@@ -1,0 +1,149 @@
+# Configuration reference
+
+All files use simple `key=value` lines. Blank lines and lines starting with
+`#` are ignored. Defaults are applied for missing keys; **Apply** in Studio
+writes the full set on the next save.
+
+## config.conf
+
+Location: `$XDG_CONFIG_HOME/live-chat-overlay/config.conf` (default
+`~/.config/live-chat-overlay/config.conf`).
+
+### Stream links
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `youtube_url` | empty | YouTube video URL, `/live` channel URL, handle or channel name |
+| `twitch_url` | empty | Twitch channel URL or channel name |
+| `kick_url` | empty | Kick channel URL or channel slug |
+| `output_name` | empty | Wayland output name (e.g. `eDP-1`); empty = first available |
+
+### Chat overlay
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `font_size` | `13` | Chat text size before UI scale (8–64) |
+| `scale` | `1.0` | Chat padding/icon/control scale (0.5–3.0) |
+| `background_opacity` | `0.36` | Feathered panel opacity (0.05–1.0) |
+
+### Alerts overlay
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `alert_duration` | `8` | Seconds each queued alert stays on screen (1–300) |
+| `alerts_font_size` | chat font | Alert text size |
+| `alerts_scale` | chat scale | Alert UI scale |
+| `alerts_background_opacity` | chat opacity | Alert panel opacity |
+| `alerts_youtube_color` | `#ffd15c` | YouTube card accent |
+| `alerts_twitch_color` | `#cc9eff` | Twitch card accent |
+| `alerts_kick_color` | `#53fc18` | Kick card accent |
+| `alert_show_superchat` | `true` | YouTube Super Chats and stickers |
+| `alert_show_memberships` | `true` | YouTube memberships |
+| `alert_show_subs` | `true` | Twitch/Kick subs and resubs |
+| `alert_show_gifts` | `true` | Twitch/Kick gifts and gift subs |
+| `alert_show_raids` | `true` | Twitch/Kick raids and hosts |
+| `alert_show_bits` | `true` | Twitch bits |
+| `alert_show_announcements` | `true` | Twitch announcements |
+| `alert_image_superchat` | empty | Local path or URL image/GIF for Super Chats |
+| `alert_image_sub` | empty | Image/GIF for subs, memberships and announcements |
+| `alert_image_gift` | empty | Image/GIF for gift subs |
+| `alert_image_raid` | empty | Image/GIF for raids/hosts |
+| `alert_image_bits` | empty | Image/GIF for bits cheers |
+| `alert_sound_enabled` | `false` | Play a sound when an alert becomes current |
+| `alert_sound_file` | empty | Local sound file (pw-play/paplay/mpv) |
+| `alert_tts_enabled` | `false` | Speak alerts with `spd-say` |
+| `alert_tts_template` | `{platform} {badge} {author}: {text}` | TTS text template |
+
+### Statistics overlay
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `stats_font_size` | chat font | Counter text size |
+| `stats_scale` | chat scale | Counter padding/progress bar scale |
+| `stats_background_opacity` | chat opacity | Stats panel opacity |
+| `stats_counter_scope` | `all` | `all`, `session`, or `both` |
+| `stats_show_subs` | `true` | Show Subs |
+| `stats_show_gifts` | `true` | Show Gifts |
+| `stats_show_raids` | `true` | Show Raids |
+| `stats_show_superchat` | `true` | Show Super Chat |
+| `stats_show_comments` | `true` | Show Comments |
+| `stats_sub_goal` | `0` | Goal for subs (0 = no bar) |
+| `stats_gift_goal` | `0` | Goal for gifts |
+| `stats_raid_goal` | `0` | Goal for raids |
+| `stats_superchat_goal` | `0` | Goal for Super Chat total |
+| `stats_comments_goal` | `0` | Goal for comments |
+
+Removed legacy keys (`stats_show_bits`, `stats_bits_goal`,
+`stats_show_stopwatch`, `stats_custom_*_label`) are deleted by Studio. Bits are
+still tracked/alerted when enabled, but are not a Statistics row.
+
+### Media overlay
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `media_path` | empty | Local path, `file://` URL or `http(s)://` URL; image/GIF/video via GdkPixbuf |
+| `media_fit` | `contain` | `contain`, `cover`, or `stretch` |
+| `media_opacity` | `1.0` | Image/text opacity (0.05–1.0) |
+| `media_radius` | `0` | Rounded corner radius in pixels |
+| `media_text` | empty | Optional centered text (works as text-only overlay) |
+| `media_text_size` | `28` | Text size before UI scale |
+| `media_text_color` | `#ffffff` | Text color |
+| `media_text_pos` | `bottom` | `top`, `center`, or `bottom` |
+
+## widgets.conf
+
+Location: `$XDG_CONFIG_HOME/live-chat-overlay/widgets.conf`.
+
+```ini
+widgets=counter-1,stopwatch-1,goal-1
+widget.counter-1.type=counter
+widget.counter-1.title=Sub Goal
+widget.counter-1.show_title=true
+widget.counter-1.opacity=0.55
+widget.counter-1.font_size=16
+widget.counter-1.scale=1.2
+widget.stopwatch-1.type=stopwatch
+widget.stopwatch-1.title=Stream Timer
+widget.stopwatch-1.show_title=true
+widget.stopwatch-1.opacity=0.42
+widget.stopwatch-1.font_size=14
+widget.stopwatch-1.scale=1.1
+widget.goal-1.type=goal
+widget.goal-1.title=Subscribers
+widget.goal-1.counter_source=subs
+widget.goal-1.goal=10
+```
+
+Common fields: `type`, `title`, `show_title`, `opacity`, `font_size`,
+`scale`, `text`, `image_path`, `counter_source`, `goal`,
+`countdown_seconds`.
+
+- `type`: `counter`, `stopwatch`, `text`, `image`, `countdown`, `clock`,
+  `goal`, `ticker`.
+- `counter_source` for `goal`: `subs`, `gifts`, `raids`, `superchat`,
+  `comments`.
+- `counter_source` for `ticker`: `comments` or `alerts`.
+
+Widget runtime state lives in
+`$XDG_STATE_HOME/live-chat-overlay/widget-<id>.conf`:
+
+- counter: `count`
+- stopwatch: `elapsed`, `running`
+- countdown: `countdown_remaining`, `countdown_running`
+
+## Geometry files
+
+`~/.config/live-chat-overlay/geometry.conf` (chat),
+`alerts-geometry.conf`, `stats-geometry.conf`, `media-geometry.conf` and
+`widget-<id>-geometry.conf`. Each contains `x`, `y`, `w`, `h` in logical
+output pixels. Studio's **Reset positions** removes them and computes defaults.
+
+## State files
+
+- `counters.conf`: `comments`, `subs`, `gifts`, `raids`,
+  `superchat_count`, `superchat_total`, `superchat_currency`.
+- `session.conf`: `active` plus the same counter keys for the current session.
+- `sessions.tsv`: tab-separated archive rows:
+  `timestamp, subs, gifts, raids, superchat_count, superchat_total, comments`.
+- `comments.history.tsv`: up to 1000 records.
+- `alerts.history.tsv`: up to 100 records.

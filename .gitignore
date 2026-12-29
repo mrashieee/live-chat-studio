@@ -1,0 +1,23 @@
+# Build outputs
+build/
+result
+result-*
+.direnv/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+
+# Editors / OS
+*.swp
+*~
+.DS_Store
+.idea/
+.vscode/
+
+# Local runtime/config artifacts (should never be committed)
+*.sock
+*.log
+*.tmp

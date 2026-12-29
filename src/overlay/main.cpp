@@ -1,0 +1,260 @@
+#include "overlay.hpp"
+
+static void on_signal(int) { g_running = 0; }
+
+static int send_kind_command(int kind, const std::string& command)
+{
+    return send_ipc_to(socket_path_for_kind(kind), command.c_str(), false);
+}
+
+static void print_help()
+{
+    std::printf(
+        "usage: live-chat-overlay [--alerts|--stats|--media|--widget ID] [command]\n"
+        "\n"
+        "Overlay control:\n"
+        "  toggle-edit | toggle-edit-all        Toggle placement/edit mode\n"
+        "  toggle-visibility | hide | show      Toggle an overlay (use *-all for every overlay)\n"
+        "  reload-style | reload-style-all      Reload style config without reconnecting chat\n"
+        "  reset-geometry | reset-geometry-all  Restore default position and size\n"
+        "  quit | reload | reload-all\n"
+        "\n"
+        "Alerts (use with --alerts):\n"
+        "  emulate | demo                       Queue all demo alert types\n"
+        "  alert-skip | alert-clear             Skip current / clear queued alerts\n"
+        "  alert-test KIND                      Test sub|gift|raid|bits|member|superchat|announce|kick\n"
+        "\n"
+        "Statistics (use with --stats or --stats ID for widgets):\n"
+        "  reset-counters | reset-all-counters  Reset all-time (+ session) counters\n"
+        "  session-start | session-end | session-reset\n"
+        "\n"
+        "Widgets (use with --widget ID):\n"
+        "  increment | decrement | reset\n"
+        "  toggle-stopwatch | reset-stopwatch | toggle-countdown | reset-countdown\n"
+        "\n"
+        "Configuration / broker:\n"
+        "  set-config KEY VALUE                 Update config.conf and reload styles\n"
+        "  set-youtube URL | set-twitch URL | set-kick URL\n"
+        "  set-output OUTPUT                    Select Wayland output (restart overlays to apply)\n"
+        "  broker-status | broker-reload | stop-broker\n"
+        "  --media clear-media-cache            Delete downloaded media cache\n");
+}
+
+static int handle_cli(int argc, char** argv)
+{
+    if (argc < 2)
+        return -1;
+    std::string cmd = argv[1];
+    int active_kind = alerts_mode ? 1 : stats_mode ? 2 : media_mode ? 3 : 0;
+
+    if (cmd == "--help" || cmd == "-h") { print_help(); return 0; }
+
+    if (widget_mode) {
+        const char* wcmd = nullptr;
+        if (cmd == "increment") wcmd = "widget-increment\n";
+        else if (cmd == "decrement") wcmd = "widget-decrement\n";
+        else if (cmd == "reset") wcmd = "widget-reset\n";
+        else if (cmd == "toggle-stopwatch") wcmd = "widget-toggle-stopwatch\n";
+        else if (cmd == "reset-stopwatch") wcmd = "widget-reset-stopwatch\n";
+        else if (cmd == "toggle-countdown") wcmd = "widget-toggle-countdown\n";
+        else if (cmd == "reset-countdown") wcmd = "widget-reset-countdown\n";
+        if (wcmd)
+            return send_ipc_command(wcmd);
+    }
+
+    if (cmd == "toggle-edit") return send_ipc_command("toggle-edit\n");
+    if (cmd == "quit") return send_ipc_command("quit\n");
+    if (cmd == "toggle-visibility") return send_ipc_command("toggle-visibility\n");
+    if (cmd == "hide") return send_ipc_command("hide\n");
+    if (cmd == "show") return send_ipc_command("show\n");
+    if (cmd == "reload-style" || cmd == "reload") return send_ipc_command("reload-style\n");
+    if (cmd == "reset-geometry") return send_ipc_command("reset-geometry\n");
+
+    if (cmd == "toggle-edit-all")
+        return send_to_all_overlays("toggle-edit\n");
+    if (cmd == "reload-style-all" || cmd == "reload-all")
+        return send_to_all_overlays("reload-style\n");
+    if (cmd == "reset-geometry-all")
+        return send_to_all_overlays("reset-geometry\n");
+    if (cmd == "toggle-visibility-all" || cmd == "hide-all" || cmd == "show-all") {
+        const char* c = cmd == "hide-all" ? "hide\n" : cmd == "show-all" ? "show\n"
+                                                                        : "toggle-visibility\n";
+        return send_to_all_overlays(c);
+    }
+
+    if (cmd == "emulate" || cmd == "demo") {
+        if (!alerts_mode) {
+            std::fprintf(stderr, "[overlay] emulate is only available via live-chat-alerts\n");
+            return 2;
+        }
+        return send_ipc_command("emulate\n");
+    }
+    if (alerts_mode) {
+        if (cmd == "alert-skip" || cmd == "alert-clear")
+            return send_ipc_command((cmd + "\n").c_str());
+        if (cmd == "alert-test") {
+            std::string kind = argc >= 3 ? argv[2] : "all";
+            return send_ipc_command(("alert-test " + kind + "\n").c_str());
+        }
+    }
+
+    if (cmd == "reset-counters")
+        return send_kind_command(2, "reset-counters\n");
+    if (cmd == "reset-all-counters")
+        return send_kind_command(2, "reset-counters\n");
+    if (cmd == "session-start" || cmd == "session-end" || cmd == "session-reset")
+        return send_kind_command(2, cmd + "\n");
+
+    if (cmd == "clear-media-cache") {
+        bool ok = clear_media_cache();
+        std::printf(ok ? "media cache cleared\n" : "failed to clear media cache\n");
+        send_kind_command(3, "reload-media\n");
+        return ok ? 0 : 1;
+    }
+    if (media_mode && cmd == "refresh-media")
+        return send_ipc_command("reload-media\n");
+    if (widget_mode && (cmd == "reload-widget" || cmd == "reload-style"))
+        return send_ipc_command("reload-widget\n");
+
+    std::string broker_sock = runtime_socket_path("live-chat-broker");
+    if (cmd == "broker-reload") {
+        int rc = send_ipc_to(broker_sock, "reload\n", false);
+        if (rc == 0)
+            send_to_all_overlays("reload-style\n", true);
+        return rc;
+    }
+    if (cmd == "stop-broker") {
+        send_to_all_overlays("quit\n", true);
+        return send_ipc_to(broker_sock, "quit\n", false);
+    }
+    if (cmd == "broker-status") {
+        int rc = send_ipc_to(broker_sock, "status\n", true);
+        std::printf(rc == 0 ? "broker: running\n" : "broker: stopped\n");
+        return rc;
+    }
+
+    if (argc >= 3 && cmd == "set-youtube") {
+        set_config_value("youtube_url", argv[2]);
+        send_to_all_overlays("reload-style\n", true);
+        return 0;
+    }
+    if (argc >= 3 && cmd == "set-twitch") {
+        set_config_value("twitch_url", argv[2]);
+        send_to_all_overlays("reload-style\n", true);
+        return 0;
+    }
+    if (argc >= 3 && cmd == "set-kick") {
+        set_config_value("kick_url", argv[2]);
+        send_to_all_overlays("reload-style\n", true);
+        return 0;
+    }
+    if (argc >= 3 && cmd == "set-output") {
+        set_config_value("output_name", argv[2]);
+        return 0;
+    }
+    if (argc >= 3 && cmd == "set-font-size") {
+        set_config_value("font_size", argv[2]);
+        send_to_all_overlays("reload-style\n", true);
+        return 0;
+    }
+    if (argc >= 3 && cmd == "set-scale") {
+        set_config_value("scale", argv[2]);
+        send_to_all_overlays("reload-style\n", true);
+        return 0;
+    }
+    if (argc >= 3 && (cmd == "set-background-opacity" || cmd == "set-opacity")) {
+        set_config_value("background_opacity", argv[2]);
+        send_to_all_overlays("reload-style\n", true);
+        return 0;
+    }
+    if (argc >= 3 && cmd == "set-alert-duration") {
+        set_config_value("alert_duration", argv[2]);
+        send_to_all_overlays("reload-style\n", true);
+        return 0;
+    }
+    if (argc >= 4 && cmd == "set-config") {
+        set_config_value(argv[2], argv[3]);
+        send_to_all_overlays("reload-style\n", true);
+        return 0;
+    }
+
+    std::fprintf(stderr, "[overlay] unknown option: %s\n", cmd.c_str());
+    (void)active_kind;
+    return 2;
+}
+
+int main(int argc, char** argv)
+{
+    if (argc > 1 && std::strcmp(argv[1], "--alerts") == 0) {
+        alerts_mode = true; --argc; ++argv;
+    } else if (argc > 1 && std::strcmp(argv[1], "--stats") == 0) {
+        stats_mode = true; --argc; ++argv;
+    } else if (argc > 1 && std::strcmp(argv[1], "--media") == 0) {
+        media_mode = true; --argc; ++argv;
+    } else if (argc > 2 && std::strcmp(argv[1], "--widget") == 0) {
+        widget_mode = true;
+        widget_id = argv[2];
+        argc -= 2;
+        argv += 2;
+    }
+
+    if (argc > 1) {
+        int rc = handle_cli(argc, argv);
+        if (rc >= 0)
+            return rc;
+    }
+
+    struct sigaction sa{};
+    sa.sa_handler = on_signal;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = 0;
+    sigaction(SIGINT, &sa, nullptr);
+    sigaction(SIGTERM, &sa, nullptr);
+
+    ensure_config_exists();
+    load_overlay_config();
+    if (widget_mode) {
+        load_widget_config();
+        load_widget_state();
+        apply_widget_style();
+    } else if (media_mode) {
+        load_media();
+    } else if (stats_mode) {
+        load_counters();
+    }
+    apply_style_from_config();
+
+    if (!setup_socket())
+        std::fprintf(stderr, "[overlay] warning: could not create IPC socket\n");
+    if (!setup_wayland()) {
+        if (listen_fd >= 0) {
+            close(listen_fd);
+            ::unlink(socket_path().c_str());
+            listen_fd = -1;
+        }
+        teardown_wayland();
+        return 1;
+    }
+
+    run_event_loop();
+
+    if (broker_fd >= 0) {
+        close(broker_fd);
+        broker_fd = -1;
+    }
+    if (stats_mode)
+        save_counters();
+    if (media_mode)
+        free_media_state();
+    if (widget_mode)
+        save_widget_state();
+    clear_alert_images();
+    clear_emote_cache();
+    if (listen_fd >= 0) {
+        close(listen_fd);
+        ::unlink(socket_path().c_str());
+        listen_fd = -1;
+    }
+    teardown_wayland();
+    return 0;
+}

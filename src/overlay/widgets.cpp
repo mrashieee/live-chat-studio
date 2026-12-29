@@ -1,0 +1,560 @@
+#include "overlay.hpp"
+
+static const std::set<std::string> kWidgetTypes = {
+    "counter", "stopwatch", "text", "image", "countdown", "clock", "goal", "ticker"};
+
+static std::string get_widget_field(const std::string& field, const std::string& fallback = "")
+{
+    auto kv = std::map<std::string, std::string>{};
+    std::ifstream in(widgets_file());
+    std::string line;
+    std::string prefix = "widget." + widget_id + ".";
+    while (std::getline(in, line)) {
+        auto eq = line.find('=');
+        if (eq == std::string::npos)
+            continue;
+        std::string key = trim_copy(line.substr(0, eq));
+        if (key.rfind(prefix, 0) != 0)
+            continue;
+        kv[key.substr(prefix.size())] = trim_copy(line.substr(eq + 1));
+    }
+    auto it = kv.find(field);
+    return it == kv.end() ? fallback : it->second;
+}
+
+static void set_widget_field(const std::string& field, const std::string& value)
+{
+    std::vector<std::string> lines;
+    std::string line;
+    std::string key = "widget." + widget_id + "." + field;
+    bool replaced = false;
+    {
+        std::ifstream in(widgets_file());
+        while (std::getline(in, line)) {
+            auto eq = line.find('=');
+            if (eq != std::string::npos && trim_copy(line.substr(0, eq)) == key) {
+                lines.push_back(key + "=" + value);
+                replaced = true;
+            } else {
+                lines.push_back(line);
+            }
+        }
+    }
+    if (!replaced)
+        lines.push_back(key + "=" + value);
+    std::error_code ec;
+    fs::create_directories(config_dir(), ec);
+    fs::path tmp = widgets_file();
+    tmp += ".tmp";
+    {
+        std::ofstream out(tmp);
+        for (const auto& l : lines)
+            out << l << "\n";
+    }
+    fs::rename(tmp, widgets_file(), ec);
+}
+
+void load_widget_config()
+{
+    if (!widget_mode)
+        return;
+    widget_type = get_widget_field("type", "counter");
+    if (!kWidgetTypes.count(widget_type))
+        widget_type = "counter";
+    widget_title = get_widget_field("title", widget_type == "stopwatch" ? "Stopwatch"
+                                             : widget_type == "counter" ? "Counter"
+                                                                        : "");
+    widget_show_title = parse_bool_value(get_widget_field("show_title", "true"), true);
+    widget_text = get_widget_field("text", "");
+    widget_image_path = get_widget_field("image_path", "");
+    widget_counter_source = get_widget_field("counter_source", "subs");
+    try { widget_goal = std::max(1.0, std::stod(get_widget_field("goal", "10"))); }
+    catch (...) { widget_goal = 10.0; }
+    try { widget_opacity = std::clamp(std::stod(get_widget_field("opacity", "0.36")), 0.05, 1.0); }
+    catch (...) { widget_opacity = 0.36; }
+    try { widget_font_size = std::clamp(std::stod(get_widget_field("font_size", "13")), 8.0, 64.0); }
+    catch (...) { widget_font_size = 13.0; }
+    try { widget_scale = std::clamp(std::stod(get_widget_field("scale", "1.0")), 0.5, 3.0); }
+    catch (...) { widget_scale = 1.0; }
+    try { widget_countdown_seconds = std::max(1.0, std::stod(get_widget_field("countdown_seconds", "300"))); }
+    catch (...) { widget_countdown_seconds = 300.0; }
+    apply_widget_style();
+}
+
+void apply_widget_style()
+{
+    if (!widget_mode)
+        return;
+    overlay_cfg.font_size = std::clamp(widget_font_size, 8.0, 64.0);
+    overlay_cfg.scale = std::clamp(widget_scale, 0.5, 3.0);
+    overlay_cfg.background_opacity = std::clamp(widget_opacity, 0.05, 1.0);
+}
+
+double widget_stopwatch_total()
+{
+    double total = widget_sw_elapsed;
+    if (widget_sw_running)
+        total += std::chrono::duration<double>(
+                     std::chrono::steady_clock::now() - widget_sw_started).count();
+    return std::max(0.0, total);
+}
+
+double widget_countdown_total()
+{
+    double remaining = widget_countdown_remaining;
+    if (widget_countdown_running)
+        remaining -= std::chrono::duration<double>(
+                         std::chrono::steady_clock::now() - widget_countdown_started).count();
+    return std::max(0.0, remaining);
+}
+
+void load_widget_state()
+{
+    widget_count = 0;
+    widget_sw_elapsed = 0.0;
+    widget_sw_running = false;
+    widget_countdown_remaining = widget_countdown_seconds;
+    widget_countdown_running = false;
+    if (!widget_mode || widget_state_loaded)
+        return;
+    widget_state_loaded = true;
+    bool saw_remaining = false;
+    std::ifstream in(widget_state_file());
+    std::string line;
+    while (std::getline(in, line)) {
+        auto eq = line.find('=');
+        if (eq == std::string::npos)
+            continue;
+        std::string key = trim_copy(line.substr(0, eq));
+        std::string val = trim_copy(line.substr(eq + 1));
+        try {
+            if (key == "count") widget_count = std::stoll(val);
+            else if (key == "elapsed") widget_sw_elapsed = std::stod(val);
+            else if (key == "running") widget_sw_running = parse_bool_value(val, false);
+            else if (key == "countdown_remaining") {
+                widget_countdown_remaining = std::max(0.0, std::stod(val));
+                saw_remaining = true;
+            } else if (key == "countdown_running") {
+                widget_countdown_running = parse_bool_value(val, false);
+            }
+        } catch (...) {
+        }
+    }
+    if (widget_type == "countdown" && !saw_remaining)
+        widget_countdown_remaining = widget_countdown_seconds;
+    if (widget_sw_running) {
+        widget_sw_started = std::chrono::steady_clock::now();
+        widget_sw_last_save = widget_sw_started;
+    }
+    if (widget_countdown_running) {
+        widget_countdown_started = std::chrono::steady_clock::now();
+        widget_countdown_last_save = widget_countdown_started;
+    }
+    widget_refresh_content_caches(true);
+}
+
+void save_widget_state()
+{
+    if (!widget_mode)
+        return;
+    std::error_code ec;
+    fs::create_directories(state_dir(), ec);
+    fs::path tmp = widget_state_file();
+    tmp += ".tmp";
+    {
+        std::ofstream out(tmp);
+        if (!out)
+            return;
+        if (widget_type == "stopwatch") {
+            out << "elapsed=" << fmt_num_plain(widget_stopwatch_total()) << "\n"
+                << "running=" << (widget_sw_running ? "true" : "false") << "\n";
+        } else if (widget_type == "countdown") {
+            out << "countdown_remaining=" << fmt_num_plain(widget_countdown_total()) << "\n"
+                << "countdown_running=" << (widget_countdown_running ? "true" : "false") << "\n";
+        } else if (widget_type == "counter") {
+            out << "count=" << widget_count << "\n";
+        }
+    }
+    fs::rename(tmp, widget_state_file(), ec);
+}
+
+void widget_increment()
+{
+    if (!widget_mode || widget_type != "counter")
+        return;
+    widget_count++;
+    save_widget_state();
+    request_render();
+}
+
+void widget_decrement()
+{
+    if (!widget_mode || widget_type != "counter")
+        return;
+    if (widget_count > 0)
+        widget_count--;
+    save_widget_state();
+    request_render();
+}
+
+void widget_reset_counter()
+{
+    if (!widget_mode || widget_type != "counter")
+        return;
+    widget_count = 0;
+    save_widget_state();
+    request_render();
+}
+
+void widget_start_stopwatch()
+{
+    widget_sw_running = true;
+    widget_sw_started = std::chrono::steady_clock::now();
+    widget_sw_last_save = widget_sw_started;
+}
+
+void widget_toggle_stopwatch()
+{
+    if (!widget_mode || widget_type != "stopwatch")
+        return;
+    if (widget_sw_running) {
+        widget_sw_elapsed = widget_stopwatch_total();
+        widget_sw_running = false;
+    } else {
+        widget_start_stopwatch();
+    }
+    save_widget_state();
+    request_render();
+}
+
+void widget_reset_stopwatch()
+{
+    if (!widget_mode || widget_type != "stopwatch")
+        return;
+    widget_sw_elapsed = 0.0;
+    if (widget_sw_running)
+        widget_sw_started = std::chrono::steady_clock::now();
+    save_widget_state();
+    request_render();
+}
+
+void widget_toggle_countdown()
+{
+    if (!widget_mode || widget_type != "countdown")
+        return;
+    if (widget_countdown_running) {
+        widget_countdown_remaining = widget_countdown_total();
+        widget_countdown_running = false;
+    } else {
+        if (widget_countdown_remaining <= 0.01)
+            widget_countdown_remaining = widget_countdown_seconds;
+        widget_countdown_running = true;
+        widget_countdown_started = std::chrono::steady_clock::now();
+        widget_countdown_last_save = widget_countdown_started;
+    }
+    save_widget_state();
+    request_render();
+}
+
+void widget_reset_countdown()
+{
+    if (!widget_mode || widget_type != "countdown")
+        return;
+    widget_countdown_running = false;
+    widget_countdown_remaining = widget_countdown_seconds;
+    save_widget_state();
+    request_render();
+}
+
+void widget_set_opacity(double value)
+{
+    widget_opacity = std::clamp(value, 0.05, 1.0);
+    overlay_cfg.background_opacity = widget_opacity;
+    set_widget_field("opacity", fmt_num_plain(widget_opacity));
+    request_render();
+}
+
+void widget_advance_timers()
+{
+    if (!widget_mode)
+        return;
+    auto now = std::chrono::steady_clock::now();
+    if (widget_type == "stopwatch" && widget_sw_running) {
+        request_render();
+        if (std::chrono::duration_cast<std::chrono::seconds>(now - widget_sw_last_save).count() >= 5) {
+            save_widget_state();
+            widget_sw_last_save = now;
+        }
+    }
+    if (widget_type == "countdown" && widget_countdown_running) {
+        if (widget_countdown_total() <= 0.0) {
+            widget_countdown_remaining = 0.0;
+            widget_countdown_running = false;
+            save_widget_state();
+            std::fprintf(stderr, "[widget] countdown finished\n");
+        }
+        request_render();
+        if (std::chrono::duration_cast<std::chrono::seconds>(now - widget_countdown_last_save).count() >= 5) {
+            save_widget_state();
+            widget_countdown_last_save = now;
+        }
+    }
+    widget_refresh_content_caches(false);
+}
+
+int widget_timeout_ms()
+{
+    if (!widget_mode)
+        return -1;
+    if (widget_type == "stopwatch" && widget_sw_running)
+        return 250;
+    if (widget_type == "countdown" && widget_countdown_running)
+        return 250;
+    if (widget_type == "clock")
+        return 1000;
+    if (widget_type == "ticker")
+        return 2000;
+    if (widget_type == "goal")
+        return 1000;
+    return -1;
+}
+
+bool widget_has_primary_controls()
+{
+    return widget_mode && (widget_type == "counter" || widget_type == "stopwatch" ||
+                           widget_type == "countdown");
+}
+
+ButtonRect widget_btn1_rect()
+{
+    int size = close_button_size();
+    int margin = close_button_margin();
+    return {static_cast<double>(margin), static_cast<double>(margin),
+            static_cast<double>(size), static_cast<double>(size)};
+}
+
+ButtonRect widget_btn2_rect()
+{
+    ButtonRect b = widget_btn1_rect();
+    b.x += b.w + button_gap();
+    return b;
+}
+
+static std::string strip_emote_tokens(const std::string& text)
+{
+    std::string out;
+    for (size_t i = 0; i < text.size(); ++i) {
+        if (text[i] == '\x01') {
+            size_t close = text.find('\x02', i + 1);
+            if (close != std::string::npos) {
+                i = close;
+                out += "[emote]";
+                continue;
+            }
+        }
+        out += text[i];
+    }
+    return out;
+}
+
+void widget_refresh_content_caches(bool force)
+{
+    if (!widget_mode)
+        return;
+    auto now = std::chrono::steady_clock::now();
+    if (widget_type == "ticker") {
+        if (force || now - widget_ticker_last_read >= std::chrono::seconds(2)) {
+            widget_ticker_last_read = now;
+            widget_ticker_lines.clear();
+            fs::path hist = state_dir() /
+                (widget_counter_source == "alerts" ? "alerts.history.tsv" : "comments.history.tsv");
+            std::ifstream in(hist);
+            std::vector<std::string> raw;
+            std::string line;
+            while (std::getline(in, line)) {
+                if (!line.empty())
+                    raw.push_back(line);
+            }
+            size_t start = raw.size() > 5 ? raw.size() - 5 : 0;
+            for (size_t i = start; i < raw.size(); ++i) {
+                auto fields = std::vector<std::string>{};
+                size_t pos = 0;
+                for (int f = 0; f < 6; ++f) {
+                    size_t tab = raw[i].find('\t', pos);
+                    fields.push_back(base64_decode(raw[i].substr(
+                        pos, tab == std::string::npos ? std::string::npos : tab - pos)));
+                    if (tab == std::string::npos)
+                        break;
+                    pos = tab + 1;
+                }
+                if (fields.size() >= 4) {
+                    std::string text = strip_emote_tokens(fields[3]);
+                    widget_ticker_lines.push_back(fields[2] + ": " + text);
+                }
+            }
+            request_render();
+        }
+    } else if (widget_type == "goal") {
+        if (force || now - widget_ticker_last_read >= std::chrono::seconds(1)) {
+            widget_ticker_last_read = now;
+            counters_loaded = false;
+            load_counters();
+            request_render();
+        }
+    } else if (widget_type == "clock") {
+        if (force || now - widget_clock_last >= std::chrono::milliseconds(900)) {
+            widget_clock_last = now;
+            request_render();
+        }
+    }
+}
+
+static double goal_widget_value()
+{
+    if (widget_counter_source == "gifts") return static_cast<double>(counters.gifts);
+    if (widget_counter_source == "raids") return static_cast<double>(counters.raids);
+    if (widget_counter_source == "superchat") return counters.superchat_total;
+    if (widget_counter_source == "superchat_count") return static_cast<double>(counters.superchat_count);
+    if (widget_counter_source == "comments") return static_cast<double>(counters.comments);
+    return static_cast<double>(counters.subs);
+}
+
+static void draw_widget_title(cairo_t* cr, int pad, int& y, int content_w,
+                              int font_size, double scale)
+{
+    if (!widget_show_title || trim_copy(widget_title).empty())
+        return;
+    char tfont[32];
+    std::snprintf(tfont, sizeof(tfont), "Sans %d", std::max(8, font_size - 1));
+    y += draw_plain_text(cr, widget_title, pad, y, content_w, tfont,
+                         0.82, 0.86, 0.95, 0.92, true);
+    y += std::max(2, static_cast<int>(std::lround(4.0 * scale)));
+}
+
+static void draw_widget_image(cairo_t* cr, int x, int y, int w, int h, double opacity)
+{
+    AlertImage* img = get_alert_image(widget_image_path);
+    if (!img || !img->surface || img->width <= 0 || img->height <= 0) {
+        draw_plain_text(cr, widget_image_path.empty() ? "Image widget - set an image path in Studio"
+                                                       : "Image not found",
+                        x, y, w, "Sans 10", 0.85, 0.85, 0.88, 0.85);
+        return;
+    }
+    double sx = static_cast<double>(w) / img->width;
+    double sy = static_cast<double>(h) / img->height;
+    double s = std::min(sx, sy);
+    double dw = img->width * s;
+    double dh = img->height * s;
+    cairo_save(cr);
+    cairo_rectangle(cr, x, y, w, h);
+    cairo_clip(cr);
+    cairo_translate(cr, x + (w - dw) / 2.0, y + (h - dh) / 2.0);
+    cairo_scale(cr, dw / img->width, dh / img->height);
+    cairo_set_source_surface(cr, img->surface, 0, 0);
+    cairo_paint_with_alpha(cr, opacity);
+    cairo_restore(cr);
+}
+
+void render_widget_content(cairo_t* cr, int pad, int top, int content_w, int bottom,
+                           int font_size, double scale)
+{
+    int y = top;
+    if (widget_type == "image") {
+        if (widget_show_title && !trim_copy(widget_title).empty()) {
+            char tfont[32];
+            std::snprintf(tfont, sizeof(tfont), "Sans %d", std::max(8, font_size - 1));
+            y += draw_plain_text(cr, widget_title, pad, y, content_w, tfont,
+                                 0.82, 0.86, 0.95, 0.92, true);
+            y += std::max(2, static_cast<int>(std::lround(4.0 * scale)));
+        }
+        draw_widget_image(cr, pad, y, content_w, std::max(10, bottom - y), 1.0);
+        return;
+    }
+
+    draw_widget_title(cr, pad, y, content_w, font_size, scale);
+
+    if (widget_type == "clock") {
+        auto now = std::time(nullptr);
+        char time_buf[32], date_buf[64];
+        std::strftime(time_buf, sizeof(time_buf), "%H:%M:%S", std::localtime(&now));
+        std::strftime(date_buf, sizeof(date_buf), "%a, %d %b", std::localtime(&now));
+        if (trim_copy(widget_title).empty() || !widget_show_title) {
+            // Still show the date under the clock.
+        }
+        int value_px = std::max(12, static_cast<int>(std::lround(font_size * 2.2)));
+        char vfont[32];
+        std::snprintf(vfont, sizeof(vfont), "Sans %d", value_px);
+        y += draw_plain_text(cr, time_buf, pad, y, content_w, vfont, 0.98, 0.98, 1.0, 0.98, true);
+        char dfont[32];
+        std::snprintf(dfont, sizeof(dfont), "Sans %d", std::max(8, font_size - 2));
+        draw_plain_text(cr, date_buf, pad, y, content_w, dfont, 0.82, 0.86, 0.95, 0.90, false);
+        return;
+    }
+
+    if (widget_type == "ticker") {
+        if (widget_ticker_lines.empty()) {
+            draw_plain_text(cr, "Waiting for chat activity...", pad, y, content_w,
+                            "Sans 10", 0.82, 0.84, 0.90, 0.85);
+            return;
+        }
+        char tfont[32];
+        std::snprintf(tfont, sizeof(tfont), "Sans %d", std::max(8, font_size - 1));
+        for (const auto& line : widget_ticker_lines) {
+            int h = draw_plain_text(cr, line, pad, y, content_w, tfont, 0.93, 0.93, 0.96, 0.92);
+            y += h + std::max(2, static_cast<int>(std::lround(3.0 * scale)));
+            if (y > bottom)
+                break;
+        }
+        return;
+    }
+
+    if (widget_type == "text") {
+        char tfont[32];
+        std::snprintf(tfont, sizeof(tfont), "Sans %d", font_size);
+        draw_plain_text(cr, widget_text, pad, y, content_w, tfont, 0.96, 0.96, 0.98, 0.96, false);
+        return;
+    }
+
+    if (widget_type == "goal") {
+        double value = goal_widget_value();
+        double fraction = widget_goal > 0.0 ? std::clamp(value / widget_goal, 0.0, 1.0) : 0.0;
+        char value_buf[64];
+        if (widget_counter_source == "superchat")
+            std::snprintf(value_buf, sizeof(value_buf), "%s%.2f / %s%.0f",
+                          counters.superchat_currency.c_str(), value,
+                          counters.superchat_currency.c_str(), widget_goal);
+        else
+            std::snprintf(value_buf, sizeof(value_buf), "%.0f / %.0f", value, widget_goal);
+        int value_px = std::max(12, static_cast<int>(std::lround(font_size * 1.5)));
+        char vfont[32];
+        std::snprintf(vfont, sizeof(vfont), "Sans %d", value_px);
+        y += draw_plain_text(cr, value_buf, pad, y, content_w, vfont, 0.98, 0.98, 1.0, 0.98, true);
+        y += std::max(2, static_cast<int>(std::lround(4.0 * scale)));
+        int bar_h = std::max(5, static_cast<int>(std::lround(8.0 * scale)));
+        if (y + bar_h <= bottom) {
+            rounded_rect(cr, pad, y, content_w, bar_h, bar_h / 2.0);
+            cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, 0.14);
+            cairo_fill(cr);
+            double fill_w = content_w * fraction;
+            if (fill_w > 0.5) {
+                rounded_rect(cr, pad, y, std::max(static_cast<double>(bar_h), fill_w), bar_h,
+                             bar_h / 2.0);
+                cairo_set_source_rgba(cr, 0.55, 0.78, 1.0, 0.90);
+                cairo_fill(cr);
+            }
+        }
+        return;
+    }
+
+    std::string value;
+    if (widget_type == "stopwatch")
+        value = format_stopwatch(widget_stopwatch_total());
+    else if (widget_type == "countdown")
+        value = format_stopwatch(widget_countdown_total());
+    else
+        value = std::to_string(widget_count);
+    int value_px = std::max(12, static_cast<int>(std::lround(font_size * 1.7)));
+    char vfont[32];
+    std::snprintf(vfont, sizeof(vfont), "Sans %d", value_px);
+    draw_plain_text(cr, value, pad, y, content_w, vfont, 0.98, 0.98, 1.0, 0.98, true);
+}
