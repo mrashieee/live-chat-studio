@@ -5,4 +5,6 @@ usr/share/live-chat-overlay/backend
 usr/share/applications/dev.rashix.LiveChatStudio.desktop
 usr/share/metainfo/dev.rashix.LiveChatStudio.metainfo.xml
 usr/share/icons/hicolor/scalable/apps/dev.rashix.LiveChatStudio.svg
+usr/share/icons/hicolor/256x256/apps/dev.rashix.LiveChatStudio.png
 usr/share/obs/obs-plugins/live-chat-overlay
+usr/share/doc/live-chat-overlay/*
