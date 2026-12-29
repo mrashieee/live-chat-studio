@@ -31,6 +31,7 @@
           gtk4
           libadwaita
           gdk-pixbuf
+          obs-studio
         ];
 
         packages = with pkgs; [

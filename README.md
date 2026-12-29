@@ -37,6 +37,9 @@ source under the MIT license.
   Surfaces, Channels, Chat style, Alerts, Statistics, Widgets and History &
   files pages. Apply styles live without reconnecting chat; the header master
   switch starts or stops every overlay, widget and the shared broker.
+- **Native OBS Studio source plugin** (optional): render chat, alerts,
+  statistics and widgets directly inside OBS scenes without screen capture.
+  Built from `src/obs/` and installed with `./scripts/install-obs-plugin.sh`.
 - **Shared Python broker**: one local process connects to each configured
   platform and fans messages out to every overlay, so chat, alerts and
   statistics never open duplicate connections.
@@ -68,6 +71,7 @@ source under the MIT license.
 - Linux Wayland session on a compositor with `wlr-layer-shell`.
 - [Nix](https://nixos.org/) with flakes enabled for the included dev shell.
 - Optional runtime tools, used only when the related feature is enabled:
+  - OBS Studio (33+) — optional; only needed for the native OBS source plugin
   - `curl` — downloading URL media for alert images and Media widgets
   - `pw-play`, `paplay` or `mpv` — alert sounds
   - `spd-say` — spoken alerts (TTS)
@@ -118,6 +122,41 @@ You can also launch overlays directly:
 
 Any overlay automatically starts the shared broker if one is not already
 running. The broker exits shortly after the last overlay disconnects.
+
+## OBS Studio source plugin (no screen capture)
+
+For a camera-only or mixed OBS scene you do not need display capture: add the
+native **Live Chat Overlay** source to OBS and pick which overlay it should
+show.
+
+```bash
+# Build the plugin and install it for the current user
+./scripts/install-obs-plugin.sh
+
+# Restart OBS, then in a scene:
+#   Sources + > Live Chat Overlay
+#   Overlay: Chat overlay / Alerts overlay / Statistics overlay / Widget / Media
+#   Widget ID: counter-1 (when Overlay is Widget)
+```
+
+How it works:
+
+- Every overlay process continuously mirrors its rendered frame into a
+  per-surface shared-memory file under `$XDG_RUNTIME_DIR/live-chat-obs-*.shm`.
+- The OBS source plugin reads that frame and draws it as a transparent source
+  using libobs — no screen capture, no browser source, no extra connection.
+- Start the overlays from **Live Chat Studio** as usual (header switch or
+  individual Surfaces switches). Keep Studio's service running while OBS uses
+  the source.
+- **Hide / Show** in Studio hides overlays from your desktop but keeps sending
+  frames to OBS. This is useful for a camera-only scene: hide the desktop
+  overlays and add the OBS sources only to the scenes that need them.
+- Add one source per surface you want in the scene. If you also use a
+  screen-share scene with on-screen overlays, don't include the OBS overlay
+  sources in that scene too, or you will double-render them.
+- Changing a source's Overlay or Widget ID reconnects it automatically. The
+  plugin tracks restarts of the overlay processes and clears the picture when
+  the overlay service stops.
 
 ## Using Live Chat Studio
 
@@ -282,7 +321,9 @@ Source layout:
 backend/live_chat_backend/   broker, config, protocol, history, emotes, platforms
 src/overlay/                 Wayland overlay executable modules
 src/studio/                  Adwaita Studio modules
+src/obs/                     native OBS source plugin and shared frame-mirror header
 bin/                         user-facing wrappers and helper scripts
+scripts/                     checks and OBS plugin installer
 docs/                        architecture, CLI, configuration and screenshots
 protocols/                   wlr-layer-shell and xdg-shell XML protocols
 research/                    dated competitor/UX research notes

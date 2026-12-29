@@ -141,15 +141,21 @@ def resolve_youtube_video(session: requests.Session, url: str) -> str | None:
         vid = youtube_video_id(resp.url)
         if vid:
             return vid
-        m = re.search(r'"videoId"\s*:\s*"([A-Za-z0-9_-]{11})"', resp.text)
-        if m:
-            return m.group(1)
+        # A channel /live page only has a watch canonical URL while the channel
+        # is actually live. Offline channels list past streams instead, so do
+        # not pick an arbitrary videoId from those cards.
         m = re.search(
-            r'<link rel="canonical" href="https://www.youtube.com/watch\?v=([A-Za-z0-9_-]{11})"',
+            r'<link rel="canonical" href="https://www\.youtube\.com/watch\?v=([A-Za-z0-9_-]{11})"',
             resp.text,
         )
         if m:
             return m.group(1)
+        if '"isLiveNow":true' in resp.text:
+            m = re.search(r'"externalVideoId"\s*:\s*"([A-Za-z0-9_-]{11})"', resp.text)
+            if not m:
+                m = re.search(r'"videoId"\s*:\s*"([A-Za-z0-9_-]{11})"', resp.text)
+            if m:
+                return m.group(1)
     return None
 
 

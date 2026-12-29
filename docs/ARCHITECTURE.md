@@ -63,7 +63,8 @@ History files use a timestamp column followed by the same five base64 fields.
 | `storage.cpp` | Base64 codec, all-time counters, stream sessions and archive |
 | `broker.cpp` | IPC sockets, CLI forwarding, broker spawning/reconnect, incoming event routing, socket command handling |
 | `wayland.cpp` | Layer-shell setup, output selection/HiDPI scale, pointer handling/drag, edit mode, event loop |
-| `render.cpp` | SHM buffers, feathered panel, edit controls, frame composition |
+| `render.cpp` | SHM buffers, feathered panel, edit controls, frame composition, OBS mirror publish |
+| `obs_mirror.cpp` | Per-surface shared-memory frame mirror (`live-chat-obs-*.shm`) for the OBS plugin |
 | `chat.cpp` | Pango markup/layout for messages, emote shapes, chat scrolling renderer, message card art |
 | `emojis.cpp` | Emote cache loading and GIF frame timing |
 | `alerts.cpp` | Alert filtering, queue, fade/slide transition, images, sound/TTS, queue commands, alert renderer |
@@ -130,8 +131,34 @@ Studio launches overlays and invokes CLI commands through the scripts in
 `bin/`, using `g_spawn_sync` / `g_spawn_async`. It performs no network access
 itself.
 
+## OBS plugin and frame mirror (`src/obs/`)
+
+Every overlay process creates one shared-memory mirror at
+`$XDG_RUNTIME_DIR/live-chat-obs-<surface>.shm` (`chat`, `alerts`, `stats`,
+`media`, `widget-<id>`). The file holds a `LiveChatObsShmHeader` (magic,
+version, seqlock `seq`, width, height, stride, update timestamp, owner PID in
+`reserved[0]`) followed by a 4096×4096 ARGB32 frame area. The file is sparse;
+only the active frame dimensions consume memory. The renderer writes a frame
+under the seqlock and unlinks the file on exit.
+
+`src/obs/live-chat-overlay.cpp` builds as `live-chat-overlay-obs.so` and is
+installed as a user OBS plugin by `scripts/install-obs-plugin.sh`
+(`~/.config/obs-studio/plugins/live-chat-overlay/bin/64bit/live-chat-overlay.so`
+plus locale data). It registers the `live-chat-overlay-obs-source` input source
+with overlay/widget properties and copies the latest stable frame into a
+`GS_BGRA` texture, drawing it with `obs_source_draw`/`gs_draw_sprite` as a
+transparent OBS source. Hidden overlays still publish mirror frames while
+committing a transparent Wayland surface, so Studio's Hide/Show controls the
+desktop without cutting off OBS.
+
+No extra platform connection is opened by the plugin: it reads the same mirror
+produced by the normal overlay processes, so alerts/statistics/sounds remain
+single-instance and consistent with Studio.
+
 ## External tools
 
+- OBS Studio 33+ with libobs headers in the dev shell (optional): native OBS
+  overlay source plugin.
 - `niri` (optional): output discovery in Studio; keybinds in the example NixOS
   config.
 - `curl`: URL media download for alert images and the media overlay.

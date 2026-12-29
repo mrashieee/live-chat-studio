@@ -32,6 +32,10 @@ python3 -m py_compile backend/chat_backend.py backend/live_chat_backend/*.py
   README screenshots.
 - **Backend**: one module per platform under `backend/live_chat_backend/`.
   Network/platform parsing must not leak into the C++ processes.
+- **OBS plugin**: frame mirror layout lives in `src/obs/obs_shm.h`; overlay
+  processes publish frames from `src/overlay/obs_mirror.cpp` and `render.cpp`;
+  the OBS source implementation is `src/obs/live-chat-overlay.cpp`. Keep the
+  mirror path and seqlock layout compatible between both sides.
 - **No new global dependencies**: add build/runtime tools to `flake.nix` and
   document runtime command requirements.
 - Keep config files backwards compatible: missing keys should fall back to
@@ -60,6 +64,9 @@ Before opening a pull request:
   errors in stderr.
 - For Studio changes, open Studio, exercise the affected rows, and confirm Apply
   updates a running overlay live.
+- For OBS plugin changes, run `./scripts/install-obs-plugin.sh`, restart OBS,
+  and verify the Live Chat Overlay source renders while the overlay service is
+  running (including while overlays are hidden from the desktop).
 - For widget changes, add/remove the widget and check that
   `widget-<id>.conf` and `widget-<id>-geometry.conf` are cleaned up.
 

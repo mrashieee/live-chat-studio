@@ -46,6 +46,7 @@ overlay_sources = [
   'src/overlay/stats.cpp',
   'src/overlay/media.cpp',
   'src/overlay/widgets.cpp',
+  'src/overlay/obs_mirror.cpp',
 ]
 
 executable('live-chat-overlay',
@@ -82,4 +83,19 @@ executable('live-chat-studio',
   dependencies : [gtk4, libadwaita, gsettings_desktop, glib],
   c_args : studio_c_args,
   cpp_args : studio_c_args,
+  install : false)
+
+# Native OBS Studio source plugin. It reads the shared-memory frame mirror
+# written by each overlay process, so OBS scenes need no screen capture.
+libobs = dependency('libobs', required : true)
+libobs_include = libobs.get_variable(pkgconfig : 'includedir')
+libobs_libdir = libobs.get_variable(pkgconfig : 'libdir')
+libobs_dep = declare_dependency(
+  include_directories : include_directories(libobs_include),
+  link_args : ['-L' + libobs_libdir, '-Wl,-rpath,' + libobs_libdir, '-lobs'])
+shared_library('live-chat-overlay-obs',
+  'src/obs/live-chat-overlay.cpp',
+  include_directories : include_directories('src/obs', '.'),
+  dependencies : [libobs_dep],
+  name_prefix : '',
   install : false)

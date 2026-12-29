@@ -512,6 +512,13 @@ void draw_media_content(cairo_t* cr, int pad, int top, int bottom, int content_w
 bool media_has_content();
 
 // ---------------------------------------------------------------------------
+// obs_mirror.cpp
+// ---------------------------------------------------------------------------
+bool setup_obs_mirror();
+void publish_obs_mirror(const void* pixels, int width, int height, int stride);
+void teardown_obs_mirror();
+
+// ---------------------------------------------------------------------------
 // render.cpp
 // ---------------------------------------------------------------------------
 void request_render();

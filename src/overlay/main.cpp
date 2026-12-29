@@ -223,6 +223,7 @@ int main(int argc, char** argv)
         load_counters();
     }
     apply_style_from_config();
+    setup_obs_mirror();
 
     if (!setup_socket())
         std::fprintf(stderr, "[overlay] warning: could not create IPC socket\n");
@@ -233,6 +234,7 @@ int main(int argc, char** argv)
             listen_fd = -1;
         }
         teardown_wayland();
+        teardown_obs_mirror();
         return 1;
     }
 
@@ -250,6 +252,7 @@ int main(int argc, char** argv)
         save_widget_state();
     clear_alert_images();
     clear_emote_cache();
+    teardown_obs_mirror();
     if (listen_fd >= 0) {
         close(listen_fd);
         ::unlink(socket_path().c_str());

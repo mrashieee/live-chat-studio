@@ -250,46 +250,15 @@ void render_controls(cairo_t* cr, int pad, double scale)
 // Main frame renderer
 // ---------------------------------------------------------------------------
 
-void render()
+// Paints one complete frame into an already-scaled Cairo context. The caller
+// owns the target buffer and may copy it to the OBS shared-memory mirror before
+// attaching it to Wayland (or clearing it when the overlay is hidden).
+static void paint_overlay_frame(cairo_t* cr)
 {
-    if (!configured || !surface || !shm || geom.w <= 0 || geom.h <= 0)
-        return;
-    if (hidden && hidden_committed)
-        return;
-
-    const int surface_scale = std::clamp(output_scale, 1, 4);
-    const int buf_w = geom.w * surface_scale;
-    const int buf_h = geom.h * surface_scale;
-    Buffer* buffer = create_buffer(buf_w, buf_h);
-    if (!buffer)
-        return;
-
-    cairo_surface_t* cs = cairo_image_surface_create_for_data(
-        static_cast<unsigned char*>(buffer->data), CAIRO_FORMAT_ARGB32,
-        buf_w, buf_h, buf_w * 4);
-    cairo_t* cr = cairo_create(cs);
-    cairo_scale(cr, surface_scale, surface_scale);
-
     cairo_set_operator(cr, CAIRO_OPERATOR_SOURCE);
     cairo_set_source_rgba(cr, 0, 0, 0, 0);
     cairo_paint(cr);
     cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
-
-    if (hidden) {
-        if (compositor) {
-            wl_region* empty = wl_compositor_create_region(compositor);
-            wl_surface_set_input_region(surface, empty);
-            wl_region_destroy(empty);
-        }
-        wl_surface_attach(surface, buffer->wl, 0, 0);
-        wl_surface_damage(surface, 0, 0, geom.w, geom.h);
-        wl_surface_commit(surface);
-        wl_display_flush(display);
-        cairo_destroy(cr);
-        cairo_surface_destroy(cs);
-        hidden_committed = true;
-        return;
-    }
 
     const double scale = overlay_cfg.scale;
     const int font_size = std::max(8, static_cast<int>(std::lround(overlay_cfg.font_size * scale)));
@@ -345,6 +314,53 @@ void render()
 
         if (interactive)
             render_controls(cr, pad, scale);
+    }
+}
+
+void render()
+{
+    if (!configured || !surface || !shm || geom.w <= 0 || geom.h <= 0)
+        return;
+
+    const int surface_scale = std::clamp(output_scale, 1, 4);
+    const int buf_w = geom.w * surface_scale;
+    const int buf_h = geom.h * surface_scale;
+    Buffer* buffer = create_buffer(buf_w, buf_h);
+    if (!buffer)
+        return;
+
+    cairo_surface_t* cs = cairo_image_surface_create_for_data(
+        static_cast<unsigned char*>(buffer->data), CAIRO_FORMAT_ARGB32,
+        buf_w, buf_h, buf_w * 4);
+    cairo_t* cr = cairo_create(cs);
+    cairo_scale(cr, surface_scale, surface_scale);
+
+    paint_overlay_frame(cr);
+    publish_obs_mirror(buffer->data, buf_w, buf_h, buf_w * 4);
+
+    if (hidden) {
+        if (!hidden_committed) {
+            // Keep the desktop surface invisible while the OBS mirror above
+            // still carries the rendered content.
+            cairo_set_operator(cr, CAIRO_OPERATOR_SOURCE);
+            cairo_set_source_rgba(cr, 0, 0, 0, 0);
+            cairo_paint(cr);
+            if (compositor) {
+                wl_region* empty = wl_compositor_create_region(compositor);
+                wl_surface_set_input_region(surface, empty);
+                wl_region_destroy(empty);
+            }
+            wl_surface_attach(surface, buffer->wl, 0, 0);
+            wl_surface_damage(surface, 0, 0, geom.w, geom.h);
+            wl_surface_commit(surface);
+            wl_display_flush(display);
+            hidden_committed = true;
+        } else {
+            buffer_release(buffer, buffer->wl);
+        }
+        cairo_destroy(cr);
+        cairo_surface_destroy(cs);
+        return;
     }
 
     if (interactive && compositor) {
