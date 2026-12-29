@@ -96,6 +96,7 @@ struct PlatformStatsConfig {
 struct StreamCounters {
     long long comments = 0;
     long long subs = 0;
+    long long global_subs = 0;
     long long gifts = 0;
     long long raids = 0;
     long long likes = 0;
@@ -183,6 +184,7 @@ inline double stats_superchat_goal = 0.0;
 inline double stats_likes_goal = 0.0;
 inline PlatformStatsConfig platform_stats_cfg[3]; // 0=YouTube, 1=Twitch, 2=Kick
 inline std::string stats_counter_scope = "all"; // all | session | both
+inline bool stats_yt_global_subs = false;
 inline std::string superchat_currency_config; // empty = auto-detect from badges
 std::string superchat_display_currency(const std::string& detected);
 

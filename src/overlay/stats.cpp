@@ -99,6 +99,23 @@ static void add_count_stat(std::vector<StatRow>& rows, bool enabled, const char*
     rows.push_back(row);
 }
 
+static void add_single_count_stat(std::vector<StatRow>& rows, bool enabled, const char* label,
+                                  long long value, double goal, double r, double g, double b)
+{
+    if (!enabled)
+        return;
+    StatRow row;
+    row.label = label;
+    row.r = r; row.g = g; row.b = b;
+    row.value = std::to_string(value);
+    if (goal > 0.0) {
+        row.has_goal = true;
+        row.fraction = std::clamp(static_cast<double>(value) / goal, 0.0, 1.0);
+        row.value += " / " + fmt_goal_number(goal);
+    }
+    rows.push_back(row);
+}
+
 static void add_superchat_stat(std::vector<StatRow>& rows, const StreamCounters& all,
                                const StreamCounters& session, bool enabled, double goal)
 {
@@ -129,8 +146,13 @@ static void build_platform_section(std::vector<StatRow>& rows, int idx)
 
     // Platform-specific naming: YouTube has Subscribers and Gifted Memberships;
     // Twitch/Kick use Subs and Gifts.
-    add_count_stat(metrics, pc.show_subs, idx == 0 ? "Subscribers" : "Subs",
-                   all.subs, session.subs, pc.sub_goal, 0.74, 0.58, 1.0);
+    if (idx == 0 && stats_yt_global_subs) {
+        add_single_count_stat(metrics, pc.show_subs, "Subscribers", all.global_subs,
+                              pc.sub_goal, 0.74, 0.58, 1.0);
+    } else {
+        add_count_stat(metrics, pc.show_subs, idx == 0 ? "Subscribers" : "Subs",
+                       all.subs, session.subs, pc.sub_goal, 0.74, 0.58, 1.0);
+    }
     add_count_stat(metrics, pc.show_gifts, idx == 0 ? "Gifted Memberships" : "Gifts",
                    all.gifts, session.gifts, pc.gift_goal, 0.84, 0.66, 1.0);
     if (idx != 0) {

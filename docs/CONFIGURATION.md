@@ -69,6 +69,7 @@ Global style/scope keys:
 | `stats_scale` | chat scale | Counter padding/progress bar scale |
 | `stats_background_opacity` | chat opacity | Stats panel opacity |
 | `stats_counter_scope` | `all` | `all`, `session`, or `both` |
+| `stats_yt_global_subs` | `false` | Show the YouTube channel's total subscriber count polled from YouTube instead of subs counted during the overlay session. Also applies to `subs` Goal widgets. |
 | `superchat_currency` | empty | Currency symbol/code shown for Super Chat totals and goals (e.g. `$`, `₹`, `€`, `£`). Empty auto-detects from Super Chat badges. Studio writes this key on Apply. |
 
 Per-platform counters are controlled separately. The overlay renders a section

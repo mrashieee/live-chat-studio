@@ -234,7 +234,7 @@ bool parse_chat_line(const std::string& line)
     if (msg.platform.empty() || msg.author.empty())
         return false;
 
-    if (msg.kind == "likes") {
+    if (msg.kind == "likes" || msg.kind == "subs_total") {
         if (stats_mode) {
             update_counters(msg);
             request_render();

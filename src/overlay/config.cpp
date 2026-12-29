@@ -298,6 +298,7 @@ void ensure_config_exists()
         "stats_scale=1.0\n"
         "stats_background_opacity=0.36\n"
         "stats_counter_scope=all\n"
+        "stats_yt_global_subs=false\n"
         "superchat_currency=\n"
         "stats_show_comments=true\n"
         "stats_show_subs=true\n"
@@ -459,6 +460,7 @@ void load_overlay_config()
     if (stats_counter_scope != "all" && stats_counter_scope != "session" &&
         stats_counter_scope != "both")
         stats_counter_scope = "all";
+    stats_yt_global_subs = get_bool("stats_yt_global_subs", false);
     superchat_currency_config = trim_copy(get_str("superchat_currency", ""));
     stats_show_comments = get_bool("stats_show_comments", true);
     stats_show_subs = get_bool("stats_show_subs", true);

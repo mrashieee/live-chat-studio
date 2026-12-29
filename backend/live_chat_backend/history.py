@@ -59,7 +59,7 @@ class HistoryStore:
     def record(
         self, platform: str, kind: str, author: str, text: str, badge: str
     ) -> None:
-        if kind in ("system", "likes"):
+        if kind in ("system", "likes", "subs_total"):
             return
         line = _encode_history_line((platform, kind, author, text, badge))
         with self._lock:

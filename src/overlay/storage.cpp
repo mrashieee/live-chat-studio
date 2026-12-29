@@ -102,6 +102,7 @@ static void read_counter_kv(const fs::path& path, StreamCounters& c, const std::
         try {
             if (key == "comments") c.comments = std::stoll(val);
             else if (key == "subs") c.subs = std::stoll(val);
+            else if (key == "global_subs") c.global_subs = std::stoll(val);
             else if (key == "gifts") c.gifts = std::stoll(val);
             else if (key == "raids") c.raids = std::stoll(val);
             else if (key == "likes") c.likes = std::stoll(val);
@@ -118,6 +119,7 @@ static std::string counter_kv(const StreamCounters& c, const std::string& prefix
     std::string out;
     out += prefix + "comments=" + std::to_string(c.comments) + "\n";
     out += prefix + "subs=" + std::to_string(c.subs) + "\n";
+    out += prefix + "global_subs=" + std::to_string(c.global_subs) + "\n";
     out += prefix + "gifts=" + std::to_string(c.gifts) + "\n";
     out += prefix + "raids=" + std::to_string(c.raids) + "\n";
     out += prefix + "likes=" + std::to_string(c.likes) + "\n";
@@ -331,6 +333,17 @@ void update_counters(const ChatMessage& msg)
     if (msg.kind == "system")
         return;
     load_counters();
+    if (msg.kind == "subs_total") {
+        try {
+            long long value = std::max(0LL, std::stoll(trim_copy(msg.text)));
+            counters.global_subs = value;
+            platform_counters[0].global_subs = value;
+            counters_dirty = true;
+            save_counters();
+        } catch (...) {
+        }
+        return;
+    }
     int pidx = platform_index(msg.platform);
     if (msg.kind == "likes") {
         long long value = 0;

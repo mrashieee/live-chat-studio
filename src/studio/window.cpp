@@ -83,6 +83,7 @@ void on_apply(GtkButton*, gpointer)
     updates["stats_counter_scope"] = scope_values[scope_idx <= 2 ? scope_idx : 0];
     updates["superchat_currency"] =
         trim_copy(gtk_editable_get_text(GTK_EDITABLE(g_superchat_currency)));
+    updates["stats_yt_global_subs"] = sw(g_stats_yt_global_subs);
     for (const auto& [plat, metrics] : g_stat_metric_uis) {
         for (const auto& m : metrics) {
             if (!m.show || !m.goal)
@@ -842,6 +843,14 @@ static AdwPreferencesPage* build_stats_page(const std::map<std::string, std::str
     auto build_platform_group = [&](const std::string& plat, const char* title, const char* desc,
                                     const std::vector<MetricSpec>& specs) {
         AdwPreferencesGroup* g = ADW_PREFERENCES_GROUP(make_group(title));
+        if (plat == "yt") {
+            g_stats_yt_global_subs = nullptr;
+            AdwActionRow* global_row = make_switch_row(
+                "Global subscriber count",
+                "Show total YouTube subscribers polled from the channel instead of subs counted during this overlay session",
+                cfg_bool(kv, "stats_yt_global_subs", false), &g_stats_yt_global_subs);
+            adw_preferences_group_add(g, GTK_WIDGET(global_row));
+        }
         for (const auto& spec : specs) {
             std::string show_key = "stats_" + plat + "_show_" + spec.metric;
             std::string goal_key = "stats_" + plat + "_" + spec.goal_key + "_goal";
@@ -1189,6 +1198,7 @@ static void connect_all_dirty_signals()
     connect_color(GTK_WIDGET(g_tw_color));
     connect_color(GTK_WIDGET(g_kick_color));
 
+    connect_switch(GTK_WIDGET(g_stats_yt_global_subs));
     connect_switch(GTK_WIDGET(g_show_superchat));
     connect_switch(GTK_WIDGET(g_show_memberships));
     connect_switch(GTK_WIDGET(g_show_subs));
@@ -1434,6 +1444,7 @@ void build_main_window(GApplication* app)
         g_nav_list = nullptr;
         g_page_stack = nullptr;
         g_superchat_currency = nullptr;
+        g_stats_yt_global_subs = nullptr;
         g_chat_state_label = nullptr;
         g_alerts_state_label = nullptr;
         g_stats_state_label = nullptr;

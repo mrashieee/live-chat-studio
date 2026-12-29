@@ -15,7 +15,7 @@ from .history import HistoryStore
 from .kick import kick_worker
 from .protocol import PLATFORM_LABELS, SystemThrottle, encode_message
 from .twitch import twitch_worker
-from .youtube import youtube_worker
+from .youtube import youtube_global_subs_worker, youtube_worker
 
 
 def broker_socket_path() -> Path:
@@ -114,6 +114,11 @@ class Broker:
                 threading.Thread(
                     target=youtube_worker, args=(yt_url, sink, stop), daemon=True
                 ).start()
+                threading.Thread(
+                    target=youtube_global_subs_worker,
+                    args=(yt_url, sink, stop),
+                    daemon=True,
+                ).start()
             if tw_url:
                 threading.Thread(
                     target=twitch_worker, args=(tw_url, sink, stop), daemon=True
@@ -162,7 +167,11 @@ class Broker:
                     zero_since = now
                 idle_limit = 8.0 if had_client else 20.0
                 if now - zero_since >= idle_limit:
-                    reason = "no overlays connected" if had_client else "no overlay ever connected"
+                    reason = (
+                        "no overlays connected"
+                        if had_client
+                        else "no overlay ever connected"
+                    )
                     print(f"[broker] {reason}; exiting", file=sys.stderr, flush=True)
                     self.running = False
                     break

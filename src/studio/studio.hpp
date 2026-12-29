@@ -169,6 +169,7 @@ inline GtkSpinButton* g_stats_scale = nullptr;
 inline GtkSpinButton* g_stats_opacity = nullptr;
 inline GtkDropDown* g_stats_scope = nullptr;
 inline AdwEntryRow* g_superchat_currency = nullptr;
+inline GtkSwitch* g_stats_yt_global_subs = nullptr;
 inline GtkSwitch* g_stats_show_comments = nullptr;
 inline GtkSwitch* g_stats_show_subs = nullptr;
 inline GtkSwitch* g_stats_show_gifts = nullptr;

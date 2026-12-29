@@ -31,7 +31,10 @@ source under the MIT license.
   and Kick track Subs, Gifts, Raids and Comments. Counters can show all-time,
   the current stream session, or both; sessions archive to `sessions.tsv`.
   Super Chat totals and goals use the configurable `superchat_currency`
-  symbol/code (empty detects the symbol from badges).
+  symbol/code (empty detects the symbol from badges). An optional **Global
+  subscriber count** toggle in YouTube statistics shows the channel's total
+  subscribers polled from YouTube instead of subs counted during the overlay
+  session.
 - **Overlay Maker widgets**: counter, stopwatch, static text, image/GIF
   (Media), countdown, clock, goal progress and recent-event ticker. Every
   widget is its own independent layer surface with saved position and state.

@@ -280,6 +280,102 @@ def parse_youtube_action(action: dict, sink) -> None:
         sink.emit("yt", "sub", author, text, "MEMBER")
 
 
+def parse_subscriber_count(text: str) -> int | None:
+    """Parse an English YouTube subscriber phrase like '190 subscribers' or
+    '15.8 million subscribers' into an integer."""
+    m = re.search(
+        r"([0-9][0-9.,]*)\s*(thousand|million|billion|[KMB])?\s+subscribers",
+        text,
+        re.IGNORECASE,
+    )
+    if not m:
+        return None
+    try:
+        value = float(m.group(1).replace(",", ""))
+    except ValueError:
+        return None
+    suffix = (m.group(2) or "").lower()
+    mult = {
+        "k": 1_000,
+        "thousand": 1_000,
+        "m": 1_000_000,
+        "million": 1_000_000,
+        "b": 1_000_000_000,
+        "billion": 1_000_000_000,
+    }.get(suffix, 1)
+    return int(round(value * mult))
+
+
+def fetch_subscriber_count(session: requests.Session, url: str) -> int | None:
+    raw = url.strip()
+    if not raw:
+        return None
+    if re.match(r"https?://", raw):
+        candidates = [raw]
+    elif raw.startswith("@"):
+        candidates = ["https://www.youtube.com/" + raw]
+    else:
+        candidates = ["https://www.youtube.com/@" + raw.lstrip("/@")]
+    is_video_url = bool(youtube_video_id(raw)) or bool(
+        re.search(r"(?:youtube\.com/watch|youtu\.be/|/shorts/|/embed/)", raw)
+    )
+    channel_patterns = (
+        # Channel page header: "190 subscribers, 31 videos" / "15.8 million subscribers, 506 videos"
+        r'"accessibilityLabel":"([0-9][0-9.,]*\s*(?:thousand|million|billion|[KMB])?\s+subscribers,\s*[0-9][^"]*videos)"',
+        r'"content":"([0-9][0-9.,]*\s*(?:thousand|million|billion|[KMB])?\s+subscribers[^"]*)"',
+    )
+    video_patterns = (
+        # Watch page owner channel metadata.
+        r'"subscriberCountText":\{"accessibility":\{"accessibilityData":\{"label":"([^"]+)"',
+        r'"subscriberCountText":\{"simpleText":"([^"]+)"',
+    )
+    fallback_patterns = (
+        r'"subscriberCountText":\{"accessibility":\{"accessibilityData":\{"label":"([^"]+)"',
+        r'"subscriberCountText":\{"simpleText":"([^"]+)"',
+        r'"accessibilityLabel":"([0-9][0-9.,]*\s*(?:thousand|million|billion|[KMB])?\s+subscribers[^"]*)"',
+    )
+    patterns = (
+        video_patterns if is_video_url else channel_patterns
+    ) + fallback_patterns
+    for candidate in candidates:
+        try:
+            resp = session.get(
+                candidate, headers=YOUTUBE_HEADERS, timeout=20, allow_redirects=True
+            )
+        except requests.RequestException:
+            continue
+        if resp.status_code != 200:
+            continue
+        for pattern in patterns:
+            match = re.search(pattern, resp.text, re.IGNORECASE)
+            if not match:
+                continue
+            count = parse_subscriber_count(match.group(1))
+            if count is not None:
+                return count
+    return None
+
+
+def youtube_global_subs_worker(url: str, sink, stop_event=None) -> None:
+    """Periodically poll the channel's total subscriber count. The stats
+    overlay only displays it when stats_yt_global_subs is enabled."""
+    session = requests.Session()
+    while not (stop_event and stop_event.is_set()):
+        try:
+            count = fetch_subscriber_count(session, url)
+            if count is not None:
+                sink.emit("yt", "subs_total", "YouTube", str(count), "")
+        except Exception as exc:  # noqa: BLE001
+            print(
+                f"[youtube] subscriber poll error: {exc}", file=sys.stderr, flush=True
+            )
+        deadline = time.time() + 30.0
+        while time.time() < deadline:
+            if stop_event and stop_event.is_set():
+                return
+            time.sleep(0.25)
+
+
 def youtube_worker(url: str, sink, stop_event=None) -> None:
     session = requests.Session()
     while not (stop_event and stop_event.is_set()):

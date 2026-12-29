@@ -436,6 +436,8 @@ static double goal_widget_value()
     if (widget_counter_source == "superchat_count") return static_cast<double>(counters.superchat_count);
     if (widget_counter_source == "comments") return static_cast<double>(counters.comments);
     if (widget_counter_source == "likes") return static_cast<double>(counters.likes);
+    if (widget_counter_source == "subs" && stats_yt_global_subs)
+        return static_cast<double>(counters.global_subs);
     return static_cast<double>(counters.subs);
 }
 
