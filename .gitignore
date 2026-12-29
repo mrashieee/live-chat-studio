@@ -37,3 +37,6 @@ debian/*.substvars
 debian/*.debhelper.log
 debian/*.postrm.debhelper
 debian/*.prerm.debhelper
+
+# Local promotion workspace (ads, renders, media assets)
+promotion/
