@@ -163,9 +163,10 @@ Widget types and their config fields:
 | `ticker` | Latest history lines | `counter_source` = `comments` or `alerts` |
 
 Every widget has its own `title`, `show_title`, `title_pos` (above, below,
-before or after the value/text), `title_align` (left/center/right for
-above/below titles), `opacity`, `font_size` and `scale`; it is a separate
-layer-shell surface with its own geometry file and runtime state.
+before or after the value/text), `title_align` (left/center/right; aligns both
+title and value for above/below positions and is disabled for before/after),
+`opacity`, `font_size` and `scale`; it is a separate layer-shell surface with
+its own geometry file and runtime state.
 
 In edit mode, `counter` shows `-`/`+`, while `stopwatch` and `countdown`
 show play/pause and reset buttons. Text widgets can pick a font family, alignment,

@@ -118,12 +118,26 @@ static void reload_widget_process(const std::string& id)
     run_cmd({project_root() + "/bin/live-chat-widget", id, "reload-widget"}, &out);
 }
 
+// Title alignment only applies to Above/Below positions. For Before/After the
+// title shares the value line, so gray out the alignment row.
+static void update_title_align_sensitivity(WidgetUi* ui)
+{
+    if (!ui || !ui->title_pos_dropdown || !ui->title_align_row)
+        return;
+    guint idx = gtk_drop_down_get_selected(ui->title_pos_dropdown);
+    bool enabled = idx <= 1; // Above text (0) / Below text (1)
+    gtk_widget_set_sensitive(GTK_WIDGET(ui->title_align_row), enabled);
+    if (ui->title_align_dropdown)
+        gtk_widget_set_sensitive(GTK_WIDGET(ui->title_align_dropdown), enabled);
+}
+
 static void on_widget_field_changed(GtkWidget*, gpointer data)
 {
     auto* ui = static_cast<WidgetUi*>(data);
     if (!ui || ui->removed)
         return;
     update_widget_def(ui);
+    update_title_align_sensitivity(ui);
     persist_widget_defs();
     reload_widget_process(ui->def.id);
     set_status("Updated widget " + ui->def.id);
@@ -276,9 +290,11 @@ void create_widget_ui(const WidgetDef& def)
         &ui->title_align_dropdown);
     int talign_idx = def.title_align == "center" ? 1 : def.title_align == "right" ? 2 : 0;
     gtk_drop_down_set_selected(ui->title_align_dropdown, talign_idx);
+    ui->title_align_row = talign_row;
     ui->rows.push_back(GTK_WIDGET(talign_row));
     if (g_widgets_group)
         adw_preferences_group_add(g_widgets_group, GTK_WIDGET(talign_row));
+    update_title_align_sensitivity(ui);
 
     if (def.type == "text") {
         add_widget_entry(ui, (prefix + " - text").c_str(), def.text, &ui->text_entry);

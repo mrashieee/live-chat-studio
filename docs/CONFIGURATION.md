@@ -129,8 +129,10 @@ Common fields: `type`, `title`, `show_title`, `title_pos`, `title_align`,
   `before` (same-line prefix) or `after` (same-line suffix). Before/after titles
   use the same font family, size, weight and color as the value/text; `before`
   adds a colon automatically (for example `Deaths: 0`).
-- `title_align`: `left`, `center` or `right`; aligns titles placed above or
-  below the value/number.
+- `title_align`: `left`, `center` or `right`; when the title is above or
+  below, this alignment applies to both the title and the value/number so they
+  line up. It is ignored (and disabled in Studio) for `before`/`after` titles.
+  Text widgets use `text_align` for inline positions.
 - Text widgets also support `font_family`, `text_align`
   (`left`/`center`/`right`), `text_color` (hex) and `text_shadow`
   (`true`/`false`).

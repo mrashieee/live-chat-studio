@@ -52,6 +52,7 @@ struct WidgetUi {
     GtkDropDown* align_dropdown = nullptr;
     GtkDropDown* title_pos_dropdown = nullptr;
     GtkDropDown* title_align_dropdown = nullptr;
+    AdwActionRow* title_align_row = nullptr;
     GtkColorDialogButton* text_color_button = nullptr;
     GtkSwitch* text_shadow_switch = nullptr;
     GtkSpinButton* goal_spin = nullptr;
