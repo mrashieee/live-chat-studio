@@ -114,6 +114,24 @@ distro's Python environment.
 Because the compiled binaries are under `libexec/live-chat-overlay`, launch the
 command through the wrappers (`live-chat-studio`, `live-chat-overlay`, etc.).
 
+### Native package builds
+
+The repository includes native packaging recipes as starting points:
+
+- **Debian/Ubuntu** — `debian/` (`dpkg-buildpackage -b -us -uc` after installing
+  the `debian/control` Build-Depends; produces a `.deb`).
+- **Fedora/openSUSE** — `packaging/rpm/live-chat-overlay.spec` and
+  `packaging/rpm/build-rpm.sh`.
+- **Arch** — `packaging/arch/PKGBUILD`.
+- **Flatpak** — `packaging/flatpak/dev.rashix.LiveChatStudio.yml` (experimental;
+  layer-shell and OBS plugin access inside Flatpak are limited).
+- **AppImage** — `packaging/appimage/build-appimage.sh` (run on an older
+  glibc distro such as Ubuntu 24.04 / Debian trixie with `appimagetool`).
+
+Build binary packages on their target distribution (or distro-specific CI) so
+they link the distribution's own GTK4/libadwaita/glibc rather than Nix store
+paths. See `packaging/README.md` for notes and the Snap limitation.
+
 ### Post-install desktop refresh (optional)
 
 ```bash

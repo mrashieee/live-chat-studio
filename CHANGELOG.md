@@ -33,7 +33,9 @@ use [Semantic Versioning](https://semver.org/).
   `counters.conf` (`global_subs` / `yt_global_subs`).
 - Opacity controls now accept 0% (no panel background) through 100% for chat,
   alerts, statistics and widgets.
-- Desktop entry, AppStream metainfo and scalable app icon.
+- Desktop entry, AppStream metainfo and scalable/PNG app icons.
+- Native packaging recipes: Debian (`debian/`), RPM spec and build script,
+  Arch `PKGBUILD`, experimental Flatpak manifest and AppImage build script.
 - Distro-friendly Meson install target (`libexec/live-chat-overlay`, launchers
   in `bin/`, backend in `datadir`, docs/desktop files) and generic Linux install
   guide (`docs/INSTALL.md`). OBS plugin build is optional when `libobs` is

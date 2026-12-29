@@ -122,9 +122,17 @@ datadir_abs = get_option('datadir')
 if not datadir_abs.startswith('/')
   datadir_abs = join_paths(prefix, datadir_abs)
 endif
+libexecdir_rel = libexecdir_abs
+if libexecdir_abs.startswith(prefix + '/')
+  libexecdir_rel = libexecdir_abs.replace(prefix + '/', '')
+endif
+datadir_rel = datadir_abs
+if datadir_abs.startswith(prefix + '/')
+  datadir_rel = datadir_abs.replace(prefix + '/', '')
+endif
 wrapper_conf = configuration_data()
-wrapper_conf.set('LIBEXECDIR', libexecdir_abs)
-wrapper_conf.set('DATADIR', datadir_abs)
+wrapper_conf.set('LIBEXECDIR_REL', libexecdir_rel)
+wrapper_conf.set('DATADIR_REL', datadir_rel)
 foreach wrapper_name : ['live-chat-overlay', 'live-chat-alerts', 'live-chat-stats',
                         'live-chat-media', 'live-chat-widget', 'live-chat-studio',
                         'live-chat-broker', 'chat-backend']
@@ -151,6 +159,8 @@ install_data('data/dev.rashix.LiveChatStudio.metainfo.xml',
   install_dir : join_paths(get_option('datadir'), 'metainfo'))
 install_data('data/icons/dev.rashix.LiveChatStudio.svg',
   install_dir : join_paths(get_option('datadir'), 'icons', 'hicolor', 'scalable', 'apps'))
+install_data('data/icons/dev.rashix.LiveChatStudio.png',
+  install_dir : join_paths(get_option('datadir'), 'icons', 'hicolor', '256x256', 'apps'))
 
 install_data(['README.md', 'CHANGELOG.md', 'CONTRIBUTING.md', 'DESIGN.md', 'LICENSE', 'NOTICE.md'],
   install_dir : join_paths(get_option('datadir'), 'doc', 'live-chat-overlay'))

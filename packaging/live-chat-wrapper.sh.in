@@ -5,8 +5,10 @@ name="$(basename "$0")"
 # Wrap tools (e.g. Nix wrapProgram) may call this file as .<name>-wrapped.
 name="${name#.}"
 name="${name%-wrapped}"
-libexec="@LIBEXECDIR@"
-backend="@DATADIR@/live-chat-overlay/backend"
+bindir="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+prefix="$(dirname "$bindir")"
+libexec="$prefix/@LIBEXECDIR_REL@"
+backend="$prefix/@DATADIR_REL@/live-chat-overlay/backend"
 overlay_bin="$libexec/live-chat-overlay/live-chat-overlay-bin"
 studio_bin="$libexec/live-chat-overlay/live-chat-studio-bin"
 

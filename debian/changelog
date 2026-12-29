@@ -1,0 +1,8 @@
+live-chat-overlay (0.4.0) unstable; urgency=medium
+
+  * Initial Debian packaging.
+  * Wayland layer-shell chat, alerts, statistics and widget overlays.
+  * Live Chat Studio GTK4/libadwaita control room.
+  * Optional native OBS source plugin (built when libobs-dev is available).
+
+ -- Muhammad Rashid K (Rashocean) <noreply@example.com>  Tue, 29 Dec 2026 12:00:00 +0530

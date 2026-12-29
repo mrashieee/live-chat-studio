@@ -1,0 +1,22 @@
+Source: live-chat-overlay
+Section: sound
+Priority: optional
+Maintainer: Muhammad Rashid K (Rashocean) <noreply@example.com>
+Build-Depends: debhelper-compat (= 13), meson, ninja-build, pkgconf, wayland-scanner,
+ libwayland-dev, wayland-protocols, libcairo2-dev, libpango1.0-dev, libglib2.0-dev,
+ libevdev-dev, libgdk-pixbuf-2.0-dev, libgtk-4-dev, libadwaita-1-dev,
+ libgsettings-desktop-schemas-dev, libobs-dev
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: live-chat-overlay
+Architecture: linux-any
+Depends: ${shlibs:Depends}, ${misc:Depends}, python3, python3-requests, python3-websockets
+Recommends: curl, pipewire-bin | pulseaudio-utils | mpv, speech-dispatcher
+Suggests: niri, obs-studio
+Description: Wayland live chat, alerts, statistics and widget overlays
+ A native Wayland layer-shell overlay suite for streaming: combined YouTube
+ Live, Twitch and Kick chat, one-at-a-time animated alerts, per-platform
+ statistics with goals, and a placeable widget builder. Includes Live Chat
+ Studio, a GTK4/libadwaita control room, and an optional native OBS source
+ plugin for camera-only scenes without screen capture.

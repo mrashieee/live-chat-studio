@@ -1,0 +1,30 @@
+# Packaging recipes
+
+Native package recipes are provided for the main Linux packaging formats. They
+all package the same `meson install` tree described in `docs/INSTALL.md`.
+
+| Format | Location | How to build |
+| --- | --- | --- |
+| Debian / Ubuntu `.deb` | `debian/` (repo root) | On Debian/Ubuntu: `sudo apt install dpkg-dev debhelper devscripts` then `dpkg-buildpackage -b -us -uc` after installing the Build-Depends from `debian/control` |
+| Fedora / openSUSE `.rpm` | `packaging/rpm/live-chat-overlay.spec` | On Fedora: `rpmbuild` with the BuildRequires from the spec; or run `packaging/rpm/build-rpm.sh` from a clean git tree |
+| Arch Linux | `packaging/arch/PKGBUILD` | Copy into an AUR-style directory with the release tarball as `live-chat-overlay-0.4.0.tar.gz`, then `makepkg -si` |
+| Flatpak | `packaging/flatpak/dev.rashix.LiveChatStudio.yml` | `flatpak-builder --user --install-deps-from=flathub --repo=repo build-dir packaging/flatpak/dev.rashix.LiveChatStudio.yml` |
+| AppImage | `packaging/appimage/build-appimage.sh` | Run on Ubuntu 24.04 / Debian trixie with build deps + `appimagetool`; script creates `dist/AppDir` and the AppImage |
+
+Notes:
+
+- `/deb`, `/rpm`, Arch and AppImage package recipes build native system binaries.
+  Build them on the target distribution (or in distribution-specific CI) so the
+  binaries link against that distribution's libraries rather than a Nix store.
+- `debian/control` includes `libobs-dev`; if a downstream distro lacks it, drop
+  that Build-Depends and Meson will skip the OBS plugin automatically.
+- Flatpak and AppImage are community-oriented convenience formats. Flatpak
+  sandboxing may restrict layer-shell/portal behavior and cannot load the host
+  OBS plugin; the Flatpak manifest is a starting point rather than a
+  Flathub-ready submission (Flathub requires vendored Python wheels and an
+  AppStream screenshot URL).
+- Snap is not provided because snap confinement does not fit the app's model
+  (launching local overlay processes, layer-shell surfaces, shared Unix sockets
+  and OBS plugin integration).
+- Before releasing a package, replace the placeholder maintainer details and
+  add the real project URL/source tarball.

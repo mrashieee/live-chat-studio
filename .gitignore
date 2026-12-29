@@ -22,3 +22,18 @@ __pycache__/
 *.sock
 *.log
 *.tmp
+
+# Packaging artifacts
+dist/
+*.deb
+*.rpm
+*.AppImage
+debian/.debhelper/
+debian/files
+debian/debhelper-build-stamp
+debian/live-chat-overlay/
+debian/tmp/
+debian/*.substvars
+debian/*.debhelper.log
+debian/*.postrm.debhelper
+debian/*.prerm.debhelper

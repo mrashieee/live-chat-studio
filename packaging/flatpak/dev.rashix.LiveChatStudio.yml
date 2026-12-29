@@ -1,0 +1,35 @@
+app-id: dev.rashix.LiveChatStudio
+runtime: org.gnome.Platform
+runtime-version: '50'
+sdk: org.gnome.Sdk
+command: live-chat-studio
+
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --share=network
+  - --filesystem=home
+  - --filesystem=xdg-run/app/dev.rashix.LiveChatStudio:create
+
+build-options:
+  build-args:
+    - --share=network
+
+modules:
+  - name: python-runtime-deps
+    buildsystem: simple
+    build-commands:
+      - python3 -m pip install --prefix=${FLATPAK_DEST} --no-cache-dir "requests>=2.31" "websockets>=12"
+
+  - name: live-chat-overlay
+    buildsystem: meson
+    config-opts:
+      - --prefix=/app
+      - --libdir=lib
+      - --libexecdir=libexec
+      - -Dobs_plugin_dir=lib/obs-plugins
+    sources:
+      - type: dir
+        path: ../..
