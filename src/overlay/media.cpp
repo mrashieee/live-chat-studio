@@ -307,6 +307,8 @@ void draw_media_content(cairo_t* cr, int pad, int top, int bottom, int content_w
         cairo_set_source_rgba(cr, 0.0, 0.0, 0.0, 0.75 * alpha);
         cairo_move_to(cr, pad + shadow_off, ty + shadow_off);
         pango_cairo_show_layout(cr, tl);
+        cairo_move_to(cr, pad, ty);
+        outline_pango_layout(cr, tl, std::max(1.2, 1.4 * scale));
         cairo_set_source_rgba(cr, media_text_r, media_text_g, media_text_b, alpha);
         cairo_move_to(cr, pad, ty);
         pango_cairo_show_layout(cr, tl);

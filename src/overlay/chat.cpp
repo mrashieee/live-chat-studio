@@ -213,6 +213,8 @@ void draw_message_at(cairo_t* cr, int x, double y, int width,
         b = 0.82;
         a = 0.82;
     }
+    cairo_move_to(cr, ml.tx, y);
+    outline_pango_layout(cr, ml.layout, std::max(1.2, 1.35 * scale));
     cairo_set_source_rgba(cr, r, g, b, a);
     cairo_move_to(cr, ml.tx, y);
     pango_cairo_show_layout(cr, ml.layout);

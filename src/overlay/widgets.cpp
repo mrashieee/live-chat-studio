@@ -472,6 +472,8 @@ static int draw_widget_title(cairo_t* cr, int x, int y, int width, int font_size
     PangoLayout* layout = make_widget_title_layout(cr, font_size, width);
     int tw = 0, th = 0;
     pango_layout_get_pixel_size(layout, &tw, &th);
+    cairo_move_to(cr, x, y);
+    outline_pango_layout(cr, layout, 1.35);
     cairo_set_source_rgba(cr, 0.82, 0.86, 0.95, 0.92);
     cairo_move_to(cr, x, y);
     pango_cairo_show_layout(cr, layout);
@@ -504,6 +506,8 @@ static int draw_widget_styled_text(cairo_t* cr, const std::string& text, int x, 
         cairo_move_to(cr, x - off * 0.5, y);
         pango_cairo_show_layout(cr, layout);
     }
+    cairo_move_to(cr, x, y);
+    outline_pango_layout(cr, layout, std::max(1.2, 1.4 * scale));
     cairo_set_source_rgba(cr, widget_text_r, widget_text_g, widget_text_b, 0.97);
     cairo_move_to(cr, x, y);
     pango_cairo_show_layout(cr, layout);
@@ -534,6 +538,8 @@ static int draw_widget_value_line(cairo_t* cr, const std::string& text, int x, i
         }
     }
     pango_layout_set_text(layout, text.c_str(), -1);
+    cairo_move_to(cr, x, y);
+    outline_pango_layout(cr, layout, 1.35);
     cairo_set_source_rgba(cr, r, g, b, a);
     cairo_move_to(cr, x, y);
     pango_cairo_show_layout(cr, layout);

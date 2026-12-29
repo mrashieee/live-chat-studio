@@ -39,6 +39,23 @@ void draw_platform_icon(cairo_t* cr, double x, double y, double s, bool youtube)
     }
 }
 
+// Black outline around glyphs so white/colored text stays readable on white or
+// busy backgrounds. Call after positioning the current point at the text origin,
+// then draw/fill the layout as usual.
+void outline_pango_layout(cairo_t* cr, PangoLayout* layout, double width)
+{
+    if (!layout || width <= 0.0)
+        return;
+    cairo_save(cr);
+    cairo_set_source_rgba(cr, 0.0, 0.0, 0.0, 0.94);
+    cairo_set_line_width(cr, width);
+    cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
+    cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+    pango_cairo_layout_path(cr, layout);
+    cairo_stroke(cr);
+    cairo_restore(cr);
+}
+
 int draw_plain_text(cairo_t* cr, const std::string& text, int x, int y, int width,
                     const char* font, double r, double g, double b, double a,
                     bool bold)
@@ -56,6 +73,8 @@ int draw_plain_text(cairo_t* cr, const std::string& text, int x, int y, int widt
     pango_layout_set_text(layout, text.c_str(), -1);
     int tw = 0, th = 0;
     pango_layout_get_pixel_size(layout, &tw, &th);
+    cairo_move_to(cr, x, y);
+    outline_pango_layout(cr, layout, 1.35);
     cairo_set_source_rgba(cr, r, g, b, a);
     cairo_move_to(cr, x, y);
     pango_cairo_show_layout(cr, layout);
@@ -76,8 +95,11 @@ void draw_plain_text_right(cairo_t* cr, const std::string& text, int x, int y,
     pango_layout_set_text(layout, text.c_str(), -1);
     int tw = 0, th = 0;
     pango_layout_get_pixel_size(layout, &tw, &th);
+    int tx = x + std::max(0, width - tw);
+    cairo_move_to(cr, tx, y);
+    outline_pango_layout(cr, layout, 1.35);
     cairo_set_source_rgba(cr, r, g, b, a);
-    cairo_move_to(cr, x + std::max(0, width - tw), y);
+    cairo_move_to(cr, tx, y);
     pango_cairo_show_layout(cr, layout);
     g_object_unref(layout);
 }
@@ -302,6 +324,15 @@ void render()
                 cairo_set_source_rgba(cr, 0.05, 0.05, 0.07, layer_alpha);
                 cairo_fill(cr);
             }
+            // Thin black panel outline keeps the overlay visible on light/white
+            // backgrounds even when the panel opacity is very low.
+            double edge = std::max(1.0, 1.5 * scale);
+            double border_radius = std::max(5.0, 20.0 * scale);
+            rounded_rect(cr, edge / 2.0 + 0.5, edge / 2.0 + 0.5,
+                         geom.w - edge - 1.0, geom.h - edge - 1.0, border_radius);
+            cairo_set_source_rgba(cr, 0.0, 0.0, 0.0, 0.88);
+            cairo_set_line_width(cr, edge);
+            cairo_stroke(cr);
         }
 
         const int content_w = std::max(40, geom.w - pad * 2);

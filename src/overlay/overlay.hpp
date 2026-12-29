@@ -520,6 +520,7 @@ void render();
 void render_controls(cairo_t* cr, int pad, double scale);
 void rounded_rect(cairo_t* cr, double x, double y, double w, double h, double r);
 void draw_platform_icon(cairo_t* cr, double x, double y, double s, bool youtube);
+void outline_pango_layout(cairo_t* cr, PangoLayout* layout, double width);
 int draw_plain_text(cairo_t* cr, const std::string& text, int x, int y, int width,
                     const char* font, double r, double g, double b, double a,
                     bool bold = false);
