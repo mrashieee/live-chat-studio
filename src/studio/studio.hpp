@@ -76,6 +76,7 @@ inline GtkSwitch* g_sw_chat = nullptr;
 inline GtkSwitch* g_sw_alerts = nullptr;
 inline GtkSwitch* g_sw_stats = nullptr;
 inline bool g_updating_process_switches = false;
+inline std::map<GtkSwitch*, gint64> g_switch_busy_until;
 
 inline AdwEntryRow* g_yt_entry = nullptr;
 inline AdwEntryRow* g_tw_entry = nullptr;

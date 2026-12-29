@@ -90,19 +90,6 @@ void on_apply(GtkButton*, gpointer)
     updates["stats_raid_goal"] = fmt_num(gtk_spin_button_get_value(g_stats_raid_goal), 0);
     updates["stats_superchat_goal"] = fmt_num(gtk_spin_button_get_value(g_stats_superchat_goal), 2);
 
-    updates["media_path"] = trim_copy(gtk_editable_get_text(GTK_EDITABLE(g_media_path_entry)));
-    const char* fit_values[] = {"contain", "cover", "stretch"};
-    guint fit_idx = gtk_drop_down_get_selected(g_media_fit);
-    updates["media_fit"] = fit_values[fit_idx <= 2 ? fit_idx : 0];
-    updates["media_opacity"] = fmt_num(gtk_spin_button_get_value(g_media_opacity) / 100.0, 2);
-    updates["media_radius"] = fmt_num(gtk_spin_button_get_value(g_media_radius), 0);
-    updates["media_text"] = trim_copy(gtk_editable_get_text(GTK_EDITABLE(g_media_text_entry)));
-    updates["media_text_size"] = fmt_num(gtk_spin_button_get_value(g_media_text_size), 0);
-    updates["media_text_color"] = rgba_to_hex(gtk_color_dialog_button_get_rgba(g_media_text_color));
-    const char* pos_values[] = {"top", "center", "bottom"};
-    guint pos_idx = gtk_drop_down_get_selected(g_media_text_pos);
-    updates["media_text_pos"] = pos_values[pos_idx <= 2 ? pos_idx : 2];
-
     std::vector<WidgetDef> widget_defs;
     for (WidgetUi* ui : g_widget_uis) {
         if (!ui || ui->removed)
@@ -767,9 +754,10 @@ void build_main_window(GApplication* app)
     gtk_spin_button_set_value(g_stats_font, stats_font_v);
     gtk_spin_button_set_value(g_stats_scale, stats_scale_v);
     gtk_spin_button_set_value(g_stats_opacity, std::round(stats_opacity_v * 100.0));
-    gtk_spin_button_set_value(g_media_opacity, std::round(media_opacity_v * 100.0));
-    gtk_spin_button_set_value(g_media_radius, media_radius_v);
-    gtk_spin_button_set_value(g_media_text_size, media_text_size_v);
+    (void)media_opacity_v;
+    (void)media_radius_v;
+    (void)media_text_size_v;
+    (void)media_text_color;
 
     adw_toolbar_view_set_content(toolbar, GTK_WIDGET(stack));
     adw_application_window_set_content(win, GTK_WIDGET(toolbar));

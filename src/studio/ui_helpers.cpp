@@ -156,6 +156,9 @@ void add_process_switch(AdwActionRow* row, const char* wrapper, GtkSwitch** out_
         const char* name = static_cast<const char*>(g_object_get_data(obj, "wrapper"));
         std::string wrapper = name ? name : "live-chat-overlay";
         bool want = gtk_switch_get_active(toggle);
+        // Keep the switch in the requested state until the process actually
+        // starts/stops, so the periodic refresh cannot flip it back mid-toggle.
+        g_switch_busy_until[toggle] = g_get_monotonic_time() + 3500000;
         if (want) {
             spawn_overlay(wrapper);
             set_status("Starting " + pretty_overlay_name(wrapper) + "...");
@@ -167,7 +170,11 @@ void add_process_switch(AdwActionRow* row, const char* wrapper, GtkSwitch** out_
             else
                 set_status_from_error("Stop failed", out);
         }
-        g_timeout_add(1200, [](gpointer) -> gboolean {
+        g_timeout_add(1500, [](gpointer) -> gboolean {
+            refresh_states();
+            return G_SOURCE_REMOVE;
+        }, nullptr);
+        g_timeout_add(3600, [](gpointer) -> gboolean {
             refresh_states();
             return G_SOURCE_REMOVE;
         }, nullptr);
