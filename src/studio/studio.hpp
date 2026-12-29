@@ -24,6 +24,8 @@ struct WidgetDef {
     std::string type = "counter";
     std::string title = "Counter";
     bool show_title = true;
+    std::string title_pos = "above";
+    std::string title_align = "left";
     std::string text;
     std::string image_path;
     std::string counter_source = "subs";
@@ -48,6 +50,8 @@ struct WidgetUi {
     GtkDropDown* source_dropdown = nullptr;
     AdwEntryRow* font_family_entry = nullptr;
     GtkDropDown* align_dropdown = nullptr;
+    GtkDropDown* title_pos_dropdown = nullptr;
+    GtkDropDown* title_align_dropdown = nullptr;
     GtkColorDialogButton* text_color_button = nullptr;
     GtkSwitch* text_shadow_switch = nullptr;
     GtkSpinButton* goal_spin = nullptr;

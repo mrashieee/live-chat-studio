@@ -104,6 +104,8 @@ widgets=counter-1,stopwatch-1,goal-1
 widget.counter-1.type=counter
 widget.counter-1.title=Sub Goal
 widget.counter-1.show_title=true
+widget.counter-1.title_pos=above
+widget.counter-1.title_align=left
 widget.counter-1.opacity=0.55
 widget.counter-1.font_size=16
 widget.counter-1.scale=1.2
@@ -119,11 +121,17 @@ widget.goal-1.counter_source=subs
 widget.goal-1.goal=10
 ```
 
-Common fields: `type`, `title`, `show_title`, `opacity`, `font_size`,
-`scale`, `text`, `image_path`, `counter_source`, `goal`,
-`countdown_seconds`. Text widgets also support `font_family`, `text_align`
-(`left`/`center`/`right`), `text_color` (hex) and `text_shadow`
-(`true`/`false`).
+Common fields: `type`, `title`, `show_title`, `title_pos`, `title_align`,
+`opacity`, `font_size`, `scale`, `text`, `image_path`, `counter_source`,
+`goal`, `countdown_seconds`.
+
+- `title_pos`: `above` (above the value, default), `below` (below the value),
+  `before` (inline to the left) or `after` (inline to the right).
+- `title_align`: `left`, `center` or `right`; aligns titles placed above or
+  below the value/number.
+- Text widgets also support `font_family`, `text_align`
+  (`left`/`center`/`right`), `text_color` (hex) and `text_shadow`
+  (`true`/`false`).
 
 - `type`: `counter`, `stopwatch`, `text`, `image`, `countdown`, `clock`,
   `goal`, `ticker`.

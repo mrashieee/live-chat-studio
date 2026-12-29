@@ -48,6 +48,16 @@ void update_widget_def(WidgetUi* ui)
         ui->def.title = trim_copy(gtk_editable_get_text(GTK_EDITABLE(ui->title_entry)));
     if (ui->show_switch)
         ui->def.show_title = gtk_switch_get_active(ui->show_switch);
+    if (ui->title_pos_dropdown) {
+        const char* positions[] = {"above", "below", "before", "after"};
+        guint idx = gtk_drop_down_get_selected(ui->title_pos_dropdown);
+        ui->def.title_pos = positions[idx <= 3 ? idx : 0];
+    }
+    if (ui->title_align_dropdown) {
+        const char* aligns[] = {"left", "center", "right"};
+        guint idx = gtk_drop_down_get_selected(ui->title_align_dropdown);
+        ui->def.title_align = aligns[idx <= 2 ? idx : 0];
+    }
     if (ui->text_entry)
         ui->def.text = trim_copy(gtk_editable_get_text(GTK_EDITABLE(ui->text_entry)));
     if (ui->image_entry)
@@ -153,6 +163,8 @@ static void connect_widget_signals(WidgetUi* ui)
     connect_spin(GTK_WIDGET(ui->font_spin));
     connect_spin(GTK_WIDGET(ui->scale_spin));
     connect_dropdown(GTK_WIDGET(ui->source_dropdown));
+    connect_dropdown(GTK_WIDGET(ui->title_pos_dropdown));
+    connect_dropdown(GTK_WIDGET(ui->title_align_dropdown));
 }
 
 static void on_widget_remove(WidgetUi* ui)
@@ -244,6 +256,29 @@ void create_widget_ui(const WidgetDef& def)
     ui->rows.push_back(GTK_WIDGET(show_row));
     if (g_widgets_group)
         adw_preferences_group_add(g_widgets_group, GTK_WIDGET(show_row));
+
+    const char* title_positions[] = {"Above text", "Below text", "Before text", "After text", nullptr};
+    const char* title_aligns[] = {"Left", "Center", "Right", nullptr};
+    AdwActionRow* pos_row = make_dropdown_row_options(
+        ("Title position (" + def.id + ")").c_str(),
+        "Above/below the value, or before/after it on the same row", title_positions,
+        &ui->title_pos_dropdown);
+    int pos_idx = def.title_pos == "below" ? 1 : def.title_pos == "before" ? 2
+                  : def.title_pos == "after" ? 3 : 0;
+    gtk_drop_down_set_selected(ui->title_pos_dropdown, pos_idx);
+    ui->rows.push_back(GTK_WIDGET(pos_row));
+    if (g_widgets_group)
+        adw_preferences_group_add(g_widgets_group, GTK_WIDGET(pos_row));
+
+    AdwActionRow* talign_row = make_dropdown_row_options(
+        ("Title alignment (" + def.id + ")").c_str(),
+        "Horizontal alignment for titles above or below the value", title_aligns,
+        &ui->title_align_dropdown);
+    int talign_idx = def.title_align == "center" ? 1 : def.title_align == "right" ? 2 : 0;
+    gtk_drop_down_set_selected(ui->title_align_dropdown, talign_idx);
+    ui->rows.push_back(GTK_WIDGET(talign_row));
+    if (g_widgets_group)
+        adw_preferences_group_add(g_widgets_group, GTK_WIDGET(talign_row));
 
     if (def.type == "text") {
         add_widget_entry(ui, (prefix + " - text").c_str(), def.text, &ui->text_entry);

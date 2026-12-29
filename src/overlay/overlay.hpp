@@ -200,6 +200,8 @@ inline std::string widget_font_family = "Sans";
 inline std::string widget_text_align = "left";
 inline double widget_text_r = 0.96, widget_text_g = 0.96, widget_text_b = 0.98;
 inline bool widget_text_shadow = true;
+inline std::string widget_title_pos = "above";   // above|below|before|after
+inline std::string widget_title_align = "left";  // left|center|right
 inline double widget_countdown_seconds = 300.0;
 inline long long widget_count = 0;
 inline double widget_sw_elapsed = 0.0;

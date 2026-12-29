@@ -343,6 +343,14 @@ std::vector<WidgetDef> read_widgets()
         std::transform(st.begin(), st.end(), st.begin(),
                        [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
         def.show_title = !(st == "0" || st == "false" || st == "no" || st == "off");
+        def.title_pos = get(id, "title_pos", "above");
+        if (def.title_pos != "above" && def.title_pos != "below" &&
+            def.title_pos != "before" && def.title_pos != "after")
+            def.title_pos = "above";
+        def.title_align = get(id, "title_align", "left");
+        if (def.title_align != "left" && def.title_align != "center" &&
+            def.title_align != "right")
+            def.title_align = "left";
         def.text = get(id, "text", "");
         def.image_path = get(id, "image_path", "");
         def.counter_source = get(id, "counter_source", "subs");
@@ -385,6 +393,8 @@ bool write_widgets(const std::vector<WidgetDef>& defs)
             out << "widget." << d.id << ".type=" << d.type << "\n"
                 << "widget." << d.id << ".title=" << d.title << "\n"
                 << "widget." << d.id << ".show_title=" << (d.show_title ? "true" : "false") << "\n"
+                << "widget." << d.id << ".title_pos=" << d.title_pos << "\n"
+                << "widget." << d.id << ".title_align=" << d.title_align << "\n"
                 << "widget." << d.id << ".text=" << d.text << "\n"
                 << "widget." << d.id << ".image_path=" << d.image_path << "\n"
                 << "widget." << d.id << ".counter_source=" << d.counter_source << "\n"
