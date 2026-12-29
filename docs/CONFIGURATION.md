@@ -61,28 +61,47 @@ Location: `$XDG_CONFIG_HOME/live-chat-overlay/config.conf` (default
 
 ### Statistics overlay
 
+Global style/scope keys:
+
 | Key | Default | Description |
 | --- | --- | --- |
 | `stats_font_size` | chat font | Counter text size |
 | `stats_scale` | chat scale | Counter padding/progress bar scale |
 | `stats_background_opacity` | chat opacity | Stats panel opacity |
 | `stats_counter_scope` | `all` | `all`, `session`, or `both` |
-| `stats_show_subs` | `true` | Show Subs |
-| `stats_show_gifts` | `true` | Show Gifts |
-| `stats_show_raids` | `true` | Show Raids |
-| `stats_show_superchat` | `true` | Show Super Chat |
-| `stats_show_likes` | `true` | Show Likes (YouTube live likes) |
-| `stats_show_comments` | `true` | Show Comments |
-| `stats_sub_goal` | `0` | Goal for subs (0 = no bar) |
-| `stats_gift_goal` | `0` | Goal for gifts |
-| `stats_raid_goal` | `0` | Goal for raids |
-| `stats_superchat_goal` | `0` | Goal for Super Chat total |
-| `stats_likes_goal` | `0` | Goal for Likes (displays `likes / target`) |
-| `stats_comments_goal` | `0` | Goal for comments |
+
+Per-platform counters are controlled separately. The overlay renders a section
+with the platform logo only when that platform's link (`youtube_url`,
+`twitch_url`, `kick_url`) is non-empty:
+
+| Platform code | Link | Metrics shown |
+| --- | --- | --- |
+| `yt` | `youtube_url` | Subs, Gifts, Super Chat, Likes, Comments |
+| `tw` | `twitch_url` | Subs, Gifts, Raids, Comments |
+| `kk` | `kick_url` | Subs, Gifts, Raids, Comments |
+
+Keys for platform `<p>` in `{yt,tw,kk}` and metric `<m>` in
+`{subs,gifts,raids,superchat,likes,comments}`:
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `stats_<p>_show_<m>` | `true` / legacy fallback | Show that metric for that platform |
+| `stats_<p>_<goal>_goal` | `0` / legacy fallback | Goal (`sub`, `gift`, `raid`, `superchat`, `likes`, `comments`) |
+
+Examples: `stats_yt_show_likes=false`, `stats_yt_likes_goal=30000`,
+`stats_tw_sub_goal=25`, `stats_kk_comments_goal=1000`.
+
+Legacy aggregate keys (`stats_show_subs`, `stats_show_gifts`,
+`stats_show_raids`, `stats_show_superchat`, `stats_show_likes`,
+`stats_show_comments`, `stats_sub_goal`, `stats_gift_goal`, `stats_raid_goal`,
+`stats_superchat_goal`, `stats_likes_goal`, `stats_comments_goal`) are still
+read as fallbacks when per-platform keys are absent. Studio writes the
+per-platform keys on Apply.
 
 When a goal is greater than zero, the row displays `current / target` and a
 progress bar. Subscriber counts are tracked from live sub/resub events; YouTube
-Likes are polled from the live video watch page every ~20 seconds.
+Likes are polled from the live video watch page every ~20 seconds. The overlay
+auto-grows vertically when more platform sections become visible.
 
 Removed legacy keys (`stats_show_bits`, `stats_bits_goal`,
 `stats_show_stopwatch`, `stats_custom_*_label`) are deleted by Studio. Bits are
@@ -168,8 +187,9 @@ output pixels. Studio's **Reset positions** removes them and computes defaults.
 
 ## State files
 
-- `counters.conf`: `comments`, `subs`, `gifts`, `raids`, `likes`,
-  `superchat_count`, `superchat_total`, `superchat_currency`.
+- `counters.conf`: aggregate legacy keys plus per-platform keys prefixed with
+  `yt_`, `tw_`, `kk_` (`yt_subs`, `tw_gifts`, `kk_comments`, `yt_likes`, ...).
+  Session snapshots use the same prefixed keys in `session.conf`.
 - `session.conf`: `active` plus the same counter keys for the current session.
 - `sessions.tsv`: tab-separated archive rows:
   `timestamp, subs, gifts, raids, superchat_count, superchat_total, comments`.

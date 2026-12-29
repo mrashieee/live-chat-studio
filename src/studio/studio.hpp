@@ -128,6 +128,19 @@ inline GtkSpinButton* g_media_radius = nullptr;
 inline GtkSpinButton* g_media_text_size = nullptr;
 inline GtkColorDialogButton* g_media_text_color = nullptr;
 
+// Per-platform statistics controls.
+struct StatMetricUi {
+    std::string metric;
+    std::string goal_key;
+    GtkSwitch* show = nullptr;
+    GtkSpinButton* goal = nullptr;
+    AdwActionRow* row = nullptr;
+};
+inline std::map<std::string, std::vector<StatMetricUi>> g_stat_metric_uis;
+inline AdwPreferencesGroup* g_stat_group_yt = nullptr;
+inline AdwPreferencesGroup* g_stat_group_tw = nullptr;
+inline AdwPreferencesGroup* g_stat_group_kk = nullptr;
+
 // Statistics.
 inline GtkSpinButton* g_stats_font = nullptr;
 inline GtkSpinButton* g_stats_scale = nullptr;

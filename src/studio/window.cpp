@@ -77,18 +77,15 @@ void on_apply(GtkButton*, gpointer)
     const char* scope_values[] = {"all", "session", "both"};
     guint scope_idx = gtk_drop_down_get_selected(g_stats_scope);
     updates["stats_counter_scope"] = scope_values[scope_idx <= 2 ? scope_idx : 0];
-    updates["stats_show_comments"] = sw(g_stats_show_comments);
-    updates["stats_show_subs"] = sw(g_stats_show_subs);
-    updates["stats_show_gifts"] = sw(g_stats_show_gifts);
-    updates["stats_show_raids"] = sw(g_stats_show_raids);
-    updates["stats_show_superchat"] = sw(g_stats_show_superchat);
-    updates["stats_show_likes"] = sw(g_stats_show_likes);
-    updates["stats_likes_goal"] = fmt_num(gtk_spin_button_get_value(g_stats_likes_goal), 0);
-    updates["stats_comments_goal"] = fmt_num(gtk_spin_button_get_value(g_stats_comments_goal), 0);
-    updates["stats_sub_goal"] = fmt_num(gtk_spin_button_get_value(g_stats_sub_goal), 0);
-    updates["stats_gift_goal"] = fmt_num(gtk_spin_button_get_value(g_stats_gift_goal), 0);
-    updates["stats_raid_goal"] = fmt_num(gtk_spin_button_get_value(g_stats_raid_goal), 0);
-    updates["stats_superchat_goal"] = fmt_num(gtk_spin_button_get_value(g_stats_superchat_goal), 2);
+    for (const auto& [plat, metrics] : g_stat_metric_uis) {
+        for (const auto& m : metrics) {
+            if (!m.show || !m.goal)
+                continue;
+            updates["stats_" + plat + "_show_" + m.metric] = sw(m.show);
+            updates["stats_" + plat + "_" + m.goal_key + "_goal"] =
+                fmt_num(gtk_spin_button_get_value(m.goal), m.metric == "superchat" ? 2 : 0);
+        }
+    }
 
     std::vector<WidgetDef> widget_defs;
     for (WidgetUi* ui : g_widget_uis) {
@@ -473,27 +470,57 @@ static void build_stats_groups(AdwPreferencesPage* page, const std::map<std::str
     adw_preferences_group_add(stats_style, GTK_WIDGET(scope_row));
     adw_preferences_page_add(page, stats_style);
 
-    AdwPreferencesGroup* counters_group = ADW_PREFERENCES_GROUP(
-        make_group("Statistics counters (show and optional goal)"));
-    adw_preferences_group_add(counters_group, GTK_WIDGET(make_counter_row(
-        "Subs and resubs", cfg_bool(kv, "stats_show_subs", true),
-        cfg_num(kv, "stats_sub_goal", 0.0), &g_stats_show_subs, &g_stats_sub_goal)));
-    adw_preferences_group_add(counters_group, GTK_WIDGET(make_counter_row(
-        "Gifts and gift subs", cfg_bool(kv, "stats_show_gifts", true),
-        cfg_num(kv, "stats_gift_goal", 0.0), &g_stats_show_gifts, &g_stats_gift_goal)));
-    adw_preferences_group_add(counters_group, GTK_WIDGET(make_counter_row(
-        "Raids and hosts", cfg_bool(kv, "stats_show_raids", true),
-        cfg_num(kv, "stats_raid_goal", 0.0), &g_stats_show_raids, &g_stats_raid_goal)));
-    adw_preferences_group_add(counters_group, GTK_WIDGET(make_counter_row(
-        "Super Chats", cfg_bool(kv, "stats_show_superchat", true),
-        cfg_num(kv, "stats_superchat_goal", 0.0), &g_stats_show_superchat, &g_stats_superchat_goal)));
-    adw_preferences_group_add(counters_group, GTK_WIDGET(make_counter_row(
-        "Likes (YouTube live likes)", cfg_bool(kv, "stats_show_likes", true),
-        cfg_num(kv, "stats_likes_goal", 0.0), &g_stats_show_likes, &g_stats_likes_goal)));
-    adw_preferences_group_add(counters_group, GTK_WIDGET(make_counter_row(
-        "Comments", cfg_bool(kv, "stats_show_comments", true),
-        cfg_num(kv, "stats_comments_goal", 0.0), &g_stats_show_comments, &g_stats_comments_goal)));
+    struct MetricSpec {
+        const char* metric;
+        const char* goal_key;
+        const char* label;
+        const char* legacy_show;
+        const char* legacy_goal;
+    };
+    auto build_platform_group = [&](const std::string& plat, const char* title, const char* desc,
+                                    const std::vector<MetricSpec>& specs) {
+        AdwPreferencesGroup* g = ADW_PREFERENCES_GROUP(make_group(title));
+        for (const auto& spec : specs) {
+            std::string show_key = "stats_" + plat + "_show_" + spec.metric;
+            std::string goal_key = "stats_" + plat + "_" + spec.goal_key + "_goal";
+            bool show = cfg_bool(kv, show_key, cfg_bool(kv, spec.legacy_show, true));
+            double goal = cfg_num(kv, goal_key, cfg_num(kv, spec.legacy_goal, 0.0));
+            GtkSwitch* sw = nullptr;
+            GtkSpinButton* spin = nullptr;
+            AdwActionRow* row = make_counter_row(spec.label, show, goal, &sw, &spin);
+            adw_preferences_group_add(g, GTK_WIDGET(row));
+            g_stat_metric_uis[plat].push_back({spec.metric, spec.goal_key, sw, spin, row});
+        }
+        adw_preferences_group_set_description(g, desc);
+        adw_preferences_page_add(page, g);
+        return g;
+    };
 
+    g_stat_metric_uis.clear();
+    g_stat_group_yt = build_platform_group("yt", "YouTube statistics",
+        "Visible only when a YouTube link is set. Rows appear in the overlay under the YouTube logo.",
+        {
+            {"subs", "sub", "Subs and memberships", "stats_show_subs", "stats_sub_goal"},
+            {"gifts", "gift", "Gifted memberships", "stats_show_gifts", "stats_gift_goal"},
+            {"superchat", "superchat", "Super Chats and stickers", "stats_show_superchat", "stats_superchat_goal"},
+            {"likes", "likes", "Likes (live video)", "stats_show_likes", "stats_likes_goal"},
+            {"comments", "comments", "Comments", "stats_show_comments", "stats_comments_goal"},
+        });
+    std::vector<MetricSpec> twitch_kick_specs = {
+        {"subs", "sub", "Subs and resubs", "stats_show_subs", "stats_sub_goal"},
+        {"gifts", "gift", "Gifts and gift subs", "stats_show_gifts", "stats_gift_goal"},
+        {"raids", "raid", "Raids and hosts", "stats_show_raids", "stats_raid_goal"},
+        {"comments", "comments", "Comments", "stats_show_comments", "stats_comments_goal"},
+    };
+    g_stat_group_tw = build_platform_group("tw", "Twitch statistics",
+        "Visible only when a Twitch link is set. Rows appear in the overlay under the Twitch logo.",
+        twitch_kick_specs);
+    g_stat_group_kk = build_platform_group("kk", "Kick statistics",
+        "Visible only when a Kick link is set. Rows appear in the overlay under the Kick logo.",
+        twitch_kick_specs);
+
+    AdwPreferencesGroup* session_group = ADW_PREFERENCES_GROUP(
+        make_group("Stream session and reset"));
     AdwActionRow* session_row = ADW_ACTION_ROW(adw_action_row_new());
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(session_row), "Stream session");
     adw_action_row_set_subtitle(session_row,
@@ -503,15 +530,32 @@ static void build_stats_groups(AdwPreferencesPage* page, const std::map<std::str
                       "Ended and archived stream session");
     add_action_button(session_row, "Reset session", "--stats session-reset", false,
                       "Reset session counters");
-    adw_preferences_group_add(counters_group, GTK_WIDGET(session_row));
+    adw_preferences_group_add(session_group, GTK_WIDGET(session_row));
 
     AdwActionRow* reset_counters_row = ADW_ACTION_ROW(adw_action_row_new());
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(reset_counters_row), "All counters");
-    adw_action_row_set_subtitle(reset_counters_row, "Reset all-time and session totals back to zero");
+    adw_action_row_set_subtitle(reset_counters_row,
+        "Reset all-time and session totals for every platform back to zero");
     add_action_button(reset_counters_row, "Reset all", "--stats reset-counters", false,
                       "Reset all stream counters");
-    adw_preferences_group_add(counters_group, GTK_WIDGET(reset_counters_row));
-    adw_preferences_page_add(page, counters_group);
+    adw_preferences_group_add(session_group, GTK_WIDGET(reset_counters_row));
+    adw_preferences_page_add(page, session_group);
+}
+
+static void update_stats_platform_visibility()
+{
+    auto link_set = [](AdwEntryRow* entry) {
+        if (!entry)
+            return false;
+        const char* text = gtk_editable_get_text(GTK_EDITABLE(entry));
+        return text && !trim_copy(text).empty();
+    };
+    if (g_stat_group_yt)
+        gtk_widget_set_visible(GTK_WIDGET(g_stat_group_yt), link_set(g_yt_entry));
+    if (g_stat_group_tw)
+        gtk_widget_set_visible(GTK_WIDGET(g_stat_group_tw), link_set(g_tw_entry));
+    if (g_stat_group_kk)
+        gtk_widget_set_visible(GTK_WIDGET(g_stat_group_kk), link_set(g_kick_entry));
 }
 
 static void build_media_group(AdwPreferencesPage* page, const std::map<std::string, std::string>& kv,
@@ -736,6 +780,16 @@ void build_main_window(GApplication* app)
 
     build_alert_groups(alerts_page, kv, duration_v, yt_color, tw_color, kick_color);
     build_stats_groups(stats_page, kv);
+    g_signal_connect(g_yt_entry, "changed", G_CALLBACK(+[](GtkEditable*, gpointer) {
+        update_stats_platform_visibility();
+    }), nullptr);
+    g_signal_connect(g_tw_entry, "changed", G_CALLBACK(+[](GtkEditable*, gpointer) {
+        update_stats_platform_visibility();
+    }), nullptr);
+    g_signal_connect(g_kick_entry, "changed", G_CALLBACK(+[](GtkEditable*, gpointer) {
+        update_stats_platform_visibility();
+    }), nullptr);
+    update_stats_platform_visibility();
     guint fit_idx = media_fit_v == "cover" ? 1 : media_fit_v == "stretch" ? 2 : 0;
     guint pos_idx = media_text_pos_v == "top" ? 0 : media_text_pos_v == "center" ? 1 : 2;
     (void)fit_idx;

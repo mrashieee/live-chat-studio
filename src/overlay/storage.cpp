@@ -74,7 +74,17 @@ std::string base64_decode(const std::string& input)
     return out;
 }
 
-static void read_counter_kv(const fs::path& path, StreamCounters& c)
+static const char* const kPlatformPrefixes[3] = {"yt_", "tw_", "kk_"};
+
+static int platform_index(const std::string& platform)
+{
+    if (platform == "yt") return 0;
+    if (platform == "tw") return 1;
+    if (platform == "kk") return 2;
+    return -1;
+}
+
+static void read_counter_kv(const fs::path& path, StreamCounters& c, const std::string& prefix = "")
 {
     std::ifstream in(path);
     std::string line;
@@ -84,6 +94,11 @@ static void read_counter_kv(const fs::path& path, StreamCounters& c)
             continue;
         std::string key = trim_copy(line.substr(0, eq));
         std::string val = trim_copy(line.substr(eq + 1));
+        if (!prefix.empty()) {
+            if (key.rfind(prefix, 0) != 0)
+                continue;
+            key = key.substr(prefix.size());
+        }
         try {
             if (key == "comments") c.comments = std::stoll(val);
             else if (key == "subs") c.subs = std::stoll(val);
@@ -98,17 +113,17 @@ static void read_counter_kv(const fs::path& path, StreamCounters& c)
     }
 }
 
-static std::string counter_kv(const StreamCounters& c)
+static std::string counter_kv(const StreamCounters& c, const std::string& prefix = "")
 {
     std::string out;
-    out += "comments=" + std::to_string(c.comments) + "\n";
-    out += "subs=" + std::to_string(c.subs) + "\n";
-    out += "gifts=" + std::to_string(c.gifts) + "\n";
-    out += "raids=" + std::to_string(c.raids) + "\n";
-    out += "likes=" + std::to_string(c.likes) + "\n";
-    out += "superchat_count=" + std::to_string(c.superchat_count) + "\n";
-    out += "superchat_total=" + fmt_num_plain(c.superchat_total) + "\n";
-    out += "superchat_currency=" + c.superchat_currency + "\n";
+    out += prefix + "comments=" + std::to_string(c.comments) + "\n";
+    out += prefix + "subs=" + std::to_string(c.subs) + "\n";
+    out += prefix + "gifts=" + std::to_string(c.gifts) + "\n";
+    out += prefix + "raids=" + std::to_string(c.raids) + "\n";
+    out += prefix + "likes=" + std::to_string(c.likes) + "\n";
+    out += prefix + "superchat_count=" + std::to_string(c.superchat_count) + "\n";
+    out += prefix + "superchat_total=" + fmt_num_plain(c.superchat_total) + "\n";
+    out += prefix + "superchat_currency=" + c.superchat_currency + "\n";
     return out;
 }
 
@@ -133,7 +148,11 @@ bool load_counters()
         return true;
     counters_loaded = true;
     counters = StreamCounters{};
+    for (int i = 0; i < 3; ++i)
+        platform_counters[i] = StreamCounters{};
     read_counter_kv(counters_file(), counters);
+    for (int i = 0; i < 3; ++i)
+        read_counter_kv(counters_file(), platform_counters[i], kPlatformPrefixes[i]);
     load_session();
     return true;
 }
@@ -142,7 +161,10 @@ void save_counters()
 {
     if (!stats_mode)
         return;
-    write_state_file(counters_file(), counter_kv(counters));
+    std::string out = counter_kv(counters);
+    for (int i = 0; i < 3; ++i)
+        out += counter_kv(platform_counters[i], kPlatformPrefixes[i]);
+    write_state_file(counters_file(), out);
     counters_dirty = false;
     counters_chat_since_save = 0;
 }
@@ -153,6 +175,8 @@ void load_session()
         return;
     session_loaded = true;
     session_counters = StreamCounters{};
+    for (int i = 0; i < 3; ++i)
+        session_platform_counters[i] = StreamCounters{};
     session_active = false;
     std::ifstream in(session_file());
     std::string line;
@@ -168,14 +192,19 @@ void load_session()
             active_read = true;
         }
     }
-    if (active_read)
+    if (active_read) {
         read_counter_kv(session_file(), session_counters);
+        for (int i = 0; i < 3; ++i)
+            read_counter_kv(session_file(), session_platform_counters[i], kPlatformPrefixes[i]);
+    }
 }
 
 void save_session()
 {
     std::string out = "active=" + std::string(session_active ? "true" : "false") + "\n";
     out += counter_kv(session_counters);
+    for (int i = 0; i < 3; ++i)
+        out += counter_kv(session_platform_counters[i], kPlatformPrefixes[i]);
     write_state_file(session_file(), out);
     stats_session_dirty = false;
 }
@@ -203,6 +232,8 @@ void start_session()
 {
     load_counters();
     session_counters = StreamCounters{};
+    for (int i = 0; i < 3; ++i)
+        session_platform_counters[i] = StreamCounters{};
     session_active = true;
     save_session();
     std::fprintf(stderr, "[stats] stream session started\n");
@@ -221,6 +252,8 @@ void end_session()
     }
     session_active = false;
     session_counters = StreamCounters{};
+    for (int i = 0; i < 3; ++i)
+        session_platform_counters[i] = StreamCounters{};
     save_session();
     request_render();
 }
@@ -229,6 +262,8 @@ void reset_session_counters()
 {
     load_counters();
     session_counters = StreamCounters{};
+    for (int i = 0; i < 3; ++i)
+        session_platform_counters[i] = StreamCounters{};
     save_session();
     std::fprintf(stderr, "[stats] session counters reset\n");
     request_render();
@@ -238,6 +273,8 @@ void reset_all_counters()
 {
     load_counters();
     counters = StreamCounters{};
+    for (int i = 0; i < 3; ++i)
+        platform_counters[i] = StreamCounters{};
     reset_session_counters();
     counters_dirty = true;
     save_counters();
@@ -292,11 +329,16 @@ void update_counters(const ChatMessage& msg)
     if (msg.kind == "system")
         return;
     load_counters();
+    int pidx = platform_index(msg.platform);
     if (msg.kind == "likes") {
         long long value = 0;
         try { value = std::max(0LL, std::stoll(trim_copy(msg.text))); } catch (...) { return; }
         counters.likes = value;
         session_counters.likes = value;
+        if (pidx >= 0) {
+            platform_counters[pidx].likes = value;
+            session_platform_counters[pidx].likes = value;
+        }
         counters_dirty = true;
         if (session_active)
             save_session();
@@ -304,6 +346,8 @@ void update_counters(const ChatMessage& msg)
         return;
     }
     update_counter_set(counters, msg);
+    if (pidx >= 0)
+        update_counter_set(platform_counters[pidx], msg);
     counters_dirty = true;
     bool save_now = false;
     if (msg.kind == "chat") {
@@ -314,6 +358,8 @@ void update_counters(const ChatMessage& msg)
     }
     if (session_active) {
         update_counter_set(session_counters, msg);
+        if (pidx >= 0)
+            update_counter_set(session_platform_counters[pidx], msg);
         save_session();
     }
     if (save_now && counters_dirty)

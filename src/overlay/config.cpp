@@ -68,7 +68,7 @@ int min_geom_h()
     if (alerts_mode)
         return 100;
     if (stats_mode)
-        return 120;
+        return std::max(120, stats_min_height());
     if (media_mode)
         return 80;
     if (widget_mode)
@@ -191,8 +191,8 @@ static void default_geometry()
         geom.x = std::max(24, (output_w - geom.w) / 2);
         geom.y = 90;
     } else if (stats_mode) {
-        geom.w = 420;
-        geom.h = 240;
+        geom.w = 460;
+        geom.h = std::max(240, stats_min_height());
         geom.x = std::max(24, output_w - geom.w - 24);
         geom.y = 90;
     } else if (media_mode) {
@@ -404,6 +404,9 @@ void load_overlay_config()
         return it == kv.end() ? fallback : parse_bool_value(it->second, fallback);
     };
 
+    youtube_url = get_str("youtube_url", "");
+    twitch_url = get_str("twitch_url", "");
+    kick_url = get_str("kick_url", "");
     double chat_font = std::clamp(get_dbl("font_size", 13.0), 8.0, 64.0);
     double chat_scale = std::clamp(get_dbl("scale", 1.0), 0.5, 3.0);
     double chat_opacity = std::clamp(get_dbl("background_opacity", 0.36), 0.05, 1.0);
@@ -467,6 +470,28 @@ void load_overlay_config()
     stats_raid_goal = std::max(0.0, get_dbl("stats_raid_goal", 0.0));
     stats_superchat_goal = std::max(0.0, get_dbl("stats_superchat_goal", 0.0));
     stats_likes_goal = std::max(0.0, get_dbl("stats_likes_goal", 0.0));
+
+    // Per-platform counter settings. Missing keys inherit the legacy aggregate
+    // values above so existing configs keep working.
+    auto load_platform_stats = [&](int idx, const std::string& p) {
+        PlatformStatsConfig pc;
+        pc.show_subs = get_bool("stats_" + p + "_show_subs", stats_show_subs);
+        pc.show_gifts = get_bool("stats_" + p + "_show_gifts", stats_show_gifts);
+        pc.show_raids = get_bool("stats_" + p + "_show_raids", stats_show_raids);
+        pc.show_superchat = get_bool("stats_" + p + "_show_superchat", stats_show_superchat);
+        pc.show_likes = get_bool("stats_" + p + "_show_likes", stats_show_likes);
+        pc.show_comments = get_bool("stats_" + p + "_show_comments", stats_show_comments);
+        pc.sub_goal = std::max(0.0, get_dbl("stats_" + p + "_sub_goal", stats_sub_goal));
+        pc.gift_goal = std::max(0.0, get_dbl("stats_" + p + "_gift_goal", stats_gift_goal));
+        pc.raid_goal = std::max(0.0, get_dbl("stats_" + p + "_raid_goal", stats_raid_goal));
+        pc.superchat_goal = std::max(0.0, get_dbl("stats_" + p + "_superchat_goal", stats_superchat_goal));
+        pc.likes_goal = std::max(0.0, get_dbl("stats_" + p + "_likes_goal", stats_likes_goal));
+        pc.comments_goal = std::max(0.0, get_dbl("stats_" + p + "_comments_goal", stats_comments_goal));
+        platform_stats_cfg[idx] = pc;
+    };
+    load_platform_stats(0, "yt");
+    load_platform_stats(1, "tw");
+    load_platform_stats(2, "kk");
 
     media_spec = get_str("media_path", "");
     media_fit = get_str("media_fit", "contain");

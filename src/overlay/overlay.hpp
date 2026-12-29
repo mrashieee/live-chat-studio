@@ -77,6 +77,21 @@ struct AlertEvent {
     std::chrono::steady_clock::time_point expires_at;
 };
 
+struct PlatformStatsConfig {
+    bool show_subs = true;
+    bool show_gifts = true;
+    bool show_raids = true;
+    bool show_superchat = true;
+    bool show_likes = true;
+    bool show_comments = true;
+    double sub_goal = 0.0;
+    double gift_goal = 0.0;
+    double raid_goal = 0.0;
+    double superchat_goal = 0.0;
+    double likes_goal = 0.0;
+    double comments_goal = 0.0;
+};
+
 struct StreamCounters {
     long long comments = 0;
     long long subs = 0;
@@ -165,6 +180,7 @@ inline double stats_gift_goal = 0.0;
 inline double stats_raid_goal = 0.0;
 inline double stats_superchat_goal = 0.0;
 inline double stats_likes_goal = 0.0;
+inline PlatformStatsConfig platform_stats_cfg[3]; // 0=YouTube, 1=Twitch, 2=Kick
 inline std::string stats_counter_scope = "all"; // all | session | both
 
 // Media overlay settings.
@@ -181,6 +197,11 @@ inline std::string output_name_config;
 // Stream session state (session-scoped counters and archive).
 inline StreamCounters counters;
 inline StreamCounters session_counters;
+inline StreamCounters platform_counters[3];        // 0=YouTube, 1=Twitch, 2=Kick
+inline StreamCounters session_platform_counters[3];
+inline std::string youtube_url;
+inline std::string twitch_url;
+inline std::string kick_url;
 inline bool counters_loaded = false;
 inline bool session_loaded = false;
 inline bool session_active = false;
@@ -427,6 +448,7 @@ void clear_alert_images();
 // stats.cpp
 // ---------------------------------------------------------------------------
 bool stats_any_visible();
+int stats_min_height();
 void draw_stats_content(cairo_t* cr, int pad, int top, int content_w, int bottom,
                         int font_size, double scale);
 bool stats_need_animation_frame();

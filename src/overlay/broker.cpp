@@ -326,6 +326,17 @@ void request_style_reload(bool include_media, bool include_widget)
     if (alerts_mode)
         clear_alert_images();
     apply_style_from_config();
+    if (stats_mode) {
+        // Links/platform settings can change the number of stats rows; grow the
+        // surface so all configured platform sections stay visible.
+        int need_h = std::min(min_geom_h(), std::max(min_geom_h(), output_h - geom.y));
+        if (geom.h < need_h) {
+            geom.h = need_h;
+            if (layer_surface)
+                zwlr_layer_surface_v1_set_size(layer_surface, geom.w, geom.h);
+            save_geometry();
+        }
+    }
     request_render();
 }
 

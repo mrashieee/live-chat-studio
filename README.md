@@ -23,9 +23,15 @@ packages are required.
     (with a default fallback) and spoken TTS alerts.
   - Queue controls (skip, clear, test one event type) and 100-alert history.
 - **Statistics overlay**
-  - Subs, Gifts, Raids, Super Chat, Likes and Comments, each toggleable with
-    optional goals. Values with a goal display as `current / target` with a
-    progress bar; Likes come from the YouTube live watch page.
+  - Platform-separated sections for YouTube, Twitch and Kick, identified in the
+    overlay by their logos. A section appears only while that platform's link
+    is configured in Studio.
+  - YouTube: Subs, Gifts, Super Chat, Likes, Comments. Twitch/Kick: Subs, Gifts,
+    Raids, Comments. Each platform's counters have their own show switches and
+    goals; values with a goal display as `current / target` with a progress
+    bar. Likes come from the YouTube live watch page.
+  - Studio shows separate YouTube, Twitch and Kick statistics groups, shown or
+    hidden as the corresponding link is present.
   - All-time totals, current stream session, or both. End a session to archive
     it to `sessions.tsv`.
 - **Overlay Maker** for independent placeable widgets:
@@ -135,8 +141,10 @@ Studio uses tabs across the top so each area has its own page:
 3. **Alerts** – duration, style, platform accent colors, event filters,
    per-event GIF/image, default and per-event sound files, TTS and queue
    controls.
-4. **Stats** – style, counter scope, visible counters/goals (including Likes),
-   session controls and reset buttons.
+4. **Stats** – style, counter scope, platform groups (YouTube, Twitch, Kick)
+   with per-platform show toggles and goals. A group only appears when its
+   stream link is filled in on the Overlays tab; the overlay shows the matching
+   platform logo sections.
 5. **Widgets** – overlay maker: add counters, timers, text, Media (image/GIF),
    clock, goal or ticker widgets; edit title position/alignment, visibility,
    type fields, per-widget opacity/font/scale; controls and remove. Media is
