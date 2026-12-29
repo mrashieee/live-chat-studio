@@ -1,0 +1,83 @@
+# Changelog
+
+All notable changes to Live Chat Overlay are documented in this file. The
+format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions
+use [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [0.4.0] - 2026-12-29
+
+### Added
+
+- Native OBS Studio source plugin (`live-chat-overlay-obs.so`) rendering chat,
+  alerts, statistics, widgets and legacy media directly inside OBS scenes with
+  no screen capture. Overlay processes publish frames to per-surface shared
+  memory (`live-chat-obs-*.shm`); hidden overlays still serve OBS while staying
+  invisible on the desktop.
+- Redesigned Live Chat Studio control-room shell with sidebar navigation:
+  Overview, Surfaces, Channels, Chat style, Alerts, Statistics, Widgets and
+  History & files. Persistent action bar removed in favour of a clean layout;
+  Overview shows live service/broker state, channel links, quick actions and
+  recent chat.
+- Overlay Maker widgets are expandable per-widget cards showing live values and
+  controls. New widgets open expanded; empty state included.
+- Header master switch starts/stops all overlays, widgets and the shared broker.
+- Unsaved-change tracking (`Apply changes *`) with discard confirmation dialog.
+- Studio `--page NAME` deep-linking (`overview`, `surfaces`, `channels`, `chat`,
+  `alerts`, `stats`, `widgets`, `data`).
+- Configurable Super Chat currency (`superchat_currency`, e.g. `₹`, `$`, `€`)
+  with automatic badge symbol detection as fallback; goals show the currency too.
+- Optional **Global subscriber count** for YouTube statistics and `subs` Goal
+  widgets. Polls the channel's total subscribers from YouTube and persists it in
+  `counters.conf` (`global_subs` / `yt_global_subs`).
+- Opacity controls now accept 0% (no panel background) through 100% for chat,
+  alerts, statistics and widgets.
+- Desktop entry, AppStream metainfo and scalable app icon.
+- Distro-friendly Meson install target (`libexec/live-chat-overlay`, launchers
+  in `bin/`, backend in `datadir`, docs/desktop files) and generic Linux install
+  guide (`docs/INSTALL.md`). OBS plugin build is optional when `libobs` is
+  missing.
+- Nix flake package and app outputs (`nix build`, `nix run`) in addition to the
+  dev shell.
+- Backend unit tests for YouTube parsing/config helpers; CI workflow.
+
+### Changed
+
+- Renamed user-facing “Comments” statistics labels to “Chats” across the
+  overlay, Studio and widget sources. Config keys remain `comments` for
+  compatibility.
+- YouTube stream resolution now ignores offline channel cards (no more
+  `400 Bad Request` spam or stale VOD selection); it waits quietly and connects
+  when the channel is live.
+- Studio defaults to GTK's Cairo renderer (`GSK_RENDERER=cairo`) to avoid tiny
+  white speckle artifacts from the GL renderer on some Wayland/Mesa setups.
+- Rewritten README with screenshots, control-room guide, OBS plugin setup,
+  distro install instructions, configuration pointers and limitations.
+- `scripts/check.sh` now runs backend tests and always compiles inside the Nix
+  dev shell when the shell environment is not already active.
+- Launchers now resolve both in-repo builds and installed `libexec` binaries;
+  the broker falls back to `nix develop` only when system Python lacks
+  `requests`/`websockets`.
+
+### Fixed
+
+- Unified live chat/emote rendering, alert queue/media/sound/TTS, per-platform
+  statistics and widgets at commit `3818479` are included in this release
+  baseline.
+- Hidden overlays continue updating the OBS mirror; alert test/media images and
+  overlay fonts keep black glyph outlines for light backgrounds.
+- Global subscriber/chat polling updates the frame mirror and persists across
+  restarts.
+- Widget ticker/goal source labels show “Chats” while storing the legacy
+  `comments` value.
+
+### Licensing
+
+- Core project remains MIT. The optional OBS source plugin links libobs and is
+  distributed under GPL-2.0-or-later; see `NOTICE.md` and `LICENSES/GPL-2.0.txt`.
+
+## Earlier history
+
+- `0.3.0` and earlier: initial Wayland layer-shell overlay suite, shared Python
+  broker, Live Chat Studio, alerts, statistics, widgets and documentation.

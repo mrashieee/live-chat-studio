@@ -4,7 +4,7 @@
 set -euo pipefail
 slot="${1:-1}"
 action="${2:-reset}"
-dir="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+dir="$(dirname "$(readlink -f "$0")")"
 cfg="${XDG_CONFIG_HOME:-$HOME/.config}/live-chat-overlay/widgets.conf"
 [[ -f "$cfg" ]] || exit 0
 widgets="$(sed -n 's/^widgets=//p' "$cfg" | tail -n 1)"
@@ -32,4 +32,8 @@ case "$action" in
   edit) cmd="toggle-edit" ;;
   *) exit 0 ;;
 esac
-exec "$dir/bin/live-chat-widget" "$id" "$cmd"
+launcher="$dir/live-chat-widget"
+if [[ ! -x "$launcher" ]] && command -v live-chat-widget >/dev/null 2>&1; then
+    launcher="$(command -v live-chat-widget)"
+fi
+exec "$launcher" "$id" "$cmd"

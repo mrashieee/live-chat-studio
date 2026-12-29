@@ -72,6 +72,7 @@ int main(int argc, char** argv)
         argv[i] = nullptr;
     argc = out_argc;
     setup_gsettings_env();
+    gtk_window_set_default_icon_name("dev.rashix.LiveChatStudio");
     AdwApplication* app =
         adw_application_new("dev.rashix.LiveChatStudio", G_APPLICATION_DEFAULT_FLAGS);
     g_signal_connect(app, "startup", G_CALLBACK(+[](GApplication*, gpointer) {

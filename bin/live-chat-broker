@@ -1,5 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
-dir="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
-export PYTHONPATH="$dir/backend${PYTHONPATH:+:$PYTHONPATH}"
-exec nix develop "$dir" --accept-flake-config --command python3 -m live_chat_backend.broker "$@"
+self="$(readlink -f "$0")"
+bindir="$(dirname "$self")"
+root="$(dirname "$bindir")"
+if [[ -d "$root/backend" ]]; then
+    backend="$root/backend"
+else
+    backend="$root/share/live-chat-overlay/backend"
+fi
+export PYTHONPATH="$backend${PYTHONPATH:+:$PYTHONPATH}"
+python_bin="${LIVE_CHAT_OVERLAY_PYTHON:-python3}"
+if "$python_bin" -c 'import requests, websockets' >/dev/null 2>&1; then
+    exec "$python_bin" -m live_chat_backend.broker "$@"
+fi
+if command -v nix >/dev/null 2>&1 && [[ -f "$root/flake.nix" ]]; then
+    exec nix develop "$root" --accept-flake-config --command python3 -m live_chat_backend.broker "$@"
+fi
+echo "live-chat-broker requires Python 3 with the 'requests' and 'websockets' packages." >&2
+echo "Install them with your package manager or set LIVE_CHAT_OVERLAY_PYTHON." >&2
+exit 1

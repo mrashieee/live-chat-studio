@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Live Chat Studio
+GenericName=Stream Overlay Control Room
+Comment=Control room for Wayland live chat, alerts, statistics and widgets
+Exec=live-chat-studio
+Icon=dev.rashix.LiveChatStudio
+Terminal=false
+Categories=AudioVideo;AudioVideoEditing;Utility;
+Keywords=stream;chat;twitch;youtube;kick;overlay;alerts;widgets;
+StartupNotify=true
+StartupWMClass=dev.rashix.LiveChatStudio

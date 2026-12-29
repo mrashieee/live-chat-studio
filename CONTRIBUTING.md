@@ -13,11 +13,14 @@ meson setup build
 meson compile -C build
 ```
 
-Run the Python backend syntax check:
+Run the checks (compiles, Python syntax check and offline backend tests):
 
 ```bash
-python3 -m py_compile backend/chat_backend.py backend/live_chat_backend/*.py
+./scripts/check.sh
 ```
+
+Distro package dependencies and generic Meson install steps are documented in
+[docs/INSTALL.md](docs/INSTALL.md).
 
 ## Project conventions
 
@@ -57,9 +60,7 @@ python3 -m py_compile backend/chat_backend.py backend/live_chat_backend/*.py
 
 Before opening a pull request:
 
-- `meson compile -C build` succeeds.
-- `python3 -m py_compile backend/chat_backend.py backend/live_chat_backend/*.py`
-  succeeds.
+- `./scripts/check.sh` succeeds (meson compile, Python syntax and backend tests).
 - Start each overlay mode you touched and confirm it connects/renders without
   errors in stderr.
 - For Studio changes, open Studio, exercise the affected rows, and confirm Apply

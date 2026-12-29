@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
-dir="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
-bin="$dir/build/live-chat-overlay"
+self="$(readlink -f "$0")"
+bindir="$(dirname "$self")"
+root="$(dirname "$bindir")"
+bin="$root/libexec/live-chat-overlay/live-chat-overlay-bin"
 if [[ ! -x "$bin" ]]; then
-    echo "live-chat-overlay not built; run: cd $dir && nix develop -c meson compile -C build" >&2
+    bin="$root/build/live-chat-overlay-bin"
+fi
+if [[ ! -x "$bin" ]]; then
+    echo "live-chat-overlay not found; build it with: cd $root && meson setup build && meson compile -C build" >&2
     exit 1
 fi
 exec "$bin" --alerts "$@"

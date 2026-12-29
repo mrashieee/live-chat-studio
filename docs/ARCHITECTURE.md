@@ -131,6 +131,23 @@ Studio launches overlays and invokes CLI commands through the scripts in
 `bin/`, using `g_spawn_sync` / `g_spawn_async`. It performs no network access
 itself.
 
+## Install layout
+
+`meson install` installs the compiled binaries under `libexec/live-chat-overlay/`
+and generates launchers in `bin/` from `packaging/live-chat-wrapper.sh.in`.
+Launchers dispatch by basename (`live-chat-overlay`, `live-chat-alerts`,
+`live-chat-stats`, `live-chat-widget`, `live-chat-studio`, `live-chat-broker`,
+`chat-backend`) and resolve `@LIBEXECDIR@` / `@DATADIR@` at configure time.
+The Python backend package is installed under `share/live-chat-overlay/backend`;
+the broker launcher uses system `python3` when it has `requests`/`websockets`,
+otherwise the Nix package wraps it with a packaged Python environment. Source
+checkouts keep `bin/` wrappers usable against `build/`.
+
+Desktop files (`data/`), docs, changelog and licenses are installed under the
+standard `share/applications`, `share/metainfo`, `share/icons/hicolor` and
+`share/doc/live-chat-overlay` directories. The optional OBS plugin installs to
+`<libdir>/obs-plugins` by default (override with `-Dobs_plugin_dir=...`).
+
 ## OBS plugin and frame mirror (`src/obs/`)
 
 Every overlay process creates one shared-memory mirror at

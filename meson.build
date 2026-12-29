@@ -1,5 +1,5 @@
 project('live-chat-overlay', ['cpp', 'c'],
-  version : '0.3.0',
+  version : '0.4.0',
   default_options : ['cpp_std=c++20', 'warning_level=2'])
 
 wayland_client = dependency('wayland-client')
@@ -49,11 +49,12 @@ overlay_sources = [
   'src/overlay/obs_mirror.cpp',
 ]
 
-executable('live-chat-overlay',
+executable('live-chat-overlay-bin',
   overlay_sources + [layer_shell_header, layer_shell_code, xdg_shell_header, xdg_shell_code],
   include_directories : include_directories('src/overlay', '.'),
   dependencies : [wayland_client, cairo, pangocairo, glib, evdev, gdk_pixbuf],
-  install : false)
+  install : true,
+  install_dir : join_paths(get_option('libexecdir'), 'live-chat-overlay'))
 
 gtk4 = dependency('gtk4')
 libadwaita = dependency('libadwaita-1')
@@ -77,25 +78,83 @@ studio_sources = [
   'src/studio/window.cpp',
 ]
 
-executable('live-chat-studio',
+executable('live-chat-studio-bin',
   studio_sources,
   include_directories : include_directories('src/studio', '.'),
   dependencies : [gtk4, libadwaita, gsettings_desktop, glib],
   c_args : studio_c_args,
   cpp_args : studio_c_args,
-  install : false)
+  install : true,
+  install_dir : join_paths(get_option('libexecdir'), 'live-chat-overlay'))
 
-# Native OBS Studio source plugin. It reads the shared-memory frame mirror
-# written by each overlay process, so OBS scenes need no screen capture.
-libobs = dependency('libobs', required : true)
-libobs_include = libobs.get_variable(pkgconfig : 'includedir')
-libobs_libdir = libobs.get_variable(pkgconfig : 'libdir')
-libobs_dep = declare_dependency(
-  include_directories : include_directories(libobs_include),
-  link_args : ['-L' + libobs_libdir, '-Wl,-rpath,' + libobs_libdir, '-lobs'])
-shared_library('live-chat-overlay-obs',
-  'src/obs/live-chat-overlay.cpp',
-  include_directories : include_directories('src/obs', '.'),
-  dependencies : [libobs_dep],
-  name_prefix : '',
-  install : false)
+# Native OBS Studio source plugin (optional when libobs headers are present).
+libobs = dependency('libobs', required : false)
+if libobs.found()
+  libobs_include = libobs.get_variable(pkgconfig : 'includedir')
+  libobs_libdir = libobs.get_variable(pkgconfig : 'libdir')
+  libobs_dep = declare_dependency(
+    include_directories : include_directories(libobs_include),
+    link_args : ['-L' + libobs_libdir, '-Wl,-rpath,' + libobs_libdir, '-lobs'])
+  obs_install_dir = get_option('obs_plugin_dir')
+  if obs_install_dir == ''
+    obs_install_dir = join_paths(get_option('libdir'), 'obs-plugins')
+  endif
+  shared_library('live-chat-overlay-obs',
+    'src/obs/live-chat-overlay.cpp',
+    include_directories : include_directories('src/obs', '.'),
+    dependencies : [libobs_dep],
+    name_prefix : '',
+    install : true,
+    install_dir : obs_install_dir)
+  install_data('src/obs/data/locale/en-US.ini',
+    install_dir : join_paths(get_option('datadir'), 'obs', 'obs-plugins', 'live-chat-overlay'))
+else
+  message('libobs not found: skipping native OBS plugin (install OBS development headers to build it)')
+endif
+
+# Installed launchers and desktop integration.
+prefix = get_option('prefix')
+libexecdir_abs = get_option('libexecdir')
+if not libexecdir_abs.startswith('/')
+  libexecdir_abs = join_paths(prefix, libexecdir_abs)
+endif
+datadir_abs = get_option('datadir')
+if not datadir_abs.startswith('/')
+  datadir_abs = join_paths(prefix, datadir_abs)
+endif
+wrapper_conf = configuration_data()
+wrapper_conf.set('LIBEXECDIR', libexecdir_abs)
+wrapper_conf.set('DATADIR', datadir_abs)
+foreach wrapper_name : ['live-chat-overlay', 'live-chat-alerts', 'live-chat-stats',
+                        'live-chat-media', 'live-chat-widget', 'live-chat-studio',
+                        'live-chat-broker', 'chat-backend']
+  configure_file(
+    input : 'packaging/live-chat-wrapper.sh.in',
+    output : wrapper_name,
+    configuration : wrapper_conf,
+    install_dir : get_option('bindir'),
+    install_mode : 'rwxr-xr-x')
+endforeach
+install_data('bin/live-chat-widget-slot',
+  install_dir : get_option('bindir'),
+  install_mode : 'rwxr-xr-x')
+
+install_subdir('backend/live_chat_backend',
+  install_dir : join_paths(get_option('datadir'), 'live-chat-overlay', 'backend'),
+  exclude_directories : ['__pycache__'])
+install_data('backend/chat_backend.py',
+  install_dir : join_paths(get_option('datadir'), 'live-chat-overlay', 'backend'))
+
+install_data('data/dev.rashix.LiveChatStudio.desktop',
+  install_dir : join_paths(get_option('datadir'), 'applications'))
+install_data('data/dev.rashix.LiveChatStudio.metainfo.xml',
+  install_dir : join_paths(get_option('datadir'), 'metainfo'))
+install_data('data/icons/dev.rashix.LiveChatStudio.svg',
+  install_dir : join_paths(get_option('datadir'), 'icons', 'hicolor', 'scalable', 'apps'))
+
+install_data(['README.md', 'CHANGELOG.md', 'CONTRIBUTING.md', 'DESIGN.md', 'LICENSE', 'NOTICE.md'],
+  install_dir : join_paths(get_option('datadir'), 'doc', 'live-chat-overlay'))
+install_subdir('docs',
+  install_dir : join_paths(get_option('datadir'), 'doc', 'live-chat-overlay'))
+install_data('LICENSES/GPL-2.0.txt',
+  install_dir : join_paths(get_option('datadir'), 'doc', 'live-chat-overlay', 'licenses'))

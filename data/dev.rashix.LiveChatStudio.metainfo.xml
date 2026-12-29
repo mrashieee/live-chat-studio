@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>dev.rashix.LiveChatStudio</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT AND GPL-2.0-or-later</project_license>
+  <name>Live Chat Studio</name>
+  <summary>Wayland live chat, alerts, statistics and widget overlays</summary>
+  <developer_name>Muhammad Rashid K (Rashocean)</developer_name>
+  <description>
+    <p>
+      Live Chat Overlay combines YouTube Live, Twitch and Kick chat into one
+      click-through overlay on Wayland compositors that support wlr-layer-shell.
+    </p>
+    <p>
+      Live Chat Studio is the local control room. Configure channels, edit
+      chat styles, alerts and statistics goals, build widgets, and start or stop
+      every overlay and the shared chat broker from one switch. A native OBS
+      source plugin can render the same overlays inside OBS without screen
+      capture.
+    </p>
+    <p>
+      The app is local-first: no accounts, no API keys, no telemetry. State is
+      stored in XDG config, state and cache directories.
+    </p>
+  </description>
+  <launchable type="desktop-id">dev.rashix.LiveChatStudio.desktop</launchable>
+  <provides>
+    <binary>live-chat-studio</binary>
+  </provides>
+  <categories>
+    <category>AudioVideo</category>
+    <category>Utility</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+</component>

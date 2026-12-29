@@ -74,7 +74,11 @@ source under the MIT license.
 ## Requirements
 
 - Linux Wayland session on a compositor with `wlr-layer-shell`.
-- [Nix](https://nixos.org/) with flakes enabled for the included dev shell.
+- Build tools and libraries for your distribution, or [Nix](https://nixos.org/)
+  with flakes enabled. Distro package lists and install steps are in
+  [docs/INSTALL.md](docs/INSTALL.md).
+- Python 3 with `requests` and `websockets` for the broker (bundled/wrapped by
+  the Nix package and dev shell).
 - Optional runtime tools, used only when the related feature is enabled:
   - OBS Studio (33+) — optional; only needed for the native OBS source plugin
   - `curl` — downloading URL media for alert images and Media widgets
@@ -85,16 +89,45 @@ source under the MIT license.
   - `tar` — config export/import bundles
 
 The overlays and Studio are standalone processes; a NixOS/Home Manager setup
-is optional.
+is optional. See [docs/INSTALL.md](docs/INSTALL.md) for Fedora, Debian/Ubuntu,
+Arch, openSUSE and generic Meson instructions.
 
 ## Quick start
+
+### Nix (recommended)
+
+```bash
+# Run Studio straight from the flake
+nix run .
+
+# Or build/install the package
+nix build .
+./result/bin/live-chat-studio
+nix profile install .
+```
+
+### Any Linux distribution (Meson)
+
+Install the build dependencies listed in [docs/INSTALL.md](docs/INSTALL.md),
+then:
+
+```bash
+meson setup build --prefix=/usr/local -Dbuildtype=release
+meson compile -C build
+sudo meson install -C build    # or --prefix="$HOME/.local"
+live-chat-studio
+```
+
+### Source checkout development
 
 ```bash
 git clone <your-fork-url> live-chat-overlay
 cd live-chat-overlay
 
-# Build inside the project dev shell
-nix develop --accept-flake-config -c bash -c 'meson setup build && meson compile -C build'
+# Inside the Nix dev shell
+nix develop --accept-flake-config
+meson setup build
+meson compile -C build
 
 # Open Live Chat Studio
 ./bin/live-chat-studio
@@ -317,7 +350,7 @@ These are wired in the author's separate Niri configuration
 nix develop --accept-flake-config
 meson setup build
 meson compile -C build
-./scripts/check.sh   # py_compile backend, bash -n bin/*, meson compile
+./scripts/check.sh   # compile, shell syntax, Python compile + backend tests
 ```
 
 Source layout:
@@ -327,15 +360,36 @@ backend/live_chat_backend/   broker, config, protocol, history, emotes, platform
 src/overlay/                 Wayland overlay executable modules
 src/studio/                  Adwaita Studio modules
 src/obs/                     native OBS source plugin and shared frame-mirror header
-bin/                         user-facing wrappers and helper scripts
+bin/                         source-checkout wrappers and helper scripts
+data/                        desktop entry, AppStream metadata and app icon
+packaging/                   installed launcher template
 scripts/                     checks and OBS plugin installer
-docs/                        architecture, CLI, configuration and screenshots
+tests/                       offline backend regression tests
+docs/                        architecture, install, CLI, configuration, screenshots
 protocols/                   wlr-layer-shell and xdg-shell XML protocols
 research/                    dated competitor/UX research notes
 DESIGN.md                    Studio design contract and review checklist
+CHANGELOG.md                 release history
+NOTICE.md                    third-party / OBS license notice
+LICENSES/                    GPL-2.0 text for the OBS plugin
 ```
 
+Build and check:
+
+```bash
+./scripts/check.sh          # compile + Python syntax + backend tests
+nix build .#                # Nix package
+meson install -C build      # distro install (after meson setup --prefix)
+```
+
+See [CHANGELOG.md](CHANGELOG.md) for release history and
+[docs/INSTALL.md](docs/INSTALL.md) for distro-specific dependencies.
+
 - Start with [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+- Run `./scripts/check.sh`; it runs Python backend tests in
+  [tests/test_backend.py](tests/test_backend.py) and compiles the project.
+- Release history lives in [CHANGELOG.md](CHANGELOG.md); licensing details for
+  the OBS plugin are in [NOTICE.md](NOTICE.md).
 - Read [DESIGN.md](DESIGN.md) before changing Studio UI.
 - See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the process model and
   module responsibilities.
@@ -362,4 +416,6 @@ DESIGN.md                    Studio design contract and review checklist
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Core Live Chat Overlay is MIT — see [LICENSE](LICENSE). The optional OBS plugin
+links `libobs` and is GPL-2.0-or-later — see [NOTICE.md](NOTICE.md) and
+[LICENSES/GPL-2.0.txt](LICENSES/GPL-2.0.txt).

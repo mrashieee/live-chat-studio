@@ -1,7 +1,7 @@
 #include "studio.hpp"
 
 #ifndef LIVE_CHAT_OVERLAY_VERSION
-#define LIVE_CHAT_OVERLAY_VERSION "0.3.0"
+#define LIVE_CHAT_OVERLAY_VERSION "0.4.0"
 #endif
 
 static void on_alert_test_clicked(GtkButton*, gpointer)
@@ -276,7 +276,11 @@ void open_about_window()
         return;
     AdwAboutDialog* about = ADW_ABOUT_DIALOG(adw_about_dialog_new());
     adw_about_dialog_set_application_name(about, "Live Chat Overlay");
-    adw_about_dialog_set_application_icon(about, "video-display-symbolic");
+    GtkIconTheme* theme = gtk_icon_theme_get_for_display(gdk_display_get_default());
+    const char* app_icon = (theme && gtk_icon_theme_has_icon(theme, "dev.rashix.LiveChatStudio"))
+                               ? "dev.rashix.LiveChatStudio"
+                               : "video-display-symbolic";
+    adw_about_dialog_set_application_icon(about, app_icon);
     adw_about_dialog_set_developer_name(about, "Muhammad Rashid K (Rashocean)");
     adw_about_dialog_set_version(about, LIVE_CHAT_OVERLAY_VERSION);
     adw_about_dialog_set_comments(about,
