@@ -54,9 +54,8 @@ packages are required.
     resize, opacity +/- and close.
   - Multi-output selection and HiDPI buffer scale.
 - **Light-background readability**
-  - Thin black outline around overlay panels and a small black glyph outline on
-    all overlay fonts, so white/colored text remains visible on white or busy
-    backgrounds even at low panel opacity.
+  - A small black glyph outline on all overlay fonts, so white/colored text
+    remains visible on white or busy backgrounds even at low panel opacity.
 - **Privacy-minded defaults**
   - Overlay state stays in XDG config/state/cache directories.
 

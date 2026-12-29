@@ -324,15 +324,6 @@ void render()
                 cairo_set_source_rgba(cr, 0.05, 0.05, 0.07, layer_alpha);
                 cairo_fill(cr);
             }
-            // Thin black panel outline keeps the overlay visible on light/white
-            // backgrounds even when the panel opacity is very low.
-            double edge = std::max(1.0, 1.5 * scale);
-            double border_radius = std::max(5.0, 20.0 * scale);
-            rounded_rect(cr, edge / 2.0 + 0.5, edge / 2.0 + 0.5,
-                         geom.w - edge - 1.0, geom.h - edge - 1.0, border_radius);
-            cairo_set_source_rgba(cr, 0.0, 0.0, 0.0, 0.88);
-            cairo_set_line_width(cr, edge);
-            cairo_stroke(cr);
         }
 
         const int content_w = std::max(40, geom.w - pad * 2);
