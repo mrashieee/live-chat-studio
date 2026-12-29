@@ -146,13 +146,9 @@ static void pointer_motion(void*, wl_pointer*, uint32_t, wl_fixed_t sx, wl_fixed
     pointer_y = static_cast<int>(std::lround(ny));
     if (drag == DragMode::None)
         return;
-
     if (drag == DragMode::Move) {
-        // Pointer coordinates are surface-local. As the layer surface moves, its
-        // local origin moves with it, so accumulate relative to the current
-        // geometry using the original grab offset inside the surface.
-        int new_x = geom.x + static_cast<int>(std::lround(nx - drag_start_px));
-        int new_y = geom.y + static_cast<int>(std::lround(ny - drag_start_py));
+        int new_x = drag_start_geom.x + static_cast<int>(std::lround(nx - drag_start_px));
+        int new_y = drag_start_geom.y + static_cast<int>(std::lround(ny - drag_start_py));
         new_x = std::clamp(new_x, 0, std::max(0, output_w - 60));
         new_y = std::clamp(new_y, 0, std::max(0, output_h - 40));
         if (new_x != geom.x || new_y != geom.y) {
@@ -160,7 +156,6 @@ static void pointer_motion(void*, wl_pointer*, uint32_t, wl_fixed_t sx, wl_fixed
             geom.y = new_y;
             if (layer_surface)
                 zwlr_layer_surface_v1_set_margin(layer_surface, geom.y, 0, 0, geom.x);
-            std::fprintf(stderr, "[%s] drag move to x=%d y=%d\n", mode_tag(), geom.x, geom.y);
             request_render();
         }
     } else if (drag == DragMode::Resize) {
@@ -183,8 +178,6 @@ static void pointer_button(void*, wl_pointer*, uint32_t, uint32_t, uint32_t butt
     if (!interactive)
         return;
     if (state == WL_POINTER_BUTTON_STATE_PRESSED) {
-        std::fprintf(stderr, "[%s] pointer press x=%d y=%d button=%u\n",
-                     mode_tag(), pointer_x, pointer_y, button);
         if (button == BTN_LEFT && point_in_rect(pointer_x, pointer_y, close_button_rect())) {
             g_running = 0;
             return;
@@ -273,7 +266,10 @@ static void registry_global(void*, wl_registry* reg, uint32_t name,
         shm = static_cast<wl_shm*>(wl_registry_bind(reg, name, &wl_shm_interface, 1));
     } else if (std::strcmp(iface, wl_seat_interface.name) == 0 && !seat) {
         seat = static_cast<wl_seat*>(
-            wl_registry_bind(reg, name, &wl_seat_interface, std::min(version, 1u)));
+            wl_registry_bind(reg, name, &wl_seat_interface, 1u));
+        // Attach the listener while binding: wl_seat.capabilities is sent once
+        // and would be lost if dispatched before a listener is installed.
+        wl_seat_add_listener(seat, &seat_listener, nullptr);
     } else if (std::strcmp(iface, wl_output_interface.name) == 0) {
         auto info = std::make_unique<OutputInfo>();
         info->global_name = name;
@@ -323,8 +319,9 @@ bool setup_wayland()
         return false;
     }
     if (seat) {
-        wl_seat_add_listener(seat, &seat_listener, nullptr);
         wl_display_roundtrip(display);
+    } else {
+        std::fprintf(stderr, "[%s] no wl_seat available\n", mode_tag());
     }
     select_best_output();
     apply_geometry_defaults();
