@@ -1,6 +1,6 @@
 #include "studio.hpp"
 
-static const char* const kGoalSources[] = {"subs", "gifts", "raids", "superchat", "comments", nullptr};
+static const char* const kGoalSources[] = {"subs", "gifts", "raids", "superchat", "likes", "comments", nullptr};
 static const char* const kTickerSources[] = {"comments", "alerts", nullptr};
 static const char* const kWidgetTypes[] = {"counter", "stopwatch", "text", "image", "countdown",
                                            "clock", "goal", "ticker", nullptr};
@@ -83,7 +83,7 @@ void update_widget_def(WidgetUi* ui)
             ui->def.counter_source = value;
         } else {
             const char* const* items = kGoalSources;
-            std::string value = items[idx <= 4 ? idx : 0];
+            std::string value = items[idx <= 5 ? idx : 0];
             ui->def.counter_source = value;
         }
     }

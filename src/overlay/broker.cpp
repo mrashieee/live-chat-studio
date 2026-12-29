@@ -234,6 +234,14 @@ bool parse_chat_line(const std::string& line)
     if (msg.platform.empty() || msg.author.empty())
         return false;
 
+    if (msg.kind == "likes") {
+        if (stats_mode) {
+            update_counters(msg);
+            request_render();
+        }
+        return true;
+    }
+
     if (alerts_mode) {
         if (!is_alert_event(msg))
             return true;

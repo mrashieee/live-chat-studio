@@ -89,6 +89,7 @@ static void read_counter_kv(const fs::path& path, StreamCounters& c)
             else if (key == "subs") c.subs = std::stoll(val);
             else if (key == "gifts") c.gifts = std::stoll(val);
             else if (key == "raids") c.raids = std::stoll(val);
+            else if (key == "likes") c.likes = std::stoll(val);
             else if (key == "superchat_count") c.superchat_count = std::stoll(val);
             else if (key == "superchat_total") c.superchat_total = std::stod(val);
             else if (key == "superchat_currency" && !val.empty()) c.superchat_currency = val;
@@ -104,6 +105,7 @@ static std::string counter_kv(const StreamCounters& c)
     out += "subs=" + std::to_string(c.subs) + "\n";
     out += "gifts=" + std::to_string(c.gifts) + "\n";
     out += "raids=" + std::to_string(c.raids) + "\n";
+    out += "likes=" + std::to_string(c.likes) + "\n";
     out += "superchat_count=" + std::to_string(c.superchat_count) + "\n";
     out += "superchat_total=" + fmt_num_plain(c.superchat_total) + "\n";
     out += "superchat_currency=" + c.superchat_currency + "\n";
@@ -254,6 +256,11 @@ void update_counter_set(StreamCounters& c, const ChatMessage& msg)
             c.raids++;
         else
             c.subs++;
+    } else if (msg.kind == "likes") {
+        try {
+            c.likes = std::max(0LL, std::stoll(trim_copy(msg.text)));
+        } catch (...) {
+        }
     } else if (msg.kind == "superchat") {
         std::string symbol;
         std::string digits;
@@ -285,6 +292,17 @@ void update_counters(const ChatMessage& msg)
     if (msg.kind == "system")
         return;
     load_counters();
+    if (msg.kind == "likes") {
+        long long value = 0;
+        try { value = std::max(0LL, std::stoll(trim_copy(msg.text))); } catch (...) { return; }
+        counters.likes = value;
+        session_counters.likes = value;
+        counters_dirty = true;
+        if (session_active)
+            save_session();
+        save_counters();
+        return;
+    }
     update_counter_set(counters, msg);
     counters_dirty = true;
     bool save_now = false;

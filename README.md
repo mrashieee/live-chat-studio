@@ -23,19 +23,20 @@ packages are required.
     (with a default fallback) and spoken TTS alerts.
   - Queue controls (skip, clear, test one event type) and 100-alert history.
 - **Statistics overlay**
-  - Subs, Gifts, Raids, Super Chat and Comments, each toggleable with optional
-    goals.
+  - Subs, Gifts, Raids, Super Chat, Likes and Comments, each toggleable with
+    optional goals. Values with a goal display as `current / target` with a
+    progress bar; Likes come from the YouTube live watch page.
   - All-time totals, current stream session, or both. End a session to archive
     it to `sessions.tsv`.
-- **Media overlay** for local or URL images/GIFs plus optional text, with
-  contain/cover/stretch fit, opacity and rounded corners.
 - **Overlay Maker** for independent placeable widgets:
-  counter, stopwatch, static text, image/GIF, countdown, clock, progress goal and
-  recent-event ticker.
+  counter, stopwatch, static text, Media (image/GIF), countdown, clock, progress
+  goal (including Subs and Likes sources) and recent-event ticker. Media is
+  managed as a widget rather than a fixed overlay process.
 - **Live Chat Studio** (GTK4 / libadwaita)
+  - Tabbed UI: Overlays, Chat, Alerts, Stats, Widgets and Data.
+  - Overlay processes use on/off switches for Chat, Alerts and Statistics.
   - Stream links, output selector, styles, alert filters/presentation, counters
-    and sessions, media picker/cache controls, widget maker, history viewers,
-    config export/import.
+    and sessions, widget maker, history viewers, config export/import.
   - Apply styles live without reconnecting chat.
 - **Shared chat broker**
   - One process connects to YouTube/Twitch/Kick and fans messages out to every
@@ -66,14 +67,14 @@ cd ~/Work/live-chat-overlay
 # Build the C++ binaries inside the project dev shell
 nix develop --accept-flake-config -c bash -c 'meson setup build && meson compile -C build'
 
-# Open Live Chat Studio (links, overlays, alerts, media, widgets, history)
+# Open Live Chat Studio (tabs: Overlays, Chat, Alerts, Stats, Widgets, Data)
 ./bin/live-chat-studio
 
 # Or start/stop individual overlays
 ./bin/live-chat-overlay          # chat overlay
 ./bin/live-chat-alerts           # alert overlay
 ./bin/live-chat-stats            # statistics overlay
-./bin/live-chat-media            # media/text overlay
+./bin/live-chat-media            # legacy standalone media overlay (use Media widget in Studio)
 ./bin/live-chat-broker           # shared chat broker (auto-started by overlays)
 ```
 
@@ -128,20 +129,19 @@ Open Studio with:
 
 Studio uses tabs across the top so each area has its own page:
 
-1. **Overlays** – edit/hide/show controls, overlay processes and stream links
-   (YouTube, Twitch, Kick, target Wayland output).
+1. **Overlays** – edit/hide/show controls, Chat/Alerts/Statistics process
+   switches and stream links (YouTube, Twitch, Kick, target Wayland output).
 2. **Chat** – font size, UI scale, feathered background opacity.
 3. **Alerts** – duration, style, platform accent colors, event filters,
    per-event GIF/image, default and per-event sound files, TTS and queue
    controls.
-4. **Stats** – style, counter scope, visible counters/goals, session controls
-   and reset buttons.
-5. **Media** – image/GIF path with file picker, fit mode, opacity, corner
-   radius, text overlay, text position/color/size, cache refresh/clear.
-6. **Widgets** – overlay maker: add any widget type, edit title position and
-   alignment, title visibility, type fields, per-widget opacity/font/scale,
-   controls and remove.
-7. **Data** – comments/alerts history viewers and config export/import.
+4. **Stats** – style, counter scope, visible counters/goals (including Likes),
+   session controls and reset buttons.
+5. **Widgets** – overlay maker: add counters, timers, text, Media (image/GIF),
+   clock, goal or ticker widgets; edit title position/alignment, visibility,
+   type fields, per-widget opacity/font/scale; controls and remove. Media is
+   added here as a widget instead of as a separate overlay process.
+6. **Data** – comments/alerts history viewers and config export/import.
 
 **Apply** saves `config.conf`/`widgets.conf` and sends a live style reload to
 all overlays. It does **not** reconnect platform chat workers unless a stream
@@ -156,10 +156,10 @@ Widget types and their config fields:
 | `counter` | Manual integer with +/- buttons in edit mode | none |
 | `stopwatch` | Elapsed time with start/pause/reset | none |
 | `text` | Static wrapped text | `text`, `font_family`, `text_align`, `text_color`, `text_shadow` |
-| `image` | Local or URL image/GIF with contain fit | `image_path` |
+| `image` | Media widget: local or URL image/GIF with contain fit | `image_path` |
 | `countdown` | Remaining time, auto-stops at zero | `countdown_seconds` |
 | `clock` | Live local time and date | none |
-| `goal` | Counter progress bar (`current / target`) | `counter_source`, `goal` |
+| `goal` | Dynamic progress bar (`current / target`) for Subs, Gifts, Raids, Super Chat, Likes or Comments | `counter_source`, `goal` |
 | `ticker` | Latest history lines | `counter_source` = `comments` or `alerts` |
 
 Every widget has its own `title`, `show_title`, `title_pos` (above, below,

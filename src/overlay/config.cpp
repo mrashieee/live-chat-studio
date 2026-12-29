@@ -303,11 +303,13 @@ void ensure_config_exists()
         "stats_show_gifts=true\n"
         "stats_show_raids=true\n"
         "stats_show_superchat=true\n"
+        "stats_show_likes=true\n"
         "stats_comments_goal=0\n"
         "stats_sub_goal=0\n"
         "stats_gift_goal=0\n"
         "stats_raid_goal=0\n"
         "stats_superchat_goal=0\n"
+        "stats_likes_goal=0\n"
         "media_path=\n"
         "media_fit=contain\n"
         "media_opacity=1.0\n"
@@ -458,11 +460,13 @@ void load_overlay_config()
     stats_show_gifts = get_bool("stats_show_gifts", true);
     stats_show_raids = get_bool("stats_show_raids", true);
     stats_show_superchat = get_bool("stats_show_superchat", true);
+    stats_show_likes = get_bool("stats_show_likes", true);
     stats_comments_goal = std::max(0.0, get_dbl("stats_comments_goal", 0.0));
     stats_sub_goal = std::max(0.0, get_dbl("stats_sub_goal", 0.0));
     stats_gift_goal = std::max(0.0, get_dbl("stats_gift_goal", 0.0));
     stats_raid_goal = std::max(0.0, get_dbl("stats_raid_goal", 0.0));
     stats_superchat_goal = std::max(0.0, get_dbl("stats_superchat_goal", 0.0));
+    stats_likes_goal = std::max(0.0, get_dbl("stats_likes_goal", 0.0));
 
     media_spec = get_str("media_path", "");
     media_fit = get_str("media_fit", "contain");

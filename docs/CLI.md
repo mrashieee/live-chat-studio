@@ -8,7 +8,7 @@ select the mode for you:
 | `bin/live-chat-overlay` | `live-chat-overlay` |
 | `bin/live-chat-alerts` | `live-chat-overlay --alerts` |
 | `bin/live-chat-stats` | `live-chat-overlay --stats` |
-| `bin/live-chat-media` | `live-chat-overlay --media` |
+| `bin/live-chat-media` | `live-chat-overlay --media` (legacy standalone media overlay; Studio now uses Media widgets) |
 | `bin/live-chat-widget ID` | `live-chat-overlay --widget ID` |
 | `bin/live-chat-studio` | Studio GUI (`--history alerts` opens a history window directly) |
 | `bin/live-chat-broker` | Shared broker (`--config PATH`, `--reload`, `--quit`) |

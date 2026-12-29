@@ -534,6 +534,14 @@ void refresh_states()
     if (g_media_state_label)
         gtk_label_set_text(GTK_LABEL(g_media_state_label),
                            process_running(out, 3) ? "Running" : "Stopped");
+    g_updating_process_switches = true;
+    if (g_sw_chat)
+        gtk_switch_set_active(g_sw_chat, process_running(out, 0));
+    if (g_sw_alerts)
+        gtk_switch_set_active(g_sw_alerts, process_running(out, 1));
+    if (g_sw_stats)
+        gtk_switch_set_active(g_sw_stats, process_running(out, 2));
+    g_updating_process_switches = false;
     for (WidgetUi* ui : g_widget_uis) {
         if (!ui || ui->removed || !ui->action_row)
             continue;

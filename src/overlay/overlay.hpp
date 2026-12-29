@@ -82,6 +82,7 @@ struct StreamCounters {
     long long subs = 0;
     long long gifts = 0;
     long long raids = 0;
+    long long likes = 0;
     long long superchat_count = 0;
     double superchat_total = 0.0;
     std::string superchat_currency = "$";
@@ -157,11 +158,13 @@ inline bool stats_show_subs = true;
 inline bool stats_show_gifts = true;
 inline bool stats_show_raids = true;
 inline bool stats_show_superchat = true;
+inline bool stats_show_likes = true;
 inline double stats_comments_goal = 0.0;
 inline double stats_sub_goal = 0.0;
 inline double stats_gift_goal = 0.0;
 inline double stats_raid_goal = 0.0;
 inline double stats_superchat_goal = 0.0;
+inline double stats_likes_goal = 0.0;
 inline std::string stats_counter_scope = "all"; // all | session | both
 
 // Media overlay settings.

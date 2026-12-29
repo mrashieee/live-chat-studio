@@ -72,6 +72,10 @@ inline GtkWidget* g_chat_state_label = nullptr;
 inline GtkWidget* g_alerts_state_label = nullptr;
 inline GtkWidget* g_stats_state_label = nullptr;
 inline GtkWidget* g_media_state_label = nullptr;
+inline GtkSwitch* g_sw_chat = nullptr;
+inline GtkSwitch* g_sw_alerts = nullptr;
+inline GtkSwitch* g_sw_stats = nullptr;
+inline bool g_updating_process_switches = false;
 
 inline AdwEntryRow* g_yt_entry = nullptr;
 inline AdwEntryRow* g_tw_entry = nullptr;
@@ -133,6 +137,8 @@ inline GtkSwitch* g_stats_show_subs = nullptr;
 inline GtkSwitch* g_stats_show_gifts = nullptr;
 inline GtkSwitch* g_stats_show_raids = nullptr;
 inline GtkSwitch* g_stats_show_superchat = nullptr;
+inline GtkSwitch* g_stats_show_likes = nullptr;
+inline GtkSpinButton* g_stats_likes_goal = nullptr;
 inline GtkSpinButton* g_stats_comments_goal = nullptr;
 inline GtkSpinButton* g_stats_sub_goal = nullptr;
 inline GtkSpinButton* g_stats_gift_goal = nullptr;
@@ -200,7 +206,7 @@ AdwActionRow* make_entry_row(const char* title, const char* subtitle,
 void add_action_button(AdwActionRow* row, const char* label, const char* cli_arg,
                        bool suggested, const char* ok_status);
 std::string pretty_overlay_name(const std::string& wrapper);
-void add_process_buttons(AdwActionRow* row, const char* wrapper);
+void add_process_switch(AdwActionRow* row, const char* wrapper, GtkSwitch** out_switch);
 void add_button_to_row(AdwActionRow* row, GtkWidget* button);
 GtkWidget* make_group(const char* title);
 void attach_file_picker(AdwEntryRow* entry, const char* title, bool folder);

@@ -144,36 +144,38 @@ std::string pretty_overlay_name(const std::string& wrapper)
     return "chat overlay";
 }
 
-void add_process_buttons(AdwActionRow* row, const char* wrapper)
+void add_process_switch(AdwActionRow* row, const char* wrapper, GtkSwitch** out_switch)
 {
-    GtkWidget* start = gtk_button_new_with_label("Start");
-    GtkWidget* stop = gtk_button_new_with_label("Stop");
-    gtk_widget_set_valign(start, GTK_ALIGN_CENTER);
-    gtk_widget_set_valign(stop, GTK_ALIGN_CENTER);
-    g_object_set_data_full(G_OBJECT(start), "wrapper", g_strdup(wrapper), g_free);
-    g_signal_connect(start, "clicked", G_CALLBACK(+[](GtkButton* button, gpointer) {
-        const char* name = static_cast<const char*>(g_object_get_data(G_OBJECT(button), "wrapper"));
-        spawn_overlay(name);
-        set_status("Starting " + pretty_overlay_name(name ? name : "") + "...");
+    GtkWidget* sw = gtk_switch_new();
+    gtk_widget_set_valign(sw, GTK_ALIGN_CENTER);
+    g_object_set_data_full(G_OBJECT(sw), "wrapper", g_strdup(wrapper), g_free);
+    g_signal_connect(sw, "notify::active", G_CALLBACK(+[](GObject* obj, GParamSpec*, gpointer) {
+        if (g_updating_process_switches)
+            return;
+        GtkSwitch* toggle = GTK_SWITCH(obj);
+        const char* name = static_cast<const char*>(g_object_get_data(obj, "wrapper"));
+        std::string wrapper = name ? name : "live-chat-overlay";
+        bool want = gtk_switch_get_active(toggle);
+        if (want) {
+            spawn_overlay(wrapper);
+            set_status("Starting " + pretty_overlay_name(wrapper) + "...");
+        } else {
+            std::string out;
+            int rc = run_cmd({project_root() + "/bin/" + wrapper, "quit"}, &out);
+            if (rc == 0)
+                set_status("Stopped " + pretty_overlay_name(wrapper));
+            else
+                set_status_from_error("Stop failed", out);
+        }
         g_timeout_add(1200, [](gpointer) -> gboolean {
             refresh_states();
             return G_SOURCE_REMOVE;
         }, nullptr);
     }), nullptr);
-    g_object_set_data_full(G_OBJECT(stop), "wrapper", g_strdup(wrapper), g_free);
-    g_signal_connect(stop, "clicked", G_CALLBACK(+[](GtkButton* button, gpointer) {
-        const char* name = static_cast<const char*>(g_object_get_data(G_OBJECT(button), "wrapper"));
-        std::string out;
-        std::string wrapper = name ? name : "live-chat-overlay";
-        int rc = run_cmd({project_root() + "/bin/" + wrapper, "quit"}, &out);
-        if (rc == 0)
-            set_status("Stopped " + pretty_overlay_name(wrapper));
-        else
-            set_status_from_error("Stop failed", out);
-        refresh_states();
-    }), nullptr);
-    adw_action_row_add_suffix(row, start);
-    adw_action_row_add_suffix(row, stop);
+    adw_action_row_add_suffix(row, sw);
+    adw_action_row_set_activatable_widget(row, sw);
+    if (out_switch)
+        *out_switch = GTK_SWITCH(sw);
 }
 
 GtkWidget* make_group(const char* title)

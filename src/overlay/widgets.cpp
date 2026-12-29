@@ -435,6 +435,7 @@ static double goal_widget_value()
     if (widget_counter_source == "superchat") return counters.superchat_total;
     if (widget_counter_source == "superchat_count") return static_cast<double>(counters.superchat_count);
     if (widget_counter_source == "comments") return static_cast<double>(counters.comments);
+    if (widget_counter_source == "likes") return static_cast<double>(counters.likes);
     return static_cast<double>(counters.subs);
 }
 

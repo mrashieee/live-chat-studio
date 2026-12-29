@@ -87,6 +87,32 @@ def runs_text(obj, use_emote_images: bool = False) -> str:
     return "".join(parts)
 
 
+def fetch_like_count_from_html(html: str) -> int | None:
+    """Extract the exact like count embedded in a YouTube watch page."""
+    for pattern in (
+        r'"likeCount":"([0-9]+)"',
+        r'\\"likeCount\\":\\"([0-9]+)\\"',
+        r'"likeCount"\s*:\s*"([0-9]+)"',
+    ):
+        match = re.search(pattern, html)
+        if match:
+            try:
+                return int(match.group(1))
+            except ValueError:
+                return None
+    return None
+
+
+def fetch_like_count(session: requests.Session, watch_url: str) -> int | None:
+    try:
+        resp = session.get(watch_url, headers=YOUTUBE_HEADERS, timeout=20)
+        if resp.status_code != 200:
+            return None
+        return fetch_like_count_from_html(resp.text)
+    except requests.RequestException:
+        return None
+
+
 def youtube_video_id(url: str) -> str | None:
     s = url.strip()
     if re.fullmatch(r"[A-Za-z0-9_-]{11}", s):
@@ -279,6 +305,12 @@ def youtube_worker(url: str, sink, stop_event=None) -> None:
                 time.sleep(15)
                 continue
             sink.system("yt", f"Connected to YouTube live chat ({video_id})", "yt-ok")
+            last_likes = -1
+            initial_likes = fetch_like_count_from_html(html)
+            if initial_likes is not None:
+                last_likes = initial_likes
+                sink.emit("yt", "likes", "YouTube", str(initial_likes), "")
+            next_likes_poll = time.time() + 20.0
             poll_url = (
                 "https://www.youtube.com/youtubei/v1/live_chat/get_live_chat"
                 f"?key={urllib.parse.quote(api_key)}&prettyPrint=false"
@@ -300,6 +332,14 @@ def youtube_worker(url: str, sink, stop_event=None) -> None:
                 }
             }
             while not (stop_event and stop_event.is_set()):
+                if time.time() >= next_likes_poll:
+                    next_likes_poll = time.time() + 20.0
+                    likes = fetch_like_count(session, watch_url)
+                    if likes is not None:
+                        # Broadcast on every poll so overlays that connect late
+                        # (or restart) receive the current snapshot too.
+                        last_likes = likes
+                        sink.emit("yt", "likes", "YouTube", str(likes), "")
                 payload = {"context": context, "continuation": token}
                 chat_resp = session.post(
                     poll_url, headers=headers, json=payload, timeout=20

@@ -3,7 +3,7 @@
 bool stats_any_visible()
 {
     return stats_show_comments || stats_show_subs || stats_show_gifts ||
-           stats_show_raids || stats_show_superchat;
+           stats_show_raids || stats_show_superchat || stats_show_likes;
 }
 
 bool stats_need_animation_frame()
@@ -115,6 +115,8 @@ void draw_stats_content(cairo_t* cr, int pad, int top, int content_w, int bottom
         rows.push_back(row);
     }
 
+    add_count_row(stats_show_likes, "Likes", counters.likes, session_counters.likes,
+                  stats_likes_goal, 1.0, 0.45, 0.55);
     add_count_row(stats_show_comments, "Comments", counters.comments, session_counters.comments,
                   stats_comments_goal, 0.78, 0.84, 0.94);
 

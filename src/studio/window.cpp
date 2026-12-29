@@ -82,6 +82,8 @@ void on_apply(GtkButton*, gpointer)
     updates["stats_show_gifts"] = sw(g_stats_show_gifts);
     updates["stats_show_raids"] = sw(g_stats_show_raids);
     updates["stats_show_superchat"] = sw(g_stats_show_superchat);
+    updates["stats_show_likes"] = sw(g_stats_show_likes);
+    updates["stats_likes_goal"] = fmt_num(gtk_spin_button_get_value(g_stats_likes_goal), 0);
     updates["stats_comments_goal"] = fmt_num(gtk_spin_button_get_value(g_stats_comments_goal), 0);
     updates["stats_sub_goal"] = fmt_num(gtk_spin_button_get_value(g_stats_sub_goal), 0);
     updates["stats_gift_goal"] = fmt_num(gtk_spin_button_get_value(g_stats_gift_goal), 0);
@@ -254,7 +256,6 @@ static void build_overlay_groups(AdwPreferencesPage* page, const std::map<std::s
     add_action_button(edit_row, "Chat", "toggle-edit", false, "Toggled chat overlay edit mode");
     add_action_button(edit_row, "Alerts", "--alerts toggle-edit", false, "Toggled alerts overlay edit mode");
     add_action_button(edit_row, "Stats", "--stats toggle-edit", false, "Toggled stats overlay edit mode");
-    add_action_button(edit_row, "Media", "--media toggle-edit", false, "Toggled media overlay edit mode");
     add_action_button(edit_row, "All", "toggle-edit-all", true, "Toggled edit mode on all overlays and widgets");
     adw_preferences_group_add(place_group, GTK_WIDGET(edit_row));
 
@@ -273,27 +274,20 @@ static void build_overlay_groups(AdwPreferencesPage* page, const std::map<std::s
 static void build_process_group(AdwPreferencesPage* page)
 {
     AdwPreferencesGroup* proc_group = ADW_PREFERENCES_GROUP(make_group("Overlay processes"));
-    auto add_proc = [&](const char* title, const char* subtitle, const char* wrapper, GtkWidget** label) {
+    auto add_proc = [&](const char* title, const char* subtitle, const char* wrapper, GtkSwitch** out_switch) {
         AdwActionRow* row = ADW_ACTION_ROW(adw_action_row_new());
         adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), title);
         adw_action_row_set_subtitle(row, subtitle);
-        *label = gtk_label_new("Stopped");
-        gtk_widget_add_css_class(*label, "dim-label");
-        gtk_widget_set_valign(*label, GTK_ALIGN_CENTER);
-        adw_action_row_add_suffix(row, *label);
-        add_process_buttons(row, wrapper);
+        add_process_switch(row, wrapper, out_switch);
         adw_preferences_group_add(proc_group, GTK_WIDGET(row));
     };
     add_proc("Chat overlay", "Streaming chat messages from configured platforms (shared chat broker)",
-             "live-chat-overlay", &g_chat_state_label);
+             "live-chat-overlay", &g_sw_chat);
     add_proc("Event alerts overlay", "One animated special event alert at a time, hidden when idle",
-             "live-chat-alerts", &g_alerts_state_label);
+             "live-chat-alerts", &g_sw_alerts);
     add_proc("Statistics overlay",
-             "Subs, gifts, raids, Super Chat and comments; all-time, session, or both",
-             "live-chat-stats", &g_stats_state_label);
-    add_proc("Media overlay (image / GIF / text)",
-             "Primary image, GIF or text overlay, placeable and resizable",
-             "live-chat-media", &g_media_state_label);
+             "Subs, Gifts, Raids, Super Chat, Likes and Comments; all-time, session, or both",
+             "live-chat-stats", &g_sw_stats);
     adw_preferences_page_add(page, proc_group);
 }
 
@@ -507,6 +501,9 @@ static void build_stats_groups(AdwPreferencesPage* page, const std::map<std::str
         "Super Chats", cfg_bool(kv, "stats_show_superchat", true),
         cfg_num(kv, "stats_superchat_goal", 0.0), &g_stats_show_superchat, &g_stats_superchat_goal)));
     adw_preferences_group_add(counters_group, GTK_WIDGET(make_counter_row(
+        "Likes (YouTube live likes)", cfg_bool(kv, "stats_show_likes", true),
+        cfg_num(kv, "stats_likes_goal", 0.0), &g_stats_show_likes, &g_stats_likes_goal)));
+    adw_preferences_group_add(counters_group, GTK_WIDGET(make_counter_row(
         "Comments", cfg_bool(kv, "stats_show_comments", true),
         cfg_num(kv, "stats_comments_goal", 0.0), &g_stats_show_comments, &g_stats_comments_goal)));
 
@@ -588,7 +585,7 @@ static void build_maker_group(AdwPreferencesPage* page)
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(add_row), "Add overlay widget");
     adw_action_row_set_subtitle(add_row,
         "Types: counter, stopwatch, static text, image/GIF, countdown, clock, goal, recent-event ticker. Use Edit for on-screen controls.");
-    const char* types[] = {"Counter", "Stopwatch", "Text", "Image / GIF", "Countdown", "Clock",
+    const char* types[] = {"Counter", "Stopwatch", "Text", "Media (image/GIF)", "Countdown", "Clock",
                            "Goal", "Ticker", nullptr};
     GtkWidget* dd = gtk_drop_down_new_from_strings(types);
     gtk_widget_set_valign(dd, GTK_ALIGN_CENTER);
@@ -722,7 +719,6 @@ void build_main_window(GApplication* app)
     AdwPreferencesPage* chat_page = add_tab("chat", "Chat", "user-available-symbolic");
     AdwPreferencesPage* alerts_page = add_tab("alerts", "Alerts", "notification-symbolic");
     AdwPreferencesPage* stats_page = add_tab("stats", "Stats", "utilities-system-monitor-symbolic");
-    AdwPreferencesPage* media_page = add_tab("media", "Media", "image-x-generic-symbolic");
     AdwPreferencesPage* widgets_page = add_tab("widgets", "Widgets", "applications-graphics-symbolic");
     AdwPreferencesPage* data_page = add_tab("data", "Data", "folder-saved-search-symbolic");
 
@@ -755,7 +751,9 @@ void build_main_window(GApplication* app)
     build_stats_groups(stats_page, kv);
     guint fit_idx = media_fit_v == "cover" ? 1 : media_fit_v == "stretch" ? 2 : 0;
     guint pos_idx = media_text_pos_v == "top" ? 0 : media_text_pos_v == "center" ? 1 : 2;
-    build_media_group(media_page, kv, media_text_color, fit_idx, pos_idx);
+    (void)fit_idx;
+    (void)pos_idx;
+    (void)build_media_group;
     build_maker_group(widgets_page);
     build_bottom_groups(data_page);
 
@@ -784,6 +782,9 @@ void build_main_window(GApplication* app)
         g_alerts_state_label = nullptr;
         g_stats_state_label = nullptr;
         g_media_state_label = nullptr;
+        g_sw_chat = nullptr;
+        g_sw_alerts = nullptr;
+        g_sw_stats = nullptr;
         return FALSE;
     }), nullptr);
 

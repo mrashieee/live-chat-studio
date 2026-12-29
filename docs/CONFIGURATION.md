@@ -71,12 +71,18 @@ Location: `$XDG_CONFIG_HOME/live-chat-overlay/config.conf` (default
 | `stats_show_gifts` | `true` | Show Gifts |
 | `stats_show_raids` | `true` | Show Raids |
 | `stats_show_superchat` | `true` | Show Super Chat |
+| `stats_show_likes` | `true` | Show Likes (YouTube live likes) |
 | `stats_show_comments` | `true` | Show Comments |
 | `stats_sub_goal` | `0` | Goal for subs (0 = no bar) |
 | `stats_gift_goal` | `0` | Goal for gifts |
 | `stats_raid_goal` | `0` | Goal for raids |
 | `stats_superchat_goal` | `0` | Goal for Super Chat total |
+| `stats_likes_goal` | `0` | Goal for Likes (displays `likes / target`) |
 | `stats_comments_goal` | `0` | Goal for comments |
+
+When a goal is greater than zero, the row displays `current / target` and a
+progress bar. Subscriber counts are tracked from live sub/resub events; YouTube
+Likes are polled from the live video watch page every ~20 seconds.
 
 Removed legacy keys (`stats_show_bits`, `stats_bits_goal`,
 `stats_show_stopwatch`, `stats_custom_*_label`) are deleted by Studio. Bits are
@@ -140,8 +146,11 @@ Common fields: `type`, `title`, `show_title`, `title_pos`, `title_align`,
 - `type`: `counter`, `stopwatch`, `text`, `image`, `countdown`, `clock`,
   `goal`, `ticker`.
 - `counter_source` for `goal`: `subs`, `gifts`, `raids`, `superchat`,
-  `comments`.
+  `likes`, `comments`. The widget renders `current / target` with a bar.
 - `counter_source` for `ticker`: `comments` or `alerts`.
+- `image` widgets are the Media widgets (local path or URL, GIF animation
+  supported). The dedicated `live-chat-media` process remains as a legacy CLI
+  overlay but is no longer listed in Studio's overlay processes.
 
 Widget runtime state lives in
 `$XDG_STATE_HOME/live-chat-overlay/widget-<id>.conf`:
@@ -159,7 +168,7 @@ output pixels. Studio's **Reset positions** removes them and computes defaults.
 
 ## State files
 
-- `counters.conf`: `comments`, `subs`, `gifts`, `raids`,
+- `counters.conf`: `comments`, `subs`, `gifts`, `raids`, `likes`,
   `superchat_count`, `superchat_total`, `superchat_currency`.
 - `session.conf`: `active` plus the same counter keys for the current session.
 - `sessions.tsv`: tab-separated archive rows:
