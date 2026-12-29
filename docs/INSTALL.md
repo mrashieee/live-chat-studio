@@ -66,7 +66,7 @@ Package names (names can vary slightly by release):
 | Distribution | Build dependencies | Python runtime packages |
 | --- | --- | --- |
 | Fedora | `gcc gcc-c++ meson ninja-build pkgconf-pkg-config wayland-devel wayland-protocols-devel cairo-devel pango-devel glib2-devel libevdev-devel gdk-pixbuf2-devel gtk4-devel libadwaita-devel gsettings-desktop-schemas-devel` | `python3-requests python3-websockets` |
-| Debian / Ubuntu | `build-essential meson ninja-build pkg-config libwayland-dev wayland-protocols libcairo2-dev libpango1.0-dev libglib2.0-dev libevdev-dev libgdk-pixbuf-2.0-dev libgtk-4-dev libadwaita-1-dev libgsettings-desktop-schemas-dev` | `python3-requests python3-websockets` |
+| Debian / Ubuntu | `build-essential meson ninja-build pkg-config libwayland-dev libwayland-bin wayland-protocols libcairo2-dev libpango1.0-dev libglib2.0-dev libevdev-dev libgdk-pixbuf-2.0-dev libgtk-4-dev libadwaita-1-dev gsettings-desktop-schemas-dev` | `python3-requests python3-websockets` |
 | Arch | `base-devel meson ninja pkgconf wayland wayland-protocols cairo pango glib2 libevdev gdk-pixbuf2 gtk4 libadwaita gsettings-desktop-schemas` | `python-requests python-websockets` |
 | openSUSE | `gcc gcc-c++ meson ninja pkg-config wayland-devel wayland-protocols-devel cairo-devel pango-devel glib2-devel libevdev-devel gdk-pixbuf-devel gtk4-devel libadwaita-devel gsettings-desktop-schemas-devel` | `python3-requests python3-websockets` |
 

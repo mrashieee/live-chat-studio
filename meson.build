@@ -94,7 +94,7 @@ if libobs.found()
   libobs_libdir = libobs.get_variable(pkgconfig : 'libdir')
   libobs_dep = declare_dependency(
     include_directories : include_directories(libobs_include),
-    link_args : ['-L' + libobs_libdir, '-Wl,-rpath,' + libobs_libdir, '-lobs'])
+    link_args : ['-L' + libobs_libdir, '-lobs'])
   obs_install_dir = get_option('obs_plugin_dir')
   if obs_install_dir == ''
     obs_install_dir = join_paths(get_option('libdir'), 'obs-plugins')

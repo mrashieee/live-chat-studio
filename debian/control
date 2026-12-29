@@ -2,10 +2,10 @@ Source: live-chat-overlay
 Section: sound
 Priority: optional
 Maintainer: Muhammad Rashid K (Rashocean) <mrashieee@users.noreply.github.com>
-Build-Depends: debhelper-compat (= 13), meson, ninja-build, pkgconf, wayland-scanner,
+Build-Depends: debhelper-compat (= 13), meson, ninja-build, pkgconf, libwayland-bin,
  libwayland-dev, wayland-protocols, libcairo2-dev, libpango1.0-dev, libglib2.0-dev,
  libevdev-dev, libgdk-pixbuf-2.0-dev, libgtk-4-dev, libadwaita-1-dev,
- libgsettings-desktop-schemas-dev, libobs-dev
+ gsettings-desktop-schemas-dev, libobs-dev
 Standards-Version: 4.7.0
 Rules-Requires-Root: no
 

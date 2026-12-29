@@ -8,7 +8,7 @@ license=('MIT' 'GPL-2.0-or-later')
 depends=('gtk4' 'libadwaita' 'python' 'python-requests' 'python-websockets'
          'cairo' 'pango' 'glib2' 'libevdev' 'gdk-pixbuf2'
          'gsettings-desktop-schemas' 'wayland')
-makedepends=('meson' 'ninja' 'pkgconf' 'wayland-protocols' 'obs-studio')
+makedepends=('meson' 'ninja' 'pkgconf' 'wayland-protocols' 'simde' 'obs-studio')
 options=('!lto')
 source=("$pkgname-$pkgver.tar.gz")
 sha256sums=('SKIP')
