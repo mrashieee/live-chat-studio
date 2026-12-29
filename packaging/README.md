@@ -28,3 +28,6 @@ Notes:
   and OBS plugin integration).
 - Before releasing a package, replace the placeholder maintainer details and
   add the real project URL/source tarball.
+- `.github/workflows/packages.yml` builds `.deb`, `.rpm` and Arch packages on
+  native container images when triggered manually or by a `v*` tag push; the
+  artifacts are uploaded to the workflow run.

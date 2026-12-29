@@ -1,0 +1,80 @@
+name: Packages
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  deb:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build .deb
+        run: |
+          set -eux
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential ca-certificates debhelper devscripts dpkg-dev \
+            meson ninja-build pkgconf wayland-scanner \
+            libwayland-dev wayland-protocols libcairo2-dev libpango1.0-dev \
+            libglib2.0-dev libevdev-dev libgdk-pixbuf-2.0-dev libgtk-4-dev \
+            libadwaita-1-dev libgsettings-desktop-schemas-dev libobs-dev \
+            python3 python3-requests python3-websockets
+          dpkg-buildpackage -b -us -uc -rfakeroot
+          mkdir -p dist
+          mv ../*.deb dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: debian-package
+          path: dist/*.deb
+
+  rpm:
+    runs-on: ubuntu-latest
+    container: fedora:42
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build .rpm
+        run: |
+          set -eux
+          dnf install -y --setopt=install_weak_deps=False \
+            rpm-build meson ninja-build gcc gcc-c++ pkgconf-pkg-config tar \
+            wayland-devel wayland-protocols-devel cairo-devel pango-devel \
+            glib2-devel libevdev-devel gdk-pixbuf2-devel gtk4-devel \
+            libadwaita-devel gsettings-desktop-schemas-devel obs-studio-devel \
+            python3-requests python3-websockets
+          ./packaging/rpm/build-rpm.sh "$PWD/dist"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rpm-package
+          path: dist/rpmbuild/RPMS/**/*.rpm
+
+  arch:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Arch package
+        run: |
+          set -eux
+          pacman -Syu --noconfirm --needed \
+            git meson ninja pkgconf wayland-protocols cairo pango glib2 \
+            libevdev gdk-pixbuf2 gtk4 libadwaita gsettings-desktop-schemas \
+            wayland obs-studio python-requests python-websockets
+          useradd -m builder
+          mkdir -p /tmp/aur
+          cp packaging/arch/PKGBUILD /tmp/aur/
+          tar --exclude-vcs --exclude=./build --exclude=./result --exclude=./.ruff_cache \
+            --exclude='*/__pycache__' \
+            --transform "s,^\.,live-chat-overlay-0.4.0," \
+            -czf /tmp/aur/live-chat-overlay-0.4.0.tar.gz .
+          chown -R builder /tmp/aur
+          su builder -c 'cd /tmp/aur && makepkg -f'
+          mkdir -p dist
+          cp /tmp/aur/*.pkg.tar.* dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arch-package
+          path: dist/*.pkg.tar.*
