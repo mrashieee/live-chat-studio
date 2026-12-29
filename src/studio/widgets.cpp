@@ -52,6 +52,19 @@ void update_widget_def(WidgetUi* ui)
         ui->def.text = trim_copy(gtk_editable_get_text(GTK_EDITABLE(ui->text_entry)));
     if (ui->image_entry)
         ui->def.image_path = trim_copy(gtk_editable_get_text(GTK_EDITABLE(ui->image_entry)));
+    if (ui->font_family_entry) {
+        std::string ff = trim_copy(gtk_editable_get_text(GTK_EDITABLE(ui->font_family_entry)));
+        ui->def.font_family = ff.empty() ? "Sans" : ff;
+    }
+    if (ui->align_dropdown) {
+        const char* aligns[] = {"left", "center", "right"};
+        guint idx = gtk_drop_down_get_selected(ui->align_dropdown);
+        ui->def.text_align = aligns[idx <= 2 ? idx : 0];
+    }
+    if (ui->text_color_button)
+        ui->def.text_color = rgba_to_hex(gtk_color_dialog_button_get_rgba(ui->text_color_button));
+    if (ui->text_shadow_switch)
+        ui->def.text_shadow = gtk_switch_get_active(ui->text_shadow_switch);
     if (ui->source_dropdown) {
         guint idx = gtk_drop_down_get_selected(ui->source_dropdown);
         if (ui->def.type == "ticker") {
@@ -128,7 +141,12 @@ static void connect_widget_signals(WidgetUi* ui)
     connect_entry(GTK_WIDGET(ui->title_entry));
     connect_entry(GTK_WIDGET(ui->text_entry));
     connect_entry(GTK_WIDGET(ui->image_entry));
+    connect_entry(GTK_WIDGET(ui->font_family_entry));
     connect_switch(GTK_WIDGET(ui->show_switch));
+    connect_switch(GTK_WIDGET(ui->text_shadow_switch));
+    if (ui->text_color_button)
+        g_signal_connect(ui->text_color_button, "notify::rgba", G_CALLBACK(on_widget_field_changed), ui);
+    connect_dropdown(GTK_WIDGET(ui->align_dropdown));
     connect_spin(GTK_WIDGET(ui->goal_spin));
     connect_spin(GTK_WIDGET(ui->countdown_spin));
     connect_spin(GTK_WIDGET(ui->opacity_spin));
@@ -229,6 +247,31 @@ void create_widget_ui(const WidgetDef& def)
 
     if (def.type == "text") {
         add_widget_entry(ui, (prefix + " - text").c_str(), def.text, &ui->text_entry);
+        add_widget_entry(ui, (prefix + " - font family").c_str(), def.font_family,
+                         &ui->font_family_entry);
+        const char* aligns[] = {"left", "center", "right", nullptr};
+        AdwActionRow* align_row = make_dropdown_row_options(
+            (prefix + " - text alignment").c_str(), "Horizontal text alignment", aligns,
+            &ui->align_dropdown);
+        gtk_drop_down_set_selected(ui->align_dropdown, index_of(aligns, def.text_align, 0));
+        ui->rows.push_back(GTK_WIDGET(align_row));
+        if (g_widgets_group)
+            adw_preferences_group_add(g_widgets_group, GTK_WIDGET(align_row));
+        GdkRGBA text_color{};
+        if (!parse_hex_color(def.text_color, text_color))
+            text_color = {0.96f, 0.96f, 0.98f, 1.0f};
+        AdwActionRow* color_row = make_color_row(
+            (prefix + " - text color").c_str(), "Text color (shadow is optional)",
+            text_color, &ui->text_color_button);
+        ui->rows.push_back(GTK_WIDGET(color_row));
+        if (g_widgets_group)
+            adw_preferences_group_add(g_widgets_group, GTK_WIDGET(color_row));
+        AdwActionRow* shadow_row = make_switch_row(
+            (prefix + " - text shadow").c_str(), "Draw a dark drop shadow/outline behind text",
+            def.text_shadow, &ui->text_shadow_switch);
+        ui->rows.push_back(GTK_WIDGET(shadow_row));
+        if (g_widgets_group)
+            adw_preferences_group_add(g_widgets_group, GTK_WIDGET(shadow_row));
     } else if (def.type == "image") {
         add_widget_entry(ui, (prefix + " - image/GIF path or URL").c_str(), def.image_path,
                          &ui->image_entry);

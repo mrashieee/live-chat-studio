@@ -62,6 +62,11 @@ void on_apply(GtkButton*, gpointer)
     updates["alert_image_bits"] = trim_copy(gtk_editable_get_text(GTK_EDITABLE(g_alert_image_bits)));
     updates["alert_sound_enabled"] = sw(g_alert_sound_enabled);
     updates["alert_sound_file"] = trim_copy(gtk_editable_get_text(GTK_EDITABLE(g_alert_sound_file)));
+    updates["alert_sound_superchat"] = trim_copy(gtk_editable_get_text(GTK_EDITABLE(g_alert_sound_superchat)));
+    updates["alert_sound_sub"] = trim_copy(gtk_editable_get_text(GTK_EDITABLE(g_alert_sound_sub)));
+    updates["alert_sound_gift"] = trim_copy(gtk_editable_get_text(GTK_EDITABLE(g_alert_sound_gift)));
+    updates["alert_sound_raid"] = trim_copy(gtk_editable_get_text(GTK_EDITABLE(g_alert_sound_raid)));
+    updates["alert_sound_bits"] = trim_copy(gtk_editable_get_text(GTK_EDITABLE(g_alert_sound_bits)));
     updates["alert_tts_enabled"] = sw(g_alert_tts_enabled);
     updates["alert_tts_template"] = trim_copy(gtk_editable_get_text(GTK_EDITABLE(g_alert_tts_template)));
 
@@ -407,11 +412,27 @@ static void build_alert_groups(AdwPreferencesPage* page, const std::map<std::str
     adw_preferences_group_add(presentation, GTK_WIDGET(sound_row));
     g_alert_sound_file = ADW_ENTRY_ROW(adw_entry_row_new());
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(g_alert_sound_file),
-        "Alert sound file (played with pw-play, paplay or mpv)");
+        "Default alert sound file (fallback for all event types)");
     gtk_editable_set_text(GTK_EDITABLE(g_alert_sound_file),
                           cfg_str(kv, "alert_sound_file", "").c_str());
-    attach_file_picker(g_alert_sound_file, "Choose alert sound", false);
+    attach_file_picker(g_alert_sound_file, "Choose default alert sound", false);
     adw_preferences_group_add(presentation, GTK_WIDGET(g_alert_sound_file));
+
+    auto add_sound_entry = [&](const char* title, const std::string& key, AdwEntryRow** out) {
+        AdwEntryRow* e = ADW_ENTRY_ROW(adw_entry_row_new());
+        adw_preferences_row_set_title(ADW_PREFERENCES_ROW(e), title);
+        gtk_editable_set_text(GTK_EDITABLE(e), cfg_str(kv, key, "").c_str());
+        attach_file_picker(e, "Choose sound for this alert type", false);
+        *out = e;
+        adw_preferences_group_add(presentation, GTK_WIDGET(e));
+    };
+    add_sound_entry("Super Chat / sticker alert sound", "alert_sound_superchat",
+                    &g_alert_sound_superchat);
+    add_sound_entry("Sub / member / announcement alert sound", "alert_sound_sub",
+                    &g_alert_sound_sub);
+    add_sound_entry("Gift sub alert sound", "alert_sound_gift", &g_alert_sound_gift);
+    add_sound_entry("Raid / host alert sound", "alert_sound_raid", &g_alert_sound_raid);
+    add_sound_entry("Bits cheer alert sound", "alert_sound_bits", &g_alert_sound_bits);
 
     g_alert_tts_enabled = nullptr;
     AdwActionRow* tts_row = make_switch_row(

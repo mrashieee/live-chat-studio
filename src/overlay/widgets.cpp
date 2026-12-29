@@ -76,6 +76,17 @@ void load_widget_config()
     catch (...) { widget_font_size = 13.0; }
     try { widget_scale = std::clamp(std::stod(get_widget_field("scale", "1.0")), 0.5, 3.0); }
     catch (...) { widget_scale = 1.0; }
+    widget_font_family = get_widget_field("font_family", "Sans");
+    if (trim_copy(widget_font_family).empty())
+        widget_font_family = "Sans";
+    widget_text_align = get_widget_field("text_align", "left");
+    if (widget_text_align != "left" && widget_text_align != "center" && widget_text_align != "right")
+        widget_text_align = "left";
+    double tr = 0.96, tg = 0.96, tb = 0.98;
+    if (parse_hex_color_value(get_widget_field("text_color", "#f5f5fa"), tr, tg, tb)) {
+        widget_text_r = tr; widget_text_g = tg; widget_text_b = tb;
+    }
+    widget_text_shadow = parse_bool_value(get_widget_field("text_shadow", "true"), true);
     try { widget_countdown_seconds = std::max(1.0, std::stod(get_widget_field("countdown_seconds", "300"))); }
     catch (...) { widget_countdown_seconds = 300.0; }
     apply_widget_style();
@@ -431,6 +442,38 @@ static void draw_widget_title(cairo_t* cr, int pad, int& y, int content_w,
     y += std::max(2, static_cast<int>(std::lround(4.0 * scale)));
 }
 
+
+static int draw_widget_styled_text(cairo_t* cr, const std::string& text, int x, int y,
+                                   int width, int font_size, double scale)
+{
+    PangoLayout* layout = pango_cairo_create_layout(cr);
+    PangoFontDescription* desc = pango_font_description_from_string(
+        (widget_font_family + " " + std::to_string(font_size)).c_str());
+    pango_layout_set_font_description(layout, desc);
+    pango_font_description_free(desc);
+    pango_layout_set_width(layout, width * PANGO_SCALE);
+    pango_layout_set_wrap(layout, PANGO_WRAP_WORD_CHAR);
+    pango_layout_set_alignment(layout,
+        widget_text_align == "center" ? PANGO_ALIGN_CENTER
+        : widget_text_align == "right" ? PANGO_ALIGN_RIGHT : PANGO_ALIGN_LEFT);
+    pango_layout_set_text(layout, text.c_str(), -1);
+    int tw = 0, th = 0;
+    pango_layout_get_pixel_size(layout, &tw, &th);
+    if (widget_text_shadow) {
+        double off = std::max(1.0, 1.5 * scale);
+        cairo_set_source_rgba(cr, 0.0, 0.0, 0.0, 0.70);
+        cairo_move_to(cr, x + off, y + off);
+        pango_cairo_show_layout(cr, layout);
+        cairo_move_to(cr, x - off * 0.5, y);
+        pango_cairo_show_layout(cr, layout);
+    }
+    cairo_set_source_rgba(cr, widget_text_r, widget_text_g, widget_text_b, 0.97);
+    cairo_move_to(cr, x, y);
+    pango_cairo_show_layout(cr, layout);
+    g_object_unref(layout);
+    return th;
+}
+
 static void draw_widget_image(cairo_t* cr, int x, int y, int w, int h, double opacity)
 {
     AlertImage* img = get_alert_image(widget_image_path);
@@ -509,9 +552,7 @@ void render_widget_content(cairo_t* cr, int pad, int top, int content_w, int bot
     }
 
     if (widget_type == "text") {
-        char tfont[32];
-        std::snprintf(tfont, sizeof(tfont), "Sans %d", font_size);
-        draw_plain_text(cr, widget_text, pad, y, content_w, tfont, 0.96, 0.96, 0.98, 0.96, false);
+        draw_widget_styled_text(cr, widget_text, pad, y, content_w, font_size, scale);
         return;
     }
 

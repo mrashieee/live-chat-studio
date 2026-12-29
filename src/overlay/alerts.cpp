@@ -87,10 +87,24 @@ static void spawn_program(const std::vector<std::string>& args)
     }
 }
 
+static const std::string& alert_sound_for_kind(const std::string& kind)
+{
+    static const std::string empty;
+    if (kind == "superchat") return alert_sound_superchat;
+    if (kind == "gift") return alert_sound_gift;
+    if (kind == "raid") return alert_sound_raid;
+    if (kind == "bits") return alert_sound_bits;
+    if (kind == "sub" || kind == "member" || kind == "announce") return alert_sound_sub;
+    return empty;
+}
+
 void play_alert_feedback(const ChatMessage& msg)
 {
     if (alert_sound_enabled) {
-        std::string sound = expand_home_path(trim_copy(alert_sound_file));
+        std::string chosen = alert_sound_for_kind(alert_kind_for(msg));
+        if (trim_copy(chosen).empty())
+            chosen = alert_sound_file;
+        std::string sound = expand_home_path(trim_copy(chosen));
         if (!sound.empty() && fs::exists(sound)) {
             std::vector<std::string> args;
             if (g_find_program_in_path("pw-play"))

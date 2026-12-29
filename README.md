@@ -19,8 +19,8 @@ packages are required.
 - **Event alerts overlay**
   - Queues subs, resubs, gifts, raids, bits, Super Chats, memberships and
     announcements; shows one alert at a time with `+N queued`.
-  - Fade/slide transitions, optional per-type GIF/image, optional sound and
-    spoken TTS alerts.
+  - Fade/slide transitions, optional per-type GIF/image, per-type sound files
+    (with a default fallback) and spoken TTS alerts.
   - Queue controls (skip, clear, test one event type) and 100-alert history.
 - **Statistics overlay**
   - Subs, Gifts, Raids, Super Chat and Comments, each toggleable with optional
@@ -156,7 +156,7 @@ Widget types and their config fields:
 | --- | --- | --- |
 | `counter` | Manual integer with +/- buttons in edit mode | none |
 | `stopwatch` | Elapsed time with start/pause/reset | none |
-| `text` | Static wrapped text | `text` |
+| `text` | Static wrapped text | `text`, `font_family`, `text_align`, `text_color`, `text_shadow` |
 | `image` | Local or URL image/GIF with contain fit | `image_path` |
 | `countdown` | Remaining time, auto-stops at zero | `countdown_seconds` |
 | `clock` | Live local time and date | none |
@@ -168,7 +168,8 @@ Every widget has its own `title`, `show_title`, `opacity`, `font_size` and
 runtime state.
 
 In edit mode, `counter` shows `-`/`+`, while `stopwatch` and `countdown`
-show play/pause and reset buttons.
+show play/pause and reset buttons. Text widgets can pick a font family, alignment,
+color and optional drop shadow/outline.
 
 ## CLI cheat sheet
 

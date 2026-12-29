@@ -346,6 +346,13 @@ std::vector<WidgetDef> read_widgets()
         def.text = get(id, "text", "");
         def.image_path = get(id, "image_path", "");
         def.counter_source = get(id, "counter_source", "subs");
+        def.font_family = get(id, "font_family", "Sans");
+        def.text_align = get(id, "text_align", "left");
+        def.text_color = get(id, "text_color", "#f5f5fa");
+        std::string shadow = get(id, "text_shadow", "true");
+        std::transform(shadow.begin(), shadow.end(), shadow.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        def.text_shadow = !(shadow == "0" || shadow == "false" || shadow == "no" || shadow == "off");
         def.goal = std::max(1.0, to_double(get(id, "goal", "10"), 10.0));
         def.opacity = std::clamp(to_double(get(id, "opacity", "0.36"), 0.36), 0.05, 1.0);
         def.font_size = std::clamp(to_double(get(id, "font_size", "13"), 13.0), 8.0, 64.0);
@@ -381,6 +388,10 @@ bool write_widgets(const std::vector<WidgetDef>& defs)
                 << "widget." << d.id << ".text=" << d.text << "\n"
                 << "widget." << d.id << ".image_path=" << d.image_path << "\n"
                 << "widget." << d.id << ".counter_source=" << d.counter_source << "\n"
+                << "widget." << d.id << ".font_family=" << d.font_family << "\n"
+                << "widget." << d.id << ".text_align=" << d.text_align << "\n"
+                << "widget." << d.id << ".text_color=" << d.text_color << "\n"
+                << "widget." << d.id << ".text_shadow=" << (d.text_shadow ? "true" : "false") << "\n"
                 << "widget." << d.id << ".goal=" << fmt_num(d.goal, 2) << "\n"
                 << "widget." << d.id << ".opacity=" << fmt_num(d.opacity, 2) << "\n"
                 << "widget." << d.id << ".font_size=" << fmt_num(d.font_size, 2) << "\n"

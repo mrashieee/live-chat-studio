@@ -50,7 +50,12 @@ Location: `$XDG_CONFIG_HOME/live-chat-overlay/config.conf` (default
 | `alert_image_raid` | empty | Image/GIF for raids/hosts |
 | `alert_image_bits` | empty | Image/GIF for bits cheers |
 | `alert_sound_enabled` | `false` | Play a sound when an alert becomes current |
-| `alert_sound_file` | empty | Local sound file (pw-play/paplay/mpv) |
+| `alert_sound_file` | empty | Default fallback sound file (pw-play/paplay/mpv) |
+| `alert_sound_superchat` | empty | Sound for Super Chat/sticker alerts |
+| `alert_sound_sub` | empty | Sound for subs/memberships/announcements |
+| `alert_sound_gift` | empty | Sound for gift subs |
+| `alert_sound_raid` | empty | Sound for raids/hosts |
+| `alert_sound_bits` | empty | Sound for bits cheers |
 | `alert_tts_enabled` | `false` | Speak alerts with `spd-say` |
 | `alert_tts_template` | `{platform} {badge} {author}: {text}` | TTS text template |
 
@@ -116,7 +121,9 @@ widget.goal-1.goal=10
 
 Common fields: `type`, `title`, `show_title`, `opacity`, `font_size`,
 `scale`, `text`, `image_path`, `counter_source`, `goal`,
-`countdown_seconds`.
+`countdown_seconds`. Text widgets also support `font_family`, `text_align`
+(`left`/`center`/`right`), `text_color` (hex) and `text_shadow`
+(`true`/`false`).
 
 - `type`: `counter`, `stopwatch`, `text`, `image`, `countdown`, `clock`,
   `goal`, `ticker`.

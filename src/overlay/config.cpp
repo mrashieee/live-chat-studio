@@ -287,6 +287,11 @@ void ensure_config_exists()
         "alert_image_bits=\n"
         "alert_sound_enabled=false\n"
         "alert_sound_file=\n"
+        "alert_sound_superchat=\n"
+        "alert_sound_sub=\n"
+        "alert_sound_gift=\n"
+        "alert_sound_raid=\n"
+        "alert_sound_bits=\n"
         "alert_tts_enabled=false\n"
         "alert_tts_template={platform} {badge} {author}: {text}\n"
         "stats_font_size=13\n"
@@ -432,6 +437,11 @@ void load_overlay_config()
     alert_image_bits = get_str("alert_image_bits", "");
     alert_sound_enabled = get_bool("alert_sound_enabled", false);
     alert_sound_file = get_str("alert_sound_file", "");
+    alert_sound_superchat = get_str("alert_sound_superchat", "");
+    alert_sound_sub = get_str("alert_sound_sub", "");
+    alert_sound_gift = get_str("alert_sound_gift", "");
+    alert_sound_raid = get_str("alert_sound_raid", "");
+    alert_sound_bits = get_str("alert_sound_bits", "");
     alert_tts_enabled = get_bool("alert_tts_enabled", false);
     alert_tts_template = get_str("alert_tts_template", "{platform} {badge} {author}: {text}");
 
