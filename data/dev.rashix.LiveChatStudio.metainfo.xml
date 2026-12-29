@@ -31,5 +31,7 @@
     <category>AudioVideo</category>
     <category>Utility</category>
   </categories>
+  <url type="homepage">https://github.com/mrashieee/live-chat-studio</url>
+  <url type="bugtracker">https://github.com/mrashieee/live-chat-studio/issues</url>
   <content_rating type="oars-1.1"/>
 </component>

@@ -70,5 +70,5 @@ plugin for camera-only scenes without screen capture.
 %endif
 
 %changelog
-* Tue Dec 29 2026 Muhammad Rashid K (Rashocean) <noreply@example.com> - 0.4.0-1
+* Tue Dec 29 2026 Muhammad Rashid K (Rashocean) <mrashieee@users.noreply.github.com> - 0.4.0-1
 - Initial RPM package.

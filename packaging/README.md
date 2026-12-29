@@ -26,8 +26,9 @@ Notes:
 - Snap is not provided because snap confinement does not fit the app's model
   (launching local overlay processes, layer-shell surfaces, shared Unix sockets
   and OBS plugin integration).
-- Before releasing a package, replace the placeholder maintainer details and
-  add the real project URL/source tarball.
+- Release source: https://github.com/mrashieee/live-chat-studio
+- Before uploading packages to a distro archive, adjust maintainer details and
+  source tarball URLs for that archive's conventions.
 - `.github/workflows/packages.yml` builds `.deb`, `.rpm` and Arch packages on
   native container images when triggered manually or by a `v*` tag push; the
   artifacts are uploaded to the workflow run.

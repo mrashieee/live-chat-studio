@@ -6,8 +6,8 @@ changes and readable module boundaries.
 ## Development setup
 
 ```bash
-git clone <your-fork-url> live-chat-overlay
-cd live-chat-overlay
+git clone https://github.com/mrashieee/live-chat-studio.git
+cd live-chat-studio
 nix develop --accept-flake-config
 meson setup build
 meson compile -C build

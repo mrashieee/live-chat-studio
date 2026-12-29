@@ -1,5 +1,7 @@
 # Live Chat Overlay
 
+Source: https://github.com/mrashieee/live-chat-studio
+
 A native Wayland overlay suite for streamers: unified live chat from **YouTube
 Live, Twitch and Kick**, animated event alerts, per-platform statistics, and a
 placeable widget builder — all drawn directly on your Wayland output as
@@ -121,8 +123,8 @@ live-chat-studio
 ### Source checkout development
 
 ```bash
-git clone <your-fork-url> live-chat-overlay
-cd live-chat-overlay
+git clone https://github.com/mrashieee/live-chat-studio.git
+cd live-chat-studio
 
 # Inside the Nix dev shell
 nix develop --accept-flake-config

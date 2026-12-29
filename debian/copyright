@@ -1,6 +1,7 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: live-chat-overlay
-Upstream-Contact: Muhammad Rashid K (Rashocean) <noreply@example.com>
+Upstream-Contact: Muhammad Rashid K (Rashocean) <mrashieee@users.noreply.github.com>
+Source: https://github.com/mrashieee/live-chat-studio
 
 Files: *
 Copyright: 2026 Muhammad Rashid K
