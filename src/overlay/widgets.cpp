@@ -533,10 +533,27 @@ static void draw_widget_image(cairo_t* cr, int x, int y, int w, int h, double op
     cairo_restore(cr);
 }
 
+static std::string inline_title_wrap(const std::string& value)
+{
+    std::string title = trim_copy(widget_title);
+    if (title.empty())
+        return value;
+    if (widget_title_pos == "before") {
+        if (title.back() != ':')
+            title += ":";
+        return title + " " + value;
+    }
+    if (widget_title_pos == "after")
+        return value + " " + title;
+    return value;
+}
+
 void render_widget_content(cairo_t* cr, int pad, int top, int content_w, int bottom,
                            int font_size, double scale)
 {
     const bool has_title = widget_show_title && !trim_copy(widget_title).empty();
+    const std::string& pos = widget_title_pos;
+    const bool inline_title = has_title && (pos == "before" || pos == "after");
     const int gap = std::max(3, static_cast<int>(std::lround(5.0 * scale)));
     int x = pad;
     int y = top;
@@ -544,50 +561,61 @@ void render_widget_content(cairo_t* cr, int pad, int top, int content_w, int bot
     int content_bottom = bottom;
     int below_title_y = -1;
 
-    if (has_title) {
-        const std::string& pos = widget_title_pos;
+    // Above/below titles keep the compact muted header style. Before/after
+    // titles are merged into the value/text line with matching font and size.
+    if (has_title && !inline_title) {
         if (pos == "above") {
             int tw = 0, th = 0;
             widget_title_size(cr, font_size, content_w, tw, th);
             draw_widget_title(cr, pad, top, content_w, font_size);
             y += th + gap;
-        } else if (pos == "below") {
+        } else { // below
             int tw = 0, th = 0;
             widget_title_size(cr, font_size, content_w, tw, th);
             below_title_y = bottom - th;
             content_bottom = bottom - th - gap;
-        } else {
-            // Inline title: before content on the left, or after content on the right.
-            int natural_w = 0, natural_h = 0;
-            widget_title_size(cr, font_size, 0, natural_w, natural_h);
-            int inline_w = std::min(natural_w, std::max(24, content_w * 45 / 100));
-            int tw = 0, th = 0;
-            widget_title_size(cr, font_size, inline_w, tw, th);
-            inline_w = std::max(1, tw);
-            if (pos == "before") {
-                draw_widget_title(cr, pad, top, inline_w, font_size);
-                x = pad + inline_w + gap;
-                w = content_w - inline_w - gap;
-            } else { // after
-                draw_widget_title(cr, pad + content_w - inline_w, top, inline_w, font_size);
-                w = content_w - inline_w - gap;
-            }
-            w = std::max(20, w);
         }
     }
 
     if (widget_type == "image") {
-        draw_widget_image(cr, x, y, w, std::max(10, content_bottom - y), 1.0);
+        int img_y = y;
+        if (inline_title) {
+            int label_px = std::max(12, static_cast<int>(std::lround(font_size * 1.7)));
+            char lfont[32];
+            std::snprintf(lfont, sizeof(lfont), "Sans %d", label_px);
+            std::string label = trim_copy(widget_title);
+            if (pos == "before" && !label.empty() && label.back() != ':')
+                label += ":";
+            img_y += draw_plain_text(cr, label, x, img_y, w, lfont,
+                                     0.98, 0.98, 1.0, 0.98, true) + gap;
+        }
+        draw_widget_image(cr, x, img_y, w, std::max(10, content_bottom - img_y), 1.0);
     } else if (widget_type == "clock") {
         auto now = std::time(nullptr);
         char time_buf[32], date_buf[64];
         std::strftime(time_buf, sizeof(time_buf), "%H:%M:%S", std::localtime(&now));
         std::strftime(date_buf, sizeof(date_buf), "%a, %d %b", std::localtime(&now));
+        std::string time_text = inline_title ? inline_title_wrap(time_buf) : std::string(time_buf);
         int value_px = std::min(std::max(12, static_cast<int>(std::lround(font_size * 2.2))),
                                 std::max(12, w / 3));
+        if (inline_title) {
+            int natural = 0, th = 0;
+            PangoLayout* probe = pango_cairo_create_layout(cr);
+            PangoFontDescription* pd = pango_font_description_from_string(
+                ("Sans Bold " + std::to_string(value_px)).c_str());
+            pango_layout_set_font_description(probe, pd);
+            pango_font_description_free(pd);
+            pango_layout_set_text(probe, time_text.c_str(), -1);
+            pango_layout_get_pixel_size(probe, &natural, &th);
+            g_object_unref(probe);
+            int fit_px = natural > w && natural > 0
+                             ? std::max(10, static_cast<int>(value_px * static_cast<double>(w) / natural))
+                             : value_px;
+            value_px = fit_px;
+        }
         char vfont[32];
         std::snprintf(vfont, sizeof(vfont), "Sans %d", value_px);
-        y += draw_plain_text(cr, time_buf, x, y, w, vfont, 0.98, 0.98, 1.0, 0.98, true);
+        y += draw_plain_text(cr, time_text, x, y, w, vfont, 0.98, 0.98, 1.0, 0.98, true);
         char dfont[32];
         std::snprintf(dfont, sizeof(dfont), "Sans %d", std::max(8, font_size - 2));
         if (y < content_bottom)
@@ -599,7 +627,10 @@ void render_widget_content(cairo_t* cr, int pad, int top, int content_w, int bot
         } else {
             char tfont[32];
             std::snprintf(tfont, sizeof(tfont), "Sans %d", std::max(8, font_size - 1));
-            for (const auto& line : widget_ticker_lines) {
+            bool first = true;
+            for (const auto& raw_line : widget_ticker_lines) {
+                std::string line = (inline_title && first) ? inline_title_wrap(raw_line) : raw_line;
+                first = false;
                 int h = draw_plain_text(cr, line, x, y, w, tfont, 0.93, 0.93, 0.96, 0.92);
                 y += h + std::max(2, static_cast<int>(std::lround(3.0 * scale)));
                 if (y > content_bottom)
@@ -607,7 +638,8 @@ void render_widget_content(cairo_t* cr, int pad, int top, int content_w, int bot
             }
         }
     } else if (widget_type == "text") {
-        draw_widget_styled_text(cr, widget_text, x, y, w, font_size, scale);
+        std::string text = inline_title ? inline_title_wrap(widget_text) : widget_text;
+        draw_widget_styled_text(cr, text, x, y, w, font_size, scale);
     } else if (widget_type == "goal") {
         double value = goal_widget_value();
         double fraction = widget_goal > 0.0 ? std::clamp(value / widget_goal, 0.0, 1.0) : 0.0;
@@ -618,10 +650,11 @@ void render_widget_content(cairo_t* cr, int pad, int top, int content_w, int bot
                           counters.superchat_currency.c_str(), widget_goal);
         else
             std::snprintf(value_buf, sizeof(value_buf), "%.0f / %.0f", value, widget_goal);
+        std::string value_text = inline_title ? inline_title_wrap(value_buf) : std::string(value_buf);
         int value_px = std::max(12, static_cast<int>(std::lround(font_size * 1.5)));
         char vfont[32];
         std::snprintf(vfont, sizeof(vfont), "Sans %d", value_px);
-        y += draw_plain_text(cr, value_buf, x, y, w, vfont, 0.98, 0.98, 1.0, 0.98, true);
+        y += draw_plain_text(cr, value_text, x, y, w, vfont, 0.98, 0.98, 1.0, 0.98, true);
         y += std::max(2, static_cast<int>(std::lround(4.0 * scale)));
         int bar_h = std::max(5, static_cast<int>(std::lround(8.0 * scale)));
         if (y + bar_h <= content_bottom) {
@@ -644,6 +677,8 @@ void render_widget_content(cairo_t* cr, int pad, int top, int content_w, int bot
             value = format_stopwatch(widget_countdown_total());
         else
             value = std::to_string(widget_count);
+        if (inline_title)
+            value = inline_title_wrap(value);
         int value_px = std::max(12, static_cast<int>(std::lround(font_size * 1.7)));
         char vfont[32];
         std::snprintf(vfont, sizeof(vfont), "Sans %d", value_px);

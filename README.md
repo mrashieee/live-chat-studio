@@ -126,23 +126,22 @@ Open Studio with:
 ./bin/live-chat-studio
 ```
 
-Studio is organised into sections:
+Studio uses tabs across the top so each area has its own page:
 
-1. **Overlays** – toggle edit mode, hide/show, reset positions.
-2. **Overlay processes** – start/stop chat, alerts, stats and media overlays.
-3. **Stream links** – YouTube Live URL, Twitch channel, Kick channel and target
-   Wayland output. Changing a link is picked up by the broker automatically.
-4. **Chat style** – font size, UI scale, feathered background opacity.
-5. **Alerts** – duration, style, platform accent colors, event filters,
-   per-event GIF/image, sound file, TTS toggle/template and queue controls.
-6. **Statistics** – style, counter scope, visible counters/goals, session
-   controls and reset buttons.
-7. **Media overlay** – image/GIF path with file picker, fit mode, opacity,
-   corner radius, text overlay, text position/color/size, cache refresh/clear.
-8. **Overlay maker** – add any widget type, edit title/visibility and type
-   fields, per-widget opacity/font/scale, controls and remove.
-9. **History** – comments and alerts viewer windows.
-10. **Backup** – export/import config and widgets as a `.tar.gz`.
+1. **Overlays** – edit/hide/show controls, overlay processes and stream links
+   (YouTube, Twitch, Kick, target Wayland output).
+2. **Chat** – font size, UI scale, feathered background opacity.
+3. **Alerts** – duration, style, platform accent colors, event filters,
+   per-event GIF/image, default and per-event sound files, TTS and queue
+   controls.
+4. **Stats** – style, counter scope, visible counters/goals, session controls
+   and reset buttons.
+5. **Media** – image/GIF path with file picker, fit mode, opacity, corner
+   radius, text overlay, text position/color/size, cache refresh/clear.
+6. **Widgets** – overlay maker: add any widget type, edit title position and
+   alignment, title visibility, type fields, per-widget opacity/font/scale,
+   controls and remove.
+7. **Data** – comments/alerts history viewers and config export/import.
 
 **Apply** saves `config.conf`/`widgets.conf` and sends a live style reload to
 all overlays. It does **not** reconnect platform chat workers unless a stream

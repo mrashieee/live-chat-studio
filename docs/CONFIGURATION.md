@@ -126,7 +126,9 @@ Common fields: `type`, `title`, `show_title`, `title_pos`, `title_align`,
 `goal`, `countdown_seconds`.
 
 - `title_pos`: `above` (above the value, default), `below` (below the value),
-  `before` (inline to the left) or `after` (inline to the right).
+  `before` (same-line prefix) or `after` (same-line suffix). Before/after titles
+  use the same font family, size, weight and color as the value/text; `before`
+  adds a colon automatically (for example `Deaths: 0`).
 - `title_align`: `left`, `center` or `right`; aligns titles placed above or
   below the value/number.
 - Text widgets also support `font_family`, `text_align`

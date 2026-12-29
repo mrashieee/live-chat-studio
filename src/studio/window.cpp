@@ -708,10 +708,37 @@ void build_main_window(GApplication* app)
     adw_header_bar_pack_start(header, edit_both);
     adw_toolbar_view_add_top_bar(toolbar, GTK_WIDGET(header));
 
-    AdwPreferencesPage* page = ADW_PREFERENCES_PAGE(adw_preferences_page_new());
-    build_overlay_groups(page, kv);
-    build_process_group(page);
-    build_links_group(page, kv);
+    // Tabs (AdwViewStack + AdwViewSwitcher) keep each area on its own page
+    // instead of one long scrolling preferences page.
+    AdwViewStack* stack = ADW_VIEW_STACK(adw_view_stack_new());
+    auto add_tab = [&](const char* name, const char* title, const char* icon) {
+        AdwPreferencesPage* tab = ADW_PREFERENCES_PAGE(adw_preferences_page_new());
+        AdwViewStackPage* stack_page =
+            adw_view_stack_add_titled(stack, GTK_WIDGET(tab), name, title);
+        adw_view_stack_page_set_icon_name(stack_page, icon);
+        return tab;
+    };
+    AdwPreferencesPage* overlays_page = add_tab("overlays", "Overlays", "applications-system-symbolic");
+    AdwPreferencesPage* chat_page = add_tab("chat", "Chat", "user-available-symbolic");
+    AdwPreferencesPage* alerts_page = add_tab("alerts", "Alerts", "notification-symbolic");
+    AdwPreferencesPage* stats_page = add_tab("stats", "Stats", "utilities-system-monitor-symbolic");
+    AdwPreferencesPage* media_page = add_tab("media", "Media", "image-x-generic-symbolic");
+    AdwPreferencesPage* widgets_page = add_tab("widgets", "Widgets", "applications-graphics-symbolic");
+    AdwPreferencesPage* data_page = add_tab("data", "Data", "folder-saved-search-symbolic");
+
+    GtkWidget* switcher = adw_view_switcher_new();
+    adw_view_switcher_set_stack(ADW_VIEW_SWITCHER(switcher), stack);
+    adw_view_switcher_set_policy(ADW_VIEW_SWITCHER(switcher), ADW_VIEW_SWITCHER_POLICY_WIDE);
+    GtkWidget* tab_bar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+    gtk_widget_set_halign(tab_bar, GTK_ALIGN_CENTER);
+    gtk_widget_set_margin_top(tab_bar, 4);
+    gtk_widget_set_margin_bottom(tab_bar, 4);
+    gtk_box_append(GTK_BOX(tab_bar), switcher);
+    adw_toolbar_view_add_top_bar(toolbar, tab_bar);
+
+    build_overlay_groups(overlays_page, kv);
+    build_process_group(overlays_page);
+    build_links_group(overlays_page, kv);
 
     // Chat style.
     AdwPreferencesGroup* chat_group = ADW_PREFERENCES_GROUP(make_group("Chat overlay style"));
@@ -722,15 +749,15 @@ void build_main_window(GApplication* app)
     adw_preferences_group_add(chat_group, GTK_WIDGET(make_spin_row(
         "Background opacity (%)", "Feathered panel background opacity", 5.0, 100.0, 5.0, 0,
         &g_chat_opacity)));
-    adw_preferences_page_add(page, chat_group);
+    adw_preferences_page_add(chat_page, chat_group);
 
-    build_alert_groups(page, kv, duration_v, yt_color, tw_color, kick_color);
-    build_stats_groups(page, kv);
+    build_alert_groups(alerts_page, kv, duration_v, yt_color, tw_color, kick_color);
+    build_stats_groups(stats_page, kv);
     guint fit_idx = media_fit_v == "cover" ? 1 : media_fit_v == "stretch" ? 2 : 0;
     guint pos_idx = media_text_pos_v == "top" ? 0 : media_text_pos_v == "center" ? 1 : 2;
-    build_media_group(page, kv, media_text_color, fit_idx, pos_idx);
-    build_maker_group(page);
-    build_bottom_groups(page);
+    build_media_group(media_page, kv, media_text_color, fit_idx, pos_idx);
+    build_maker_group(widgets_page);
+    build_bottom_groups(data_page);
 
     // Populate style widgets.
     gtk_spin_button_set_value(g_chat_font, chat_font_v);
@@ -746,7 +773,7 @@ void build_main_window(GApplication* app)
     gtk_spin_button_set_value(g_media_radius, media_radius_v);
     gtk_spin_button_set_value(g_media_text_size, media_text_size_v);
 
-    adw_toolbar_view_set_content(toolbar, GTK_WIDGET(page));
+    adw_toolbar_view_set_content(toolbar, GTK_WIDGET(stack));
     adw_application_window_set_content(win, GTK_WIDGET(toolbar));
 
     g_signal_connect(win, "close-request", G_CALLBACK(+[](GtkWindow* w, gpointer) -> gboolean {
