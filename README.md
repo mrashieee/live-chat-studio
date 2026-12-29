@@ -27,8 +27,8 @@ source under the MIT license.
   100-alert history.
 - **Per-platform statistics** under YouTube, Twitch and Kick logo sections
   with independent show switches, goals and progress bars. YouTube tracks
-  Subscribers, Gifted Memberships, Super Chats, Likes and Comments; Twitch
-  and Kick track Subs, Gifts, Raids and Comments. Counters can show all-time,
+  Subscribers, Gifted Memberships, Super Chats, Likes and Chats; Twitch
+  and Kick track Subs, Gifts, Raids and Chats. Counters can show all-time,
   the current stream session, or both; sessions archive to `sessions.tsv`.
   Super Chat totals and goals use the configurable `superchat_currency`
   symbol/code (empty detects the symbol from badges). An optional **Global
@@ -179,7 +179,7 @@ guarded on close.
 | **Alerts** | Queue skip/clear and test alerts; duration and style; platform accent colors; event filters; per-event images and sounds in expanders; TTS |
 | **Statistics** | Style and counter scope; per-platform metric show switches and goals (groups appear only when that platform's link is set); stream session start/end/reset and counter reset |
 | **Widgets** | Add a widget type and expand each widget to edit its title, content, style and live controls |
-| **History & files** | Open comments/alerts history windows, export/import configuration bundles, open config/state/cache folders, About |
+| **History & files** | Open chat/alerts history windows, export/import configuration bundles, open config/state/cache folders, About |
 
 **Apply changes** writes `config.conf` and `widgets.conf`, then reloads styles
 live without reconnecting chat unless a stream link changed. Widget fields save
@@ -206,7 +206,7 @@ Valid `--page` names: `overview`, `surfaces`, `channels`, `chat`, `alerts`,
 | `image` | Media widget: local or URL image/GIF with contain fit | `image_path` |
 | `countdown` | Remaining time, auto-stops at zero | `countdown_seconds` |
 | `clock` | Live local time and date | none |
-| `goal` | Dynamic progress bar (`current / target`) for Subs, Gifts, Raids, Super Chat, Likes or Comments | `counter_source`, `goal` |
+| `goal` | Dynamic progress bar (`current / target`) for Subs, Gifts, Raids, Super Chat, Likes or Chats | `counter_source`, `goal` |
 | `ticker` | Latest history lines | `counter_source` = `comments` or `alerts` |
 
 Every widget has its own `title`, `show_title`, `title_pos` (`above`, `below`,
@@ -229,7 +229,7 @@ All XDG environment variables (`XDG_CONFIG_HOME`, `XDG_STATE_HOME`,
 | `~/.local/state/live-chat-overlay/counters.conf` | All-time statistics counters |
 | `~/.local/state/live-chat-overlay/session.conf` | Current stream-session counters |
 | `~/.local/state/live-chat-overlay/sessions.tsv` | Archived stream sessions |
-| `~/.local/state/live-chat-overlay/comments.history.tsv` | Last 1000 comments (written by the broker) |
+| `~/.local/state/live-chat-overlay/comments.history.tsv` | Last 1000 chat messages (written by the broker) |
 | `~/.local/state/live-chat-overlay/alerts.history.tsv` | Last 100 special alerts (written by the broker) |
 | `~/.local/state/live-chat-overlay/widget-<id>.conf` | Widget runtime state |
 | `~/.local/state/live-chat-overlay/broker.log` | Broker log when auto-started by an overlay |
@@ -245,7 +245,7 @@ default and legacy fallback.
 YouTube Live ─┐
 Twitch IRC  ─┼─► live-chat-broker (Python) ──newline-framed base64 records──► chat overlay
 Kick realtime┘         │                                                       alerts overlay
-                       ├─► history files (1000 comments / 100 alerts)          stats overlay
+                       ├─► history files (1000 chats / 100 alerts)          stats overlay
                        └─► shared by all overlays                             goal/ticker widgets
 ```
 

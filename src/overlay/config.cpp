@@ -360,21 +360,21 @@ void apply_style_from_config()
     overlay_cfg = OverlayConfig{};
     overlay_cfg.font_size = std::clamp(stats_font_size, 8.0, 64.0);
     overlay_cfg.scale = std::clamp(stats_scale, 0.5, 3.0);
-    overlay_cfg.background_opacity = std::clamp(stats_background_opacity, 0.05, 1.0);
+    overlay_cfg.background_opacity = std::clamp(stats_background_opacity, 0.0, 1.0);
     if (alerts_mode) {
         overlay_cfg.font_size = std::clamp(alerts_font_size, 8.0, 64.0);
         overlay_cfg.scale = std::clamp(alerts_scale, 0.5, 3.0);
-        overlay_cfg.background_opacity = std::clamp(alerts_background_opacity, 0.05, 1.0);
+        overlay_cfg.background_opacity = std::clamp(alerts_background_opacity, 0.0, 1.0);
     } else if (stats_mode) {
         // already loaded above
     } else if (widget_mode) {
         overlay_cfg.font_size = std::clamp(widget_font_size, 8.0, 64.0);
         overlay_cfg.scale = std::clamp(widget_scale, 0.5, 3.0);
-        overlay_cfg.background_opacity = std::clamp(widget_opacity, 0.05, 1.0);
+        overlay_cfg.background_opacity = std::clamp(widget_opacity, 0.0, 1.0);
     } else {
         overlay_cfg.font_size = std::clamp(chat_font_size, 8.0, 64.0);
         overlay_cfg.scale = std::clamp(chat_scale, 0.5, 3.0);
-        overlay_cfg.background_opacity = std::clamp(chat_background_opacity, 0.05, 1.0);
+        overlay_cfg.background_opacity = std::clamp(chat_background_opacity, 0.0, 1.0);
     }
 }
 
@@ -411,12 +411,12 @@ void load_overlay_config()
     kick_url = get_str("kick_url", "");
     double chat_font = std::clamp(get_dbl("font_size", 13.0), 8.0, 64.0);
     double chat_scale = std::clamp(get_dbl("scale", 1.0), 0.5, 3.0);
-    double chat_opacity = std::clamp(get_dbl("background_opacity", 0.36), 0.05, 1.0);
+    double chat_opacity = std::clamp(get_dbl("background_opacity", 0.36), 0.0, 1.0);
     // Chat style is stored in overlay_cfg for chat mode in apply_style_from_config.
     alerts_font_size = std::clamp(get_dbl("alerts_font_size", chat_font), 8.0, 64.0);
     alerts_scale = std::clamp(get_dbl("alerts_scale", chat_scale), 0.5, 3.0);
     alerts_background_opacity =
-        std::clamp(get_dbl("alerts_background_opacity", chat_opacity), 0.05, 1.0);
+        std::clamp(get_dbl("alerts_background_opacity", chat_opacity), 0.0, 1.0);
     alert_duration_config = std::clamp(get_dbl("alert_duration", 8.0), 1.0, 300.0);
     alert_duration_seconds = alert_duration_config;
 
@@ -455,7 +455,7 @@ void load_overlay_config()
     stats_font_size = std::clamp(get_dbl("stats_font_size", chat_font), 8.0, 64.0);
     stats_scale = std::clamp(get_dbl("stats_scale", chat_scale), 0.5, 3.0);
     stats_background_opacity =
-        std::clamp(get_dbl("stats_background_opacity", chat_opacity), 0.05, 1.0);
+        std::clamp(get_dbl("stats_background_opacity", chat_opacity), 0.0, 1.0);
     stats_counter_scope = get_str("stats_counter_scope", "all");
     if (stats_counter_scope != "all" && stats_counter_scope != "session" &&
         stats_counter_scope != "both")
@@ -501,7 +501,7 @@ void load_overlay_config()
     media_fit = get_str("media_fit", "contain");
     if (media_fit != "contain" && media_fit != "cover" && media_fit != "stretch")
         media_fit = "contain";
-    media_opacity = std::clamp(get_dbl("media_opacity", 1.0), 0.05, 1.0);
+    media_opacity = std::clamp(get_dbl("media_opacity", 1.0), 0.0, 1.0);
     media_radius = std::clamp(get_dbl("media_radius", 0.0), 0.0, 400.0);
     media_text = get_str("media_text", "");
     media_text_size = std::clamp(get_dbl("media_text_size", 28.0), 8.0, 200.0);
@@ -594,13 +594,13 @@ bool point_in_rect(int x, int y, const ButtonRect& r)
 void adjust_background_opacity(double delta)
 {
     if (media_mode) {
-        media_opacity = std::clamp(media_opacity + delta, 0.05, 1.0);
+        media_opacity = std::clamp(media_opacity + delta, 0.0, 1.0);
         set_config_value("media_opacity", fmt_num_plain(media_opacity));
         std::fprintf(stderr, "[media] opacity: %.0f%%\n", media_opacity * 100.0);
         request_render();
         return;
     }
-    double value = std::clamp(overlay_cfg.background_opacity + delta, 0.05, 1.0);
+    double value = std::clamp(overlay_cfg.background_opacity + delta, 0.0, 1.0);
     overlay_cfg.background_opacity = value;
     if (alerts_mode) {
         alerts_background_opacity = value;

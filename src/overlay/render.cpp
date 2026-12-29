@@ -278,7 +278,7 @@ static void paint_overlay_frame(cairo_t* cr)
     if (show_panel) {
         if (!media_mode || interactive) {
             // Soft feathered dark backing.
-            const double target_opacity = std::clamp(overlay_cfg.background_opacity, 0.05, 1.0);
+            const double target_opacity = std::clamp(overlay_cfg.background_opacity, 0.0, 1.0);
             const int fade_steps = 8;
             const double fade_step = std::max(1.0, 1.5 * scale);
             const double layer_alpha = 1.0 - std::pow(1.0 - target_opacity, 1.0 / fade_steps);

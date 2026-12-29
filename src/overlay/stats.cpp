@@ -166,7 +166,7 @@ static void build_platform_section(std::vector<StatRow>& rows, int idx)
         add_count_stat(metrics, pc.show_likes, "Likes", all.likes, session.likes,
                        pc.likes_goal, 1.0, 0.45, 0.55);
     }
-    add_count_stat(metrics, pc.show_comments, "Comments", all.comments, session.comments,
+    add_count_stat(metrics, pc.show_comments, "Chats", all.comments, session.comments,
                    pc.comments_goal, 0.78, 0.84, 0.94);
     if (metrics.empty())
         return;

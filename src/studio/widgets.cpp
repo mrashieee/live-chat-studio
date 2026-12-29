@@ -1,7 +1,9 @@
 #include "studio.hpp"
 
 static const char* const kGoalSources[] = {"subs", "gifts", "raids", "superchat", "likes", "comments", nullptr};
+static const char* const kGoalSourceLabels[] = {"Subs", "Gifts", "Raids", "Super Chat", "Likes", "Chats", nullptr};
 static const char* const kTickerSources[] = {"comments", "alerts", nullptr};
+static const char* const kTickerSourceLabels[] = {"Chats", "Alerts", nullptr};
 static const char* const kWidgetTypes[] = {"counter", "stopwatch", "text", "image", "countdown",
                                            "clock", "goal", "ticker", nullptr};
 
@@ -332,7 +334,7 @@ void create_widget_ui(const WidgetDef& def)
     } else if (def.type == "goal") {
         AdwActionRow* source_row = ADW_ACTION_ROW(adw_action_row_new());
         adw_preferences_row_set_title(ADW_PREFERENCES_ROW(source_row), "Goal counter source");
-        GtkWidget* dd = gtk_drop_down_new_from_strings(kGoalSources);
+        GtkWidget* dd = gtk_drop_down_new_from_strings(kGoalSourceLabels);
         gtk_drop_down_set_selected(GTK_DROP_DOWN(dd),
                                    index_of(kGoalSources, def.counter_source, 0));
         gtk_widget_set_valign(dd, GTK_ALIGN_CENTER);
@@ -345,7 +347,7 @@ void create_widget_ui(const WidgetDef& def)
     } else if (def.type == "ticker") {
         AdwActionRow* source_row = ADW_ACTION_ROW(adw_action_row_new());
         adw_preferences_row_set_title(ADW_PREFERENCES_ROW(source_row), "History source");
-        GtkWidget* dd = gtk_drop_down_new_from_strings(kTickerSources);
+        GtkWidget* dd = gtk_drop_down_new_from_strings(kTickerSourceLabels);
         gtk_drop_down_set_selected(GTK_DROP_DOWN(dd),
                                    index_of(kTickerSources, def.counter_source, 0));
         gtk_widget_set_valign(dd, GTK_ALIGN_CENTER);
@@ -385,7 +387,7 @@ void create_widget_ui(const WidgetDef& def)
     update_title_align_sensitivity(ui);
 
     ui->opacity_spin = add_widget_spin(ui, "Background opacity (%)",
-                                       "Per-widget feathered panel opacity", 5.0, 100.0, 5.0, 0,
+                                       "Per-widget feathered panel opacity", 0.0, 100.0, 5.0, 0,
                                        std::round(def.opacity * 100.0));
     ui->font_spin = add_widget_spin(ui, "Font size", "Widget text size before UI scale",
                                     8.0, 64.0, 1.0, 0, def.font_size);

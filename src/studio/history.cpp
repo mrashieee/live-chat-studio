@@ -164,7 +164,7 @@ void refresh_history_window(HistoryWindow* hw)
     std::string body = text.empty() ? "(no history yet)" : text;
     GtkTextBuffer* buffer = gtk_text_view_get_buffer(hw->view);
     gtk_text_buffer_set_text(buffer, body.c_str(), -1);
-    std::string title = hw->alerts ? "Alerts history" : "Comments history";
+    std::string title = hw->alerts ? "Alerts history" : "Chat history";
     title += " (" + std::to_string(entries.size()) + "/" +
              std::to_string(max_entries) + ")";
     gtk_window_set_title(GTK_WINDOW(hw->window), title.c_str());
@@ -180,14 +180,14 @@ void open_history_window(bool alerts)
     if (g_main_window)
         gtk_window_set_transient_for(GTK_WINDOW(win), g_main_window);
     gtk_window_set_title(GTK_WINDOW(win),
-                         alerts ? "Alerts history" : "Comments history");
+                         alerts ? "Alerts history" : "Chat history");
 
     GtkWidget* toolbar = adw_toolbar_view_new();
     AdwHeaderBar* header = ADW_HEADER_BAR(adw_header_bar_new());
     adw_header_bar_set_title_widget(header,
-        adw_window_title_new(alerts ? "Alerts history" : "Comments history",
+        adw_window_title_new(alerts ? "Alerts history" : "Chat history",
                              alerts ? "Last 100 special alerts"
-                                    : "Last 1000 chat comments"));
+                                    : "Last 1000 chat messages"));
 
     GtkWidget* refresh_btn = gtk_button_new_with_label("Refresh");
     GtkWidget* clear_btn = gtk_button_new_with_label("Clear");
@@ -201,7 +201,7 @@ void open_history_window(bool alerts)
         out.close();
         w->last_text.clear();
         refresh_history_window(w);
-        set_status(w->alerts ? "Cleared alerts history" : "Cleared comments history");
+        set_status(w->alerts ? "Cleared alerts history" : "Cleared chat history");
     }), hw);
     adw_header_bar_pack_start(header, clear_btn);
     adw_header_bar_pack_end(header, refresh_btn);

@@ -70,7 +70,7 @@ void load_widget_config()
     widget_counter_source = get_widget_field("counter_source", "subs");
     try { widget_goal = std::max(1.0, std::stod(get_widget_field("goal", "10"))); }
     catch (...) { widget_goal = 10.0; }
-    try { widget_opacity = std::clamp(std::stod(get_widget_field("opacity", "0.36")), 0.05, 1.0); }
+    try { widget_opacity = std::clamp(std::stod(get_widget_field("opacity", "0.36")), 0.0, 1.0); }
     catch (...) { widget_opacity = 0.36; }
     try { widget_font_size = std::clamp(std::stod(get_widget_field("font_size", "13")), 8.0, 64.0); }
     catch (...) { widget_font_size = 13.0; }
@@ -106,7 +106,7 @@ void apply_widget_style()
         return;
     overlay_cfg.font_size = std::clamp(widget_font_size, 8.0, 64.0);
     overlay_cfg.scale = std::clamp(widget_scale, 0.5, 3.0);
-    overlay_cfg.background_opacity = std::clamp(widget_opacity, 0.05, 1.0);
+    overlay_cfg.background_opacity = std::clamp(widget_opacity, 0.0, 1.0);
 }
 
 double widget_stopwatch_total()
@@ -287,7 +287,7 @@ void widget_reset_countdown()
 
 void widget_set_opacity(double value)
 {
-    widget_opacity = std::clamp(value, 0.05, 1.0);
+    widget_opacity = std::clamp(value, 0.0, 1.0);
     overlay_cfg.background_opacity = widget_opacity;
     set_widget_field("opacity", fmt_num_plain(widget_opacity));
     request_render();

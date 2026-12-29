@@ -399,7 +399,7 @@ static AdwPreferencesPage* build_overview_page()
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(history_row), "History");
     adw_action_row_set_subtitle(history_row,
         "Read the last 1000 chat messages or the last 100 special alerts.");
-    add_row_button(history_row, "Comments", G_CALLBACK(+[](GtkButton*, gpointer) {
+    add_row_button(history_row, "Chats", G_CALLBACK(+[](GtkButton*, gpointer) {
         open_history_window(false);
     }), nullptr);
     add_row_button(history_row, "Alerts", G_CALLBACK(+[](GtkButton*, gpointer) {
@@ -458,7 +458,7 @@ static AdwPreferencesPage* build_surfaces_page()
              "One animated special event alert at a time, hidden when idle",
              "live-chat-alerts", &g_sw_alerts, &g_alerts_state_label);
     add_proc("Statistics overlay",
-             "Subs, Gifts, Raids, Super Chat, Likes and Comments per platform",
+             "Subs, Gifts, Raids, Super Chat, Likes and Chats per platform",
              "live-chat-stats", &g_sw_stats, &g_stats_state_label);
     adw_preferences_page_add(page, proc_group);
 
@@ -614,7 +614,7 @@ static AdwPreferencesPage* build_chat_page()
     adw_preferences_group_add(chat_group, GTK_WIDGET(make_spin_row(
         "UI scale", "Scales padding, icons and controls", 0.5, 3.0, 0.05, 2, &g_chat_scale)));
     adw_preferences_group_add(chat_group, GTK_WIDGET(make_spin_row(
-        "Background opacity (%)", "Feathered panel background opacity", 5.0, 100.0, 5.0, 0,
+        "Background opacity (%)", "Feathered panel background opacity", 0.0, 100.0, 5.0, 0,
         &g_chat_opacity)));
     adw_preferences_page_add(page, chat_group);
     return page;
@@ -675,7 +675,7 @@ static AdwPreferencesPage* build_alerts_page(const std::map<std::string, std::st
     adw_preferences_group_add(alert_style, GTK_WIDGET(make_spin_row(
         "UI scale", "Scales padding, icons and controls", 0.5, 3.0, 0.05, 2, &g_alerts_scale)));
     adw_preferences_group_add(alert_style, GTK_WIDGET(make_spin_row(
-        "Background opacity (%)", "Feathered panel background opacity", 5.0, 100.0, 5.0, 0,
+        "Background opacity (%)", "Feathered panel background opacity", 0.0, 100.0, 5.0, 0,
         &g_alerts_opacity)));
     adw_preferences_group_add(alert_style, GTK_WIDGET(make_color_row(
         "YouTube accent color", "Card fill, outline and horizontal border edges", yt_color, &g_yt_color)));
@@ -816,7 +816,7 @@ static AdwPreferencesPage* build_stats_page(const std::map<std::string, std::str
     adw_preferences_group_add(stats_style, GTK_WIDGET(make_spin_row(
         "UI scale", "Scales padding and progress bars", 0.5, 3.0, 0.05, 2, &g_stats_scale)));
     adw_preferences_group_add(stats_style, GTK_WIDGET(make_spin_row(
-        "Background opacity (%)", "Feathered panel background opacity", 5.0, 100.0, 5.0, 0,
+        "Background opacity (%)", "Feathered panel background opacity", 0.0, 100.0, 5.0, 0,
         &g_stats_opacity)));
     const char* scopes[] = {"All time", "Current session", "Session + all-time", nullptr};
     g_stats_scope = nullptr;
@@ -875,13 +875,13 @@ static AdwPreferencesPage* build_stats_page(const std::map<std::string, std::str
             {"gifts", "gift", "Gifted Memberships", "stats_show_gifts", "stats_gift_goal"},
             {"superchat", "superchat", "Super Chats", "stats_show_superchat", "stats_superchat_goal"},
             {"likes", "likes", "Likes", "stats_show_likes", "stats_likes_goal"},
-            {"comments", "comments", "Comments", "stats_show_comments", "stats_comments_goal"},
+            {"comments", "comments", "Chats", "stats_show_comments", "stats_comments_goal"},
         });
     std::vector<MetricSpec> twitch_kick_specs = {
         {"subs", "sub", "Subs", "stats_show_subs", "stats_sub_goal"},
         {"gifts", "gift", "Gifts", "stats_show_gifts", "stats_gift_goal"},
         {"raids", "raid", "Raids", "stats_show_raids", "stats_raid_goal"},
-        {"comments", "comments", "Comments", "stats_show_comments", "stats_comments_goal"},
+        {"comments", "comments", "Chats", "stats_show_comments", "stats_comments_goal"},
     };
     g_stat_group_tw = build_platform_group("tw", "Twitch statistics",
         "Visible only when a Twitch link is set. Rows appear under the Twitch logo; 0 goal hides the bar.",
@@ -979,8 +979,8 @@ static AdwPreferencesPage* build_data_page()
     adw_preferences_group_set_description(history_group,
         "History is written by the shared broker and persists across restarts.");
     AdwActionRow* comments_history_row = ADW_ACTION_ROW(adw_action_row_new());
-    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(comments_history_row), "Comments history");
-    adw_action_row_set_subtitle(comments_history_row, "Last 1000 chat comments");
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(comments_history_row), "Chat history");
+    adw_action_row_set_subtitle(comments_history_row, "Last 1000 chat messages");
     add_history_button(comments_history_row, false);
     adw_preferences_group_add(history_group, GTK_WIDGET(comments_history_row));
     AdwActionRow* alerts_history_row = ADW_ACTION_ROW(adw_action_row_new());
@@ -1243,10 +1243,10 @@ void build_main_window(GApplication* app)
     auto kv = read_config();
     double chat_font_v = std::clamp(cfg_num(kv, "font_size", 13.0), 8.0, 64.0);
     double chat_scale_v = std::clamp(cfg_num(kv, "scale", 1.0), 0.5, 3.0);
-    double chat_opacity_v = std::clamp(cfg_num(kv, "background_opacity", 0.36), 0.05, 1.0);
+    double chat_opacity_v = std::clamp(cfg_num(kv, "background_opacity", 0.36), 0.0, 1.0);
     double alerts_font_v = std::clamp(cfg_num(kv, "alerts_font_size", chat_font_v), 8.0, 64.0);
     double alerts_scale_v = std::clamp(cfg_num(kv, "alerts_scale", chat_scale_v), 0.5, 3.0);
-    double alerts_opacity_v = std::clamp(cfg_num(kv, "alerts_background_opacity", chat_opacity_v), 0.05, 1.0);
+    double alerts_opacity_v = std::clamp(cfg_num(kv, "alerts_background_opacity", chat_opacity_v), 0.0, 1.0);
     double duration_v = std::clamp(cfg_num(kv, "alert_duration", 8.0), 1.0, 300.0);
 
     GdkRGBA yt_color{};
@@ -1260,7 +1260,7 @@ void build_main_window(GApplication* app)
         kick_color = {0.33f, 0.99f, 0.10f, 1.0f};
     double stats_font_v = std::clamp(cfg_num(kv, "stats_font_size", chat_font_v), 8.0, 64.0);
     double stats_scale_v = std::clamp(cfg_num(kv, "stats_scale", chat_scale_v), 0.5, 3.0);
-    double stats_opacity_v = std::clamp(cfg_num(kv, "stats_background_opacity", chat_opacity_v), 0.05, 1.0);
+    double stats_opacity_v = std::clamp(cfg_num(kv, "stats_background_opacity", chat_opacity_v), 0.0, 1.0);
 
     AdwApplicationWindow* win = ADW_APPLICATION_WINDOW(adw_application_window_new(GTK_APPLICATION(app)));
     gtk_window_set_default_size(GTK_WINDOW(win), 1120, 800);

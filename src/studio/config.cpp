@@ -375,7 +375,7 @@ std::vector<WidgetDef> read_widgets()
                        [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
         def.text_shadow = !(shadow == "0" || shadow == "false" || shadow == "no" || shadow == "off");
         def.goal = std::max(1.0, to_double(get(id, "goal", "10"), 10.0));
-        def.opacity = std::clamp(to_double(get(id, "opacity", "0.36"), 0.36), 0.05, 1.0);
+        def.opacity = std::clamp(to_double(get(id, "opacity", "0.36"), 0.36), 0.0, 1.0);
         def.font_size = std::clamp(to_double(get(id, "font_size", "13"), 13.0), 8.0, 64.0);
         def.scale = std::clamp(to_double(get(id, "scale", "1.0"), 1.0), 0.5, 3.0);
         def.countdown_seconds = std::max(1.0, to_double(get(id, "countdown_seconds", "300"), 300.0));

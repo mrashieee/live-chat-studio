@@ -24,7 +24,7 @@ Location: `$XDG_CONFIG_HOME/live-chat-overlay/config.conf` (default
 | --- | --- | --- |
 | `font_size` | `13` | Chat text size before UI scale (8–64) |
 | `scale` | `1.0` | Chat padding/icon/control scale (0.5–3.0) |
-| `background_opacity` | `0.36` | Feathered panel opacity (0.05–1.0) |
+| `background_opacity` | `0.36` | Feathered panel opacity (0.0–1.0; 0 = no panel background) |
 
 ### Alerts overlay
 
@@ -78,12 +78,12 @@ with the platform logo only when that platform's link (`youtube_url`,
 
 | Platform code | Link | Metrics shown |
 | --- | --- | --- |
-| `yt` | `youtube_url` | Subscribers, Gifted Memberships, Super Chat, Likes, Comments |
-| `tw` | `twitch_url` | Subs, Gifts, Raids, Comments |
-| `kk` | `kick_url` | Subs, Gifts, Raids, Comments |
+| `yt` | `youtube_url` | Subscribers, Gifted Memberships, Super Chat, Likes, Chats |
+| `tw` | `twitch_url` | Subs, Gifts, Raids, Chats |
+| `kk` | `kick_url` | Subs, Gifts, Raids, Chats |
 
 Keys for platform `<p>` in `{yt,tw,kk}` and metric `<m>` in
-`{subs,gifts,raids,superchat,likes,comments}`:
+`{subs,gifts,raids,superchat,likes,comments}` (`comments` is displayed as Chats):
 
 | Key | Default | Description |
 | --- | --- | --- |
@@ -115,7 +115,7 @@ still tracked/alerted when enabled, but are not a Statistics row.
 | --- | --- | --- |
 | `media_path` | empty | Local path, `file://` URL or `http(s)://` URL; image/GIF/video via GdkPixbuf |
 | `media_fit` | `contain` | `contain`, `cover`, or `stretch` |
-| `media_opacity` | `1.0` | Image/text opacity (0.05–1.0) |
+| `media_opacity` | `1.0` | Image/text opacity (0.0–1.0) |
 | `media_radius` | `0` | Rounded corner radius in pixels |
 | `media_text` | empty | Optional centered text (works as text-only overlay) |
 | `media_text_size` | `28` | Text size before UI scale |
@@ -167,7 +167,7 @@ Common fields: `type`, `title`, `show_title`, `title_pos`, `title_align`,
 - `type`: `counter`, `stopwatch`, `text`, `image`, `countdown`, `clock`,
   `goal`, `ticker`.
 - `counter_source` for `goal`: `subs`, `gifts`, `raids`, `superchat`,
-  `likes`, `comments`. The widget renders `current / target` with a bar.
+  `likes`, `comments`. The widget renders `current / target` with a bar. `comments` is displayed as Chats in Studio.
 - `counter_source` for `ticker`: `comments` or `alerts`.
 - `image` widgets are the Media widgets (local path or URL, GIF animation
   supported). The dedicated `live-chat-media` process remains as a legacy CLI
@@ -195,5 +195,5 @@ output pixels. Studio's **Reset positions** removes them and computes defaults.
 - `session.conf`: `active` plus the same counter keys for the current session.
 - `sessions.tsv`: tab-separated archive rows:
   `timestamp, subs, gifts, raids, superchat_count, superchat_total, comments`.
-- `comments.history.tsv`: up to 1000 records.
+- `comments.history.tsv`: up to 1000 chat records.
 - `alerts.history.tsv`: up to 100 records.

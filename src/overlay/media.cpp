@@ -270,7 +270,7 @@ void draw_media_content(cairo_t* cr, int pad, int top, int bottom, int content_w
             cairo_translate(cr, dx, dy);
             cairo_scale(cr, dw / iw, dh / ih);
             cairo_set_source_surface(cr, ms, 0, 0);
-            cairo_paint_with_alpha(cr, std::clamp(media_opacity, 0.05, 1.0));
+            cairo_paint_with_alpha(cr, std::clamp(media_opacity, 0.0, 1.0));
             cairo_restore(cr);
         }
     } else if (interactive && trim_copy(media_text).empty()) {
@@ -302,7 +302,7 @@ void draw_media_content(cairo_t* cr, int pad, int top, int bottom, int content_w
             ty = std::max(static_cast<double>(pad), (geom.h - tlh) / 2.0);
         else if (media_text_pos == "bottom")
             ty = std::max(static_cast<double>(pad), static_cast<double>(geom.h - pad - tlh));
-        double alpha = std::clamp(media_opacity, 0.05, 1.0);
+        double alpha = std::clamp(media_opacity, 0.0, 1.0);
         double shadow_off = std::max(1.0, 2.0 * scale);
         cairo_set_source_rgba(cr, 0.0, 0.0, 0.0, 0.75 * alpha);
         cairo_move_to(cr, pad + shadow_off, ty + shadow_off);
