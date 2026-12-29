@@ -156,11 +156,14 @@ class Broker:
             if client_count > 0:
                 had_client = True
                 zero_since = None
-            elif had_client:
+            else:
+                now = time.monotonic()
                 if zero_since is None:
-                    zero_since = time.monotonic()
-                elif time.monotonic() - zero_since >= 8.0:
-                    print("[broker] no overlays connected; exiting", file=sys.stderr, flush=True)
+                    zero_since = now
+                idle_limit = 8.0 if had_client else 20.0
+                if now - zero_since >= idle_limit:
+                    reason = "no overlays connected" if had_client else "no overlay ever connected"
+                    print(f"[broker] {reason}; exiting", file=sys.stderr, flush=True)
                     self.running = False
                     break
             try:
