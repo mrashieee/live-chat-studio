@@ -61,22 +61,43 @@ struct WidgetUi {
     GtkSpinButton* font_spin = nullptr;
     GtkSpinButton* scale_spin = nullptr;
     AdwActionRow* action_row = nullptr;
+    AdwExpanderRow* expander = nullptr;
     GtkWidget* value_label = nullptr;
     std::vector<GtkWidget*> rows;
 };
 
 inline GtkWindow* g_main_window = nullptr;
 inline int g_auto_history = -1;
+inline std::string g_initial_page = "overview";
 inline GtkWidget* g_status_label = nullptr;
+inline GtkWidget* g_apply_button = nullptr;
+inline GtkWidget* g_header_subtitle = nullptr;
+inline GtkWidget* g_nav_list = nullptr;
+inline GtkWidget* g_page_stack = nullptr;
 inline GtkWidget* g_chat_state_label = nullptr;
 inline GtkWidget* g_alerts_state_label = nullptr;
 inline GtkWidget* g_stats_state_label = nullptr;
-inline GtkWidget* g_media_state_label = nullptr;
+inline GtkWidget* g_broker_state_label = nullptr;
+inline GtkWidget* g_ov_service_pill = nullptr;
+inline AdwActionRow* g_ov_detail_row = nullptr;
+inline AdwActionRow* g_ov_yt_row = nullptr;
+inline AdwActionRow* g_ov_tw_row = nullptr;
+inline AdwActionRow* g_ov_kk_row = nullptr;
+inline GtkWidget* g_ov_yt_pill = nullptr;
+inline GtkWidget* g_ov_tw_pill = nullptr;
+inline GtkWidget* g_ov_kk_pill = nullptr;
+inline AdwActionRow* g_ov_recent_row = nullptr;
+inline AdwPreferencesGroup* g_yt_group = nullptr;
+inline AdwPreferencesGroup* g_tw_group = nullptr;
+inline AdwPreferencesGroup* g_kk_group = nullptr;
+inline GtkWidget* g_widget_placeholder = nullptr;
 inline GtkSwitch* g_sw_all = nullptr;
 inline GtkSwitch* g_sw_chat = nullptr;
 inline GtkSwitch* g_sw_alerts = nullptr;
 inline GtkSwitch* g_sw_stats = nullptr;
 inline bool g_updating_process_switches = false;
+inline bool g_config_dirty = false;
+inline bool g_close_dialog_open = false;
 inline std::map<GtkSwitch*, gint64> g_switch_busy_until;
 
 inline AdwEntryRow* g_yt_entry = nullptr;
@@ -196,6 +217,8 @@ void stop_all_overlays();
 std::string overlay_cli(const std::string& args);
 void set_status(const std::string& text);
 void set_status_from_error(const std::string& prefix, const std::string& output);
+void mark_config_dirty(bool dirty);
+void show_page(const std::string& name);
 std::string format_sw_value(double sec);
 bool process_running(const std::string& list, int kind);
 void refresh_states();
@@ -227,12 +250,16 @@ void add_process_switch(AdwActionRow* row, const char* wrapper, GtkSwitch** out_
 void add_button_to_row(AdwActionRow* row, GtkWidget* button);
 GtkWidget* make_group(const char* title);
 void attach_file_picker(AdwEntryRow* entry, const char* title, bool folder);
+GtkWidget* make_status_pill(const char* text);
+void set_status_pill(GtkWidget* pill, const char* text, bool on);
+void set_row_subtitle(GtkWidget* row, const std::string& subtitle);
 
 // ---------------------------------------------------------------------------
 // history.cpp
 // ---------------------------------------------------------------------------
 void add_history_button(AdwActionRow* row, bool alerts);
 void open_history_window(bool alerts);
+std::vector<std::string> recent_history_lines(bool alerts, size_t count);
 
 // ---------------------------------------------------------------------------
 // widgets.cpp
@@ -250,3 +277,4 @@ void on_widget_button(GtkButton* button, gpointer data);
 void on_apply(GtkButton*, gpointer);
 void on_edit_both(GtkButton*, gpointer);
 void build_main_window(GApplication* app);
+void open_about_window();

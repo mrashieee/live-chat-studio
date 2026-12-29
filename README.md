@@ -1,102 +1,186 @@
 # Live Chat Overlay
 
-A project-local, click-through live chat and stream overlay suite for Wayland
-compositors that support `wlr-layer-shell` (Niri, Hyprland, Sway, River, ...).
-It connects to YouTube Live, Twitch and Kick chat, renders a unified Adwaita
-control room (**Live Chat Studio**), and places independent overlay surfaces on
-top of your stream or desktop.
+A native Wayland overlay suite for streamers: unified live chat from **YouTube
+Live, Twitch and Kick**, animated event alerts, per-platform statistics, and a
+placeable widget builder — all drawn directly on your Wayland output as
+click-through layer-shell surfaces. No browser source, no OBS plugin, no
+account login.
 
-Built for NixOS and developed in a reproducible Nix dev shell. No global
-packages are required.
+**Live Chat Studio** is the companion GTK4/libadwaita control room. It is a
+local desktop app that connects the channels, edits styles and widgets, and
+turns the whole overlay service on or off from one header switch.
 
-## Features
+![Live Chat Studio control room](docs/screenshots/control-room.png)
 
-- **Live chat overlay** for YouTube Live, Twitch and Kick in one feed.
-  - Twitch, Kick and YouTube custom emoji are downloaded, cached and rendered as
-    images, including animated GIF emotes.
-  - Platform icons, highlighted Super Chats / subs / gifts / bits, dynamic text
-    wrapping and 1000-message scrollback.
-- **Event alerts overlay**
-  - Queues subs, resubs, gifts, raids, bits, Super Chats, memberships and
-    announcements; shows one alert at a time with `+N queued`.
-  - Fade/slide transitions, optional per-type GIF/image, per-type sound files
-    (with a default fallback) and spoken TTS alerts.
-  - Queue controls (skip, clear, test one event type) and 100-alert history.
-- **Statistics overlay**
-  - Platform-separated sections for YouTube, Twitch and Kick, identified in the
-    overlay by their logos. A section appears only while that platform's link
-    is configured in Studio.
-  - YouTube: Subscribers, Gifted Memberships, Super Chat, Likes, Comments.
-    Twitch/Kick: Subs, Gifts, Raids, Comments. Each platform's counters have
-    their own show switches and goals; values with a goal display as
-    `current / target` with a progress bar. Likes come from the YouTube live
-    watch page.
-  - Studio shows separate YouTube, Twitch and Kick statistics groups, shown or
-    hidden as the corresponding link is present.
-  - All-time totals, current stream session, or both. End a session to archive
-    it to `sessions.tsv`.
-- **Overlay Maker** for independent placeable widgets:
-  counter, stopwatch, static text, Media (image/GIF), countdown, clock, progress
-  goal (including Subs and Likes sources) and recent-event ticker. Media is
-  managed as a widget rather than a fixed overlay process.
-- **Live Chat Studio** (GTK4 / libadwaita)
-  - Tabbed UI: Overlays, Chat, Alerts, Stats, Widgets and Data.
-  - Overlay processes use on/off switches for Chat, Alerts and Statistics.
-  - Stream links, output selector, styles, alert filters/presentation, counters
-    and sessions, widget maker, history viewers, config export/import.
-  - Apply styles live without reconnecting chat.
-- **Shared chat broker**
-  - One process connects to YouTube/Twitch/Kick and fans messages out to every
-    overlay, so chat, alerts and statistics do not each open duplicate
-    connections.
-- **Wayland-native placement**
-  - Click-through by default. Edit mode supports left-drag move, right-drag
-    resize, opacity +/- and close.
-  - Multi-output selection and HiDPI buffer scale.
-- **Light-background readability**
-  - A small black glyph outline on all overlay fonts, so white/colored text
-    remains visible on white or busy backgrounds even at low panel opacity.
-- **Privacy-minded defaults**
-  - Overlay state stays in XDG config/state/cache directories.
+Built for NixOS and developed in a reproducible Nix dev shell. Free and open
+source under the MIT license.
+
+## What it does
+
+- **One combined chat feed** for YouTube Live, Twitch and Kick, with platform
+  icons, highlighted Super Chats / subs / gifts / bits, twitch/kick/YouTube
+  emotes (including animated GIFs), wrapping and 1000-message scrollback.
+- **Event alerts** queued one at a time for Super Chats, memberships, subs,
+  resubs, gifts, raids, bits and announcements. Includes fade/slide
+  transitions, optional per-type GIF/image, per-type sounds with a default
+  fallback, spoken alerts (TTS), skip/clear controls, test alerts and a
+  100-alert history.
+- **Per-platform statistics** under YouTube, Twitch and Kick logo sections
+  with independent show switches, goals and progress bars. YouTube tracks
+  Subscribers, Gifted Memberships, Super Chats, Likes and Comments; Twitch
+  and Kick track Subs, Gifts, Raids and Comments. Counters can show all-time,
+  the current stream session, or both; sessions archive to `sessions.tsv`.
+- **Overlay Maker widgets**: counter, stopwatch, static text, image/GIF
+  (Media), countdown, clock, goal progress and recent-event ticker. Every
+  widget is its own independent layer surface with saved position and state.
+- **Live Chat Studio**: a sidebar control room with an Overview dashboard,
+  Surfaces, Channels, Chat style, Alerts, Statistics, Widgets and History &
+  files pages. Apply styles live without reconnecting chat; the header master
+  switch starts or stops every overlay, widget and the shared broker.
+- **Shared Python broker**: one local process connects to each configured
+  platform and fans messages out to every overlay, so chat, alerts and
+  statistics never open duplicate connections.
+- **Privacy-minded by default**: public chat endpoints only, no accounts, no
+  telemetry, local-only IPC over Unix sockets. State stays in XDG directories.
+- **Wayland-native placement**: click-through by default. Edit mode supports
+  left-drag move, right-drag resize, opacity +/-, and a close button; multi-
+  output selection and HiDPI scaling are supported.
+- **Readable over anything**: a small black glyph outline on overlay text keeps
+  white/colored text legible on white or busy backgrounds at low opacity.
+
+### What it is not
+
+- It is **read-only** — it shows chat and events; it does not send messages.
+- It is **not an OBS/browser overlay** — it uses `wlr-layer-shell` directly.
+  Use it on a compositor that implements layer-shell (Niri, Hyprland, Sway,
+  River and similar). GNOME/Mutter and KDE Plasma are not supported directly.
+- It is **not a cloud service** — Studio makes no network requests; only the
+  local Python broker talks to public platform endpoints.
+
+## Screenshots
+
+| Surfaces | Widgets |
+| --- | --- |
+| ![Overlay surfaces page](docs/screenshots/surfaces.png) | ![Widget builder page](docs/screenshots/widgets.png) |
 
 ## Requirements
 
-- Linux with a Wayland compositor implementing `wlr-layer-shell`.
-- Nix with flakes enabled (for the included dev shell).
-- A NixOS/Home Manager style setup is optional; any Wayland session can launch
-  the scripts in `bin/`.
+- Linux Wayland session on a compositor with `wlr-layer-shell`.
+- [Nix](https://nixos.org/) with flakes enabled for the included dev shell.
+- Optional runtime tools, used only when the related feature is enabled:
+  - `curl` — downloading URL media for alert images and Media widgets
+  - `pw-play`, `paplay` or `mpv` — alert sounds
+  - `spd-say` — spoken alerts (TTS)
+  - `niri` — output discovery in Studio's output selector (other compositors
+    can still use the automatic first-output option)
+  - `tar` — config export/import bundles
 
-The repository includes a NixOS configuration in this workspace that wires up
-Niri keybinds and a desktop entry, but the overlay itself is standalone.
+The overlays and Studio are standalone processes; a NixOS/Home Manager setup
+is optional.
 
 ## Quick start
 
 ```bash
-cd ~/Work/live-chat-overlay
+git clone <your-fork-url> live-chat-overlay
+cd live-chat-overlay
 
-# Build the C++ binaries inside the project dev shell
+# Build inside the project dev shell
 nix develop --accept-flake-config -c bash -c 'meson setup build && meson compile -C build'
 
-# Open Live Chat Studio (tabs: Overlays, Chat, Alerts, Stats, Widgets, Data)
+# Open Live Chat Studio
 ./bin/live-chat-studio
+```
 
-# Or start/stop individual overlays
+Then in Studio:
+
+1. Open **Channels** and paste your live URLs:
+   - YouTube: a live video URL, `/live` channel URL, handle, or channel name
+   - Twitch: channel URL or name
+   - Kick: channel URL or slug
+2. Press **Apply changes** at the top right. Only configured platforms are
+   shown in statistics and alerts. No login or API key is needed.
+3. Flip the **switch at the top-left of the header** on. It starts the chat,
+   alerts and statistics overlays, every configured widget and the shared
+   broker. Flip it off to stop everything.
+4. Open **Overview** to confirm channel and service status; use **Surfaces**
+   for placement/edit controls and individual process switches.
+
+You can also launch overlays directly:
+
+```bash
 ./bin/live-chat-overlay          # chat overlay
 ./bin/live-chat-alerts           # alert overlay
 ./bin/live-chat-stats            # statistics overlay
-./bin/live-chat-media            # legacy standalone media overlay (use Media widget in Studio)
-./bin/live-chat-broker           # shared chat broker (auto-started by overlays)
+./bin/live-chat-widget counter-1 # one widget (pass any ID from widgets.conf)
+./bin/live-chat-broker           # shared broker (auto-started by overlays)
+./bin/live-chat-media            # legacy standalone media overlay CLI
 ```
 
-Any running overlay automatically starts the shared broker if one is not already
+Any overlay automatically starts the shared broker if one is not already
 running. The broker exits shortly after the last overlay disconnects.
 
-### Default configuration paths
+## Using Live Chat Studio
+
+The header has the master overlay switch (top-left, unlabeled), **Edit all**
+for placement mode, **Apply changes**, and a menu with **About** and **Open
+configuration folder**. A persistent status bar at the bottom shows the last
+action. Unsaved config edits show `Apply changes *` and are guarded on close.
+
+| Page | What you do there |
+| --- | --- |
+| **Overview** | Live service/broker status, configured channel rows, quick actions (edit all, hide/show, test Super Chat alert, history), recent chat and shortcut hints |
+| **Surfaces** | Start/stop chat, alerts and stats processes; placement/edit mode; hide/show; reset positions; broker state and worker reload |
+| **Channels** | YouTube, Twitch, Kick links with live linked/not-linked descriptions; target Wayland output |
+| **Chat style** | Font size, UI scale and background opacity for the chat overlay |
+| **Alerts** | Queue skip/clear and test alerts; duration and style; platform accent colors; event filters; per-event images and sounds in expanders; TTS |
+| **Statistics** | Style and counter scope; per-platform metric show switches and goals (groups appear only when that platform's link is set); stream session start/end/reset and counter reset |
+| **Widgets** | Add a widget type and expand each widget to edit its title, content, style and live controls |
+| **History & files** | Open comments/alerts history windows, export/import configuration bundles, open config/state/cache folders, About |
+
+**Apply changes** writes `config.conf` and `widgets.conf`, then reloads styles
+live without reconnecting chat unless a stream link changed. Widget fields save
+immediately and reload only that widget. Changing the target output requires
+restarting overlays so their layer surfaces can be recreated on the new output.
+
+Useful Studio options:
+
+```bash
+./bin/live-chat-studio --page alerts       # open directly to a page
+./bin/live-chat-studio --history alerts    # open alerts history directly
+```
+
+Valid `--page` names: `overview`, `surfaces`, `channels`, `chat`, `alerts`,
+`stats`, `widgets`, `data`.
+
+## Overlay Maker widgets
+
+| Type | What it shows | Special fields |
+| --- | --- | --- |
+| `counter` | Manual integer with -/+ controls in edit mode | none |
+| `stopwatch` | Elapsed time with start/pause/reset | none |
+| `text` | Static wrapped text | `text`, `font_family`, `text_align`, `text_color`, `text_shadow` |
+| `image` | Media widget: local or URL image/GIF with contain fit | `image_path` |
+| `countdown` | Remaining time, auto-stops at zero | `countdown_seconds` |
+| `clock` | Live local time and date | none |
+| `goal` | Dynamic progress bar (`current / target`) for Subs, Gifts, Raids, Super Chat, Likes or Comments | `counter_source`, `goal` |
+| `ticker` | Latest history lines | `counter_source` = `comments` or `alerts` |
+
+Every widget has its own `title`, `show_title`, `title_pos` (`above`, `below`,
+`before` or `after` the value/text), `title_align` (aligns title and value for
+above/below; disabled for before/after), `opacity`, `font_size` and `scale`.
+Each is a separate layer-shell surface with its own geometry file and runtime
+state. In edit mode, counters show `-`/`+`, timers show play/pause and reset.
+Media is added here as a widget rather than as a separate overlay process.
+
+## Configuration and files
+
+All XDG environment variables (`XDG_CONFIG_HOME`, `XDG_STATE_HOME`,
+`XDG_CACHE_HOME`, `XDG_RUNTIME_DIR`) are respected.
 
 | Path | Purpose |
 | --- | --- |
 | `~/.config/live-chat-overlay/config.conf` | Global links, styles, alert/media/stats settings |
-| `~/.config/live-chat-overlay/widgets.conf` | Overlay Maker widget definitions and per-widget styles |
+| `~/.config/live-chat-overlay/widgets.conf` | Overlay Maker widget definitions and styles |
 | `~/.config/live-chat-overlay/*-geometry.conf` | Position and size per overlay/widget |
 | `~/.local/state/live-chat-overlay/counters.conf` | All-time statistics counters |
 | `~/.local/state/live-chat-overlay/session.conf` | Current stream-session counters |
@@ -108,89 +192,31 @@ running. The broker exits shortly after the last overlay disconnects.
 | `~/.cache/live-chat-overlay/emotes/` | Downloaded Twitch/Kick/YouTube emote images |
 | `~/.cache/live-chat-overlay/media/` | Downloaded URL media |
 
-All XDG environment variables (`XDG_CONFIG_HOME`, `XDG_STATE_HOME`,
-`XDG_CACHE_HOME`, `XDG_RUNTIME_DIR`) are respected.
+See [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for every config key,
+default and legacy fallback.
 
 ## How it works
 
-```
+```text
 YouTube Live ─┐
 Twitch IRC  ─┼─► live-chat-broker (Python) ──newline-framed base64 records──► chat overlay
 Kick realtime┘         │                                                       alerts overlay
                        ├─► history files (1000 comments / 100 alerts)          stats overlay
-                       └─► shared by all overlays                             widgets / media
+                       └─► shared by all overlays                             goal/ticker widgets
 ```
 
-Each overlay is a separate small Wayland client process (`live-chat-overlay`
-with a mode flag). They all connect to one local Unix socket exposed by the
-broker. Overlay control is also done over Unix sockets, which makes the CLI and
-Studio simple and scriptable.
+Each overlay is a small Wayland client process from the same
+`live-chat-overlay` binary, selected by mode. They connect to one local Unix
+socket exposed by the broker. Control commands also travel over Unix sockets,
+which keeps the CLI and Studio simple and scriptable. Studio itself performs no
+network access; it launches overlays and sends CLI commands through `bin/`.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for module boundaries, IPC
 commands, broker lifecycle and protocol details.
 
-## Using Live Chat Studio
-
-Open Studio with:
-
-```bash
-./bin/live-chat-studio
-```
-
-The header bar has a master switch that turns the whole service on or off:
-it starts or stops the chat, alerts and statistics overlays, every configured
-widget and the shared chat broker.
-
-Studio uses tabs across the top so each area has its own page:
-
-1. **Overlays** – edit/hide/show controls, Chat/Alerts/Statistics process
-   switches and stream links (YouTube, Twitch, Kick, target Wayland output).
-2. **Chat** – font size, UI scale, feathered background opacity.
-3. **Alerts** – duration, style, platform accent colors, event filters,
-   per-event GIF/image, default and per-event sound files, TTS and queue
-   controls.
-4. **Stats** – style, counter scope, platform groups (YouTube, Twitch, Kick)
-   with per-platform show toggles and goals. A group only appears when its
-   stream link is filled in on the Overlays tab; the overlay shows the matching
-   platform logo sections.
-5. **Widgets** – overlay maker: add counters, timers, text, Media (image/GIF),
-   clock, goal or ticker widgets; edit title position/alignment, visibility,
-   type fields, per-widget opacity/font/scale; controls and remove. Media is
-   added here as a widget instead of as a separate overlay process.
-6. **Data** – comments/alerts history viewers and config export/import.
-
-**Apply** saves `config.conf`/`widgets.conf` and sends a live style reload to
-all overlays. It does **not** reconnect platform chat workers unless a stream
-link changed. Widget fields save immediately and trigger a widget-only reload.
-
-## Overlay Maker widgets
-
-Widget types and their config fields:
-
-| Type | What it shows | Special fields |
-| --- | --- | --- |
-| `counter` | Manual integer with +/- buttons in edit mode | none |
-| `stopwatch` | Elapsed time with start/pause/reset | none |
-| `text` | Static wrapped text | `text`, `font_family`, `text_align`, `text_color`, `text_shadow` |
-| `image` | Media widget: local or URL image/GIF with contain fit | `image_path` |
-| `countdown` | Remaining time, auto-stops at zero | `countdown_seconds` |
-| `clock` | Live local time and date | none |
-| `goal` | Dynamic progress bar (`current / target`) for Subs, Gifts, Raids, Super Chat, Likes or Comments | `counter_source`, `goal` |
-| `ticker` | Latest history lines | `counter_source` = `comments` or `alerts` |
-
-Every widget has its own `title`, `show_title`, `title_pos` (above, below,
-before or after the value/text), `title_align` (left/center/right; aligns both
-title and value for above/below positions and is disabled for before/after),
-`opacity`, `font_size` and `scale`; it is a separate layer-shell surface with
-its own geometry file and runtime state.
-
-In edit mode, `counter` shows `-`/`+`, while `stopwatch` and `countdown`
-show play/pause and reset buttons. Text widgets can pick a font family, alignment,
-color and optional drop shadow/outline.
-
 ## CLI cheat sheet
 
-Every command is available through the wrapper scripts. Run
+Every command is available through wrapper scripts. Run
 `./bin/live-chat-overlay --help` for the full list.
 
 ```bash
@@ -200,6 +226,10 @@ Every command is available through the wrapper scripts. Run
 ./bin/live-chat-overlay toggle-visibility-all
 ./bin/live-chat-overlay reset-geometry-all
 ./bin/live-chat-overlay reload-style-all
+
+# Whole-service control
+./bin/live-chat-overlay stop-broker      # stop all overlays/widgets and broker
+./bin/live-chat-overlay broker-status
 
 # Alerts
 ./bin/live-chat-alerts emulate                 # preview all demo alert types
@@ -216,25 +246,18 @@ Every command is available through the wrapper scripts. Run
 # Widgets
 ./bin/live-chat-widget counter-1 increment
 ./bin/live-chat-widget stopwatch-1 toggle-stopwatch
-./bin/live-chat-widget stopwatch-1 reset-stopwatch
 ./bin/live-chat-widget countdown-1 toggle-countdown
-./bin/live-chat-widget countdown-1 reset-countdown
 ./bin/live-chat-widget counter-1 toggle-edit
-./bin/live-chat-widget-slot 1 reset             # reset 1st widget slot regardless of type
-./bin/live-chat-widget-slot 1 toggle            # toggle slot 1 if it is a timer
-
-# Media and broker
-./bin/live-chat-overlay --media refresh-media
-./bin/live-chat-overlay --media clear-media-cache
-./bin/live-chat-overlay broker-status
-./bin/live-chat-overlay broker-reload
-./bin/live-chat-overlay stop-broker
+./bin/live-chat-widget-slot 1 reset      # reset 1st widget slot regardless of type
+./bin/live-chat-widget-slot 1 toggle     # toggle slot 1 if it is a timer
 ```
+
+Full command reference: [docs/CLI.md](docs/CLI.md).
 
 ## Keyboard shortcuts
 
-These are wired in the Niri configuration in
-`~/Projects/rashix/home/niri.nix`:
+These are wired in the author's separate Niri configuration
+(`~/Projects/rashix`); the overlay repository itself does not install them.
 
 | Shortcut | Action |
 | --- | --- |
@@ -244,35 +267,34 @@ These are wired in the Niri configuration in
 | `Mod+Alt+Shift+1/2/3` | Reset overlay-maker widget slot 1/2/3 |
 | `Mod+Alt+Shift+T` | Toggle (start/pause) slot 1 if it is a stopwatch/countdown |
 
-Run `sudo nixos-rebuild switch --flake ~/Projects/rashix#rashix` after pulling
-Niri config changes.
-
-## Configuration
-
-See [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for all `config.conf` and
-`widgets.conf` keys, defaults and examples.
-
 ## Development
 
 ```bash
 nix develop --accept-flake-config
 meson setup build
 meson compile -C build
+./scripts/check.sh   # py_compile backend, bash -n bin/*, meson compile
 ```
 
-Source layout (C++ overlay and Studio are split by responsibility; Python
-backend is a package):
+Source layout:
 
-```
+```text
 backend/live_chat_backend/   broker, config, protocol, history, emotes, platforms
 src/overlay/                 Wayland overlay executable modules
 src/studio/                  Adwaita Studio modules
 bin/                         user-facing wrappers and helper scripts
-docs/                        architecture and configuration reference
+docs/                        architecture, CLI, configuration and screenshots
 protocols/                   wlr-layer-shell and xdg-shell XML protocols
+research/                    dated competitor/UX research notes
+DESIGN.md                    Studio design contract and review checklist
 ```
 
-Please see [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+- Start with [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+- Read [DESIGN.md](DESIGN.md) before changing Studio UI.
+- See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the process model and
+  module responsibilities.
+- Background on comparable tools and the Studio redesign:
+  [research/2026-12-29-multiplatform-chat-overlay-ux.md](research/2026-12-29-multiplatform-chat-overlay-ux.md).
 
 ## Known limitations
 
@@ -282,7 +304,7 @@ Please see [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
   InnerTube, Twitch IRC, Kick web realtime). They can change without notice.
 - Studio shows the configured output list from `niri msg outputs`; on other
   compositors the automatic first-output option is still available.
-- Changing the target output requires restarting the overlays to recreate their
+- Changing the target output requires restarting overlays to recreate their
   layer surfaces.
 - Alert TTS uses `spd-say`; alert sounds use `pw-play`, `paplay` or `mpv` when
   available.

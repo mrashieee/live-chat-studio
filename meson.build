@@ -59,6 +59,7 @@ libadwaita = dependency('libadwaita-1')
 gsettings_desktop = dependency('gsettings-desktop-schemas')
 
 studio_c_args = [
+  '-DLIVE_CHAT_OVERLAY_VERSION="@0@"'.format(meson.project_version()),
   '-DGTK4_PREFIX="@0@"'.format(gtk4.get_variable(pkgconfig : 'prefix')),
   '-DGTK4_VERSION="@0@"'.format(gtk4.version()),
   '-DADW_PREFIX="@0@"'.format(libadwaita.get_variable(pkgconfig : 'prefix')),

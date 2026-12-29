@@ -10,7 +10,7 @@ select the mode for you:
 | `bin/live-chat-stats` | `live-chat-overlay --stats` |
 | `bin/live-chat-media` | `live-chat-overlay --media` (legacy standalone media overlay; Studio now uses Media widgets) |
 | `bin/live-chat-widget ID` | `live-chat-overlay --widget ID` |
-| `bin/live-chat-studio` | Studio GUI (`--history alerts` opens a history window directly) |
+| `bin/live-chat-studio` | Studio GUI (`--page overview\|surfaces\|channels\|chat\|alerts\|stats\|widgets\|data`, `--history alerts` opens a history window directly) |
 | `bin/live-chat-broker` | Shared broker (`--config PATH`, `--reload`, `--quit`) |
 | `bin/live-chat-widget-slot SLOT [reset|toggle|edit]` | Act on the Nth widget in `widgets.conf` |
 

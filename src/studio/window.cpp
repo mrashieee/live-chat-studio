@@ -1,5 +1,9 @@
 #include "studio.hpp"
 
+#ifndef LIVE_CHAT_OVERLAY_VERSION
+#define LIVE_CHAT_OVERLAY_VERSION "0.3.0"
+#endif
+
 static void on_alert_test_clicked(GtkButton*, gpointer)
 {
     if (!g_alert_test_kind)
@@ -114,6 +118,7 @@ void on_apply(GtkButton*, gpointer)
     } else {
         set_status_from_error("Saved; overlays not running", out);
     }
+    mark_config_dirty(false);
     refresh_states();
 }
 
@@ -149,16 +154,6 @@ void on_edit_both(GtkButton*, gpointer)
         set_status("Toggled edit mode on all overlays and widgets");
     else
         set_status_from_error("Edit all failed", out);
-}
-
-static void on_clear_media_cache(GtkButton*, gpointer)
-{
-    std::string out;
-    int rc = run_cmd({project_root() + "/bin/live-chat-overlay", "--media", "clear-media-cache"}, &out);
-    if (rc == 0)
-        set_status("Cleared downloaded media cache and refreshed media overlay");
-    else
-        set_status_from_error("Clear media cache failed", out);
     refresh_states();
 }
 
@@ -226,6 +221,7 @@ static void on_import_done(GObject* source, GAsyncResult* result, gpointer)
         clean_legacy_config_keys();
         run_cmd({project_root() + "/bin/live-chat-overlay", "reload-style-all"}, &out);
         set_status("Imported config bundle; restart Studio to refresh fields");
+        mark_config_dirty(false);
     } else {
         set_status_from_error("Import failed", out);
     }
@@ -248,78 +244,317 @@ static void on_import_clicked(GtkButton*, gpointer)
     g_object_unref(dialog);
 }
 
-static AdwActionRow* make_entry_action_row(AdwEntryRow* entry)
+static void on_open_path_done(GObject* source, GAsyncResult* result, gpointer)
 {
-    return ADW_ACTION_ROW(entry);
+    GError* err = nullptr;
+    if (!gtk_file_launcher_launch_finish(GTK_FILE_LAUNCHER(source), result, &err)) {
+        set_status_from_error("Could not open location", err ? err->message : "");
+        if (err)
+            g_error_free(err);
+    }
 }
 
-static void build_overlay_groups(AdwPreferencesPage* page, const std::map<std::string, std::string>& kv)
+static void open_path(const std::string& path, bool directory)
 {
-    // ---- Overlays placement ----
-    AdwPreferencesGroup* place_group = ADW_PREFERENCES_GROUP(make_group("Overlays"));
+    if (directory) {
+        std::error_code ec;
+        fs::create_directories(path, ec);
+    }
+    GFile* file = g_file_new_for_path(path.c_str());
+    GtkFileLauncher* launcher = gtk_file_launcher_new(file);
+    gtk_file_launcher_launch(launcher, g_main_window, nullptr, on_open_path_done, nullptr);
+    g_object_unref(launcher);
+    g_object_unref(file);
+}
+
+void open_about_window()
+{
+    if (!g_main_window)
+        return;
+    AdwAboutDialog* about = ADW_ABOUT_DIALOG(adw_about_dialog_new());
+    adw_about_dialog_set_application_name(about, "Live Chat Overlay");
+    adw_about_dialog_set_application_icon(about, "video-display-symbolic");
+    adw_about_dialog_set_developer_name(about, "Muhammad Rashid K (Rashocean)");
+    adw_about_dialog_set_version(about, LIVE_CHAT_OVERLAY_VERSION);
+    adw_about_dialog_set_comments(about,
+        "Native Wayland live chat, alerts, statistics and widgets for YouTube Live, "
+        "Twitch and Kick. Local-first, click-through layer-shell overlays with a "
+        "shared Python chat broker. Free and open source under the MIT license.");
+    adw_about_dialog_set_license_type(about, GTK_LICENSE_MIT_X11);
+    adw_about_dialog_set_copyright(about, "© 2026 Muhammad Rashid K");
+    adw_dialog_present(ADW_DIALOG(about), GTK_WIDGET(g_main_window));
+}
+
+// ---------------------------------------------------------------------------
+// Shared helpers for the redesigned pages
+// ---------------------------------------------------------------------------
+
+static AdwPreferencesPage* new_page()
+{
+    return ADW_PREFERENCES_PAGE(adw_preferences_page_new());
+}
+
+static std::string version_text()
+{
+    return std::string("Version ") + LIVE_CHAT_OVERLAY_VERSION + " · MIT license";
+}
+
+static void connect_dirty_signal(GtkWidget* widget, const char* signal)
+{
+    if (!widget)
+        return;
+    g_signal_connect(widget, signal, G_CALLBACK(+[](GtkWidget*, gpointer) {
+        mark_config_dirty(true);
+    }), nullptr);
+}
+
+static GtkWidget* add_row_button(AdwActionRow* row, const char* label, GCallback cb,
+                                 gpointer data, bool suggested = false)
+{
+    GtkWidget* btn = gtk_button_new_with_label(label);
+    if (suggested)
+        gtk_widget_add_css_class(btn, "suggested-action");
+    gtk_widget_set_valign(btn, GTK_ALIGN_CENTER);
+    g_signal_connect(btn, "clicked", cb, data);
+    adw_action_row_add_suffix(row, btn);
+    return btn;
+}
+
+// ---------------------------------------------------------------------------
+// Overview
+// ---------------------------------------------------------------------------
+
+static AdwActionRow* make_overview_channel_row(AdwPreferencesGroup* group, const char* title,
+                                               GtkWidget** out_pill)
+{
+    AdwActionRow* row = ADW_ACTION_ROW(adw_action_row_new());
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), title);
+    adw_action_row_set_subtitle(row, "No link configured");
+    GtkWidget* suffix = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    gtk_widget_set_valign(suffix, GTK_ALIGN_CENTER);
+    *out_pill = make_status_pill("Not linked");
+    gtk_box_append(GTK_BOX(suffix), *out_pill);
+    GtkWidget* edit = gtk_button_new_with_label("Edit");
+    gtk_widget_set_valign(edit, GTK_ALIGN_CENTER);
+    g_signal_connect(edit, "clicked", G_CALLBACK(+[](GtkButton*, gpointer) {
+        show_page("channels");
+    }), nullptr);
+    gtk_box_append(GTK_BOX(suffix), edit);
+    adw_action_row_add_suffix(row, suffix);
+    adw_preferences_group_add(group, GTK_WIDGET(row));
+    return row;
+}
+
+static AdwPreferencesPage* build_overview_page()
+{
+    AdwPreferencesPage* page = new_page();
+
+    AdwPreferencesGroup* live = ADW_PREFERENCES_GROUP(make_group("Live status"));
+    adw_preferences_group_set_description(live,
+        "The switch in the header starts and stops every overlay, widget and the shared broker.");
+    AdwActionRow* service_row = ADW_ACTION_ROW(adw_action_row_new());
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(service_row), "Overlay service");
+    adw_action_row_set_subtitle(service_row, "Checking process state...");
+    adw_action_row_set_subtitle_lines(service_row, 2);
+    g_ov_detail_row = service_row;
+    g_ov_service_pill = make_status_pill("OFFLINE");
+    adw_action_row_add_suffix(service_row, g_ov_service_pill);
+    adw_preferences_group_add(live, GTK_WIDGET(service_row));
+    adw_preferences_page_add(page, live);
+
+    AdwPreferencesGroup* channels = ADW_PREFERENCES_GROUP(make_group("Channels"));
+    adw_preferences_group_set_description(channels,
+        "Paste a live channel link on the Channels page. Public chat needs no login or API key.");
+    g_ov_yt_row = make_overview_channel_row(channels, "YouTube", &g_ov_yt_pill);
+    g_ov_tw_row = make_overview_channel_row(channels, "Twitch", &g_ov_tw_pill);
+    g_ov_kk_row = make_overview_channel_row(channels, "Kick", &g_ov_kk_pill);
+    adw_preferences_page_add(page, channels);
+
+    AdwPreferencesGroup* actions = ADW_PREFERENCES_GROUP(make_group("Quick actions"));
+    adw_preferences_group_set_description(actions,
+        "Fast controls for live placement, visibility, alert previews and history.");
+
+    AdwActionRow* place_row = ADW_ACTION_ROW(adw_action_row_new());
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(place_row), "Edit and visibility");
+    adw_action_row_set_subtitle(place_row,
+        "Move or resize overlays on screen, or hide them without stopping the processes.");
+    add_action_button(place_row, "Edit all", "toggle-edit-all", true,
+                      "Toggled edit mode on all overlays and widgets");
+    add_action_button(place_row, "Hide / Show", "toggle-visibility-all", false,
+                      "Toggled overlay visibility");
+    adw_preferences_group_add(actions, GTK_WIDGET(place_row));
+
+    AdwActionRow* alert_row = ADW_ACTION_ROW(adw_action_row_new());
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(alert_row), "Alert preview");
+    adw_action_row_set_subtitle(alert_row,
+        "Queue a sample Super Chat alert. Requires the alerts overlay to be running.");
+    add_action_button(alert_row, "Test Super Chat", "--alerts alert-test superchat", false,
+                      "Queued test alert: superchat");
+    adw_preferences_group_add(actions, GTK_WIDGET(alert_row));
+
+    AdwActionRow* history_row = ADW_ACTION_ROW(adw_action_row_new());
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(history_row), "History");
+    adw_action_row_set_subtitle(history_row,
+        "Read the last 1000 chat messages or the last 100 special alerts.");
+    add_row_button(history_row, "Comments", G_CALLBACK(+[](GtkButton*, gpointer) {
+        open_history_window(false);
+    }), nullptr);
+    add_row_button(history_row, "Alerts", G_CALLBACK(+[](GtkButton*, gpointer) {
+        open_history_window(true);
+    }), nullptr);
+    adw_preferences_group_add(actions, GTK_WIDGET(history_row));
+    adw_preferences_page_add(page, actions);
+
+    AdwPreferencesGroup* recent_group = ADW_PREFERENCES_GROUP(make_group("Recent chat"));
+    g_ov_recent_row = ADW_ACTION_ROW(adw_action_row_new());
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(g_ov_recent_row), "Latest messages");
+    adw_preferences_row_set_use_markup(ADW_PREFERENCES_ROW(g_ov_recent_row), FALSE);
+    adw_action_row_set_subtitle_lines(g_ov_recent_row, 0);
+    adw_action_row_set_subtitle(g_ov_recent_row,
+        "No chat messages yet. Connect a channel and start the overlays.");
+    adw_preferences_group_add(recent_group, GTK_WIDGET(g_ov_recent_row));
+    adw_preferences_page_add(page, recent_group);
+
+    AdwPreferencesGroup* shortcuts = ADW_PREFERENCES_GROUP(make_group("Shortcuts"));
+    AdwActionRow* shortcut_row = ADW_ACTION_ROW(adw_action_row_new());
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(shortcut_row), "Niri keybinds");
+    adw_action_row_set_subtitle_lines(shortcut_row, 0);
+    adw_action_row_set_subtitle(shortcut_row,
+        "Mod+E edit placement  ·  Mod+Alt+E hide/show  ·  Mod+Alt+L open Studio");
+    adw_preferences_group_add(shortcuts, GTK_WIDGET(shortcut_row));
+    adw_preferences_page_add(page, shortcuts);
+
+    return page;
+}
+
+// ---------------------------------------------------------------------------
+// Surfaces
+// ---------------------------------------------------------------------------
+
+static AdwPreferencesPage* build_surfaces_page()
+{
+    AdwPreferencesPage* page = new_page();
+
+    AdwPreferencesGroup* proc_group = ADW_PREFERENCES_GROUP(make_group("Overlay processes"));
+    adw_preferences_group_set_description(proc_group,
+        "Each surface is an independent click-through Wayland layer. Toggle a process off to stop it.");
+    auto add_proc = [&](const char* title, const char* subtitle, const char* wrapper,
+                        GtkSwitch** out_switch, GtkWidget** out_pill) {
+        AdwActionRow* row = ADW_ACTION_ROW(adw_action_row_new());
+        adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), title);
+        adw_action_row_set_subtitle(row, subtitle);
+        *out_pill = make_status_pill("Stopped");
+        adw_action_row_add_suffix(row, *out_pill);
+        add_process_switch(row, wrapper, out_switch);
+        adw_preferences_group_add(proc_group, GTK_WIDGET(row));
+    };
+    add_proc("Chat overlay",
+             "Streaming chat from YouTube, Twitch and Kick through the shared broker",
+             "live-chat-overlay", &g_sw_chat, &g_chat_state_label);
+    add_proc("Alerts overlay",
+             "One animated special event alert at a time, hidden when idle",
+             "live-chat-alerts", &g_sw_alerts, &g_alerts_state_label);
+    add_proc("Statistics overlay",
+             "Subs, Gifts, Raids, Super Chat, Likes and Comments per platform",
+             "live-chat-stats", &g_sw_stats, &g_stats_state_label);
+    adw_preferences_page_add(page, proc_group);
+
+    AdwPreferencesGroup* place_group = ADW_PREFERENCES_GROUP(make_group("Placement and visibility"));
     AdwActionRow* edit_row = ADW_ACTION_ROW(adw_action_row_new());
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(edit_row), "Edit and place overlays");
     adw_action_row_set_subtitle(edit_row,
-        "Click through normally. In edit mode: left-drag move, right-drag resize, OP -/+ opacity, red X closes.");
+        "In edit mode: left-drag move, right-drag resize, OP -/+ opacity, red X closes.");
+    adw_action_row_set_subtitle_lines(edit_row, 2);
     add_action_button(edit_row, "Chat", "toggle-edit", false, "Toggled chat overlay edit mode");
     add_action_button(edit_row, "Alerts", "--alerts toggle-edit", false, "Toggled alerts overlay edit mode");
     add_action_button(edit_row, "Stats", "--stats toggle-edit", false, "Toggled stats overlay edit mode");
-    add_action_button(edit_row, "All", "toggle-edit-all", true, "Toggled edit mode on all overlays and widgets");
+    add_action_button(edit_row, "All", "toggle-edit-all", true,
+                      "Toggled edit mode on all overlays and widgets");
     adw_preferences_group_add(place_group, GTK_WIDGET(edit_row));
 
     AdwActionRow* visibility_row = ADW_ACTION_ROW(adw_action_row_new());
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(visibility_row), "Hide or show overlays");
     adw_action_row_set_subtitle(visibility_row,
-        "Hide all overlays and widgets from the screen without stopping them, or show them again");
+        "Hide all overlays and widgets without stopping them, or restore the saved positions");
     add_action_button(visibility_row, "Hide / Show", "toggle-visibility-all", false,
                       "Toggled overlay visibility");
     add_action_button(visibility_row, "Reset positions", "reset-geometry-all", false,
                       "Reset overlay positions and sizes to defaults");
     adw_preferences_group_add(place_group, GTK_WIDGET(visibility_row));
     adw_preferences_page_add(page, place_group);
+
+    AdwPreferencesGroup* broker_group = ADW_PREFERENCES_GROUP(make_group("Shared broker"));
+    adw_preferences_group_set_description(broker_group,
+        "One local Python process connects to each configured platform and fans messages out to all overlays.");
+    AdwActionRow* broker_row = ADW_ACTION_ROW(adw_action_row_new());
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(broker_row), "Chat broker");
+    adw_action_row_set_subtitle(broker_row,
+        "Starts automatically with the first overlay and exits shortly after the last one disconnects.");
+    adw_action_row_set_subtitle_lines(broker_row, 2);
+    g_broker_state_label = make_status_pill("Stopped");
+    adw_action_row_add_suffix(broker_row, g_broker_state_label);
+    add_action_button(broker_row, "Reload", "broker-reload", false,
+                      "Reloaded broker workers and overlay styles");
+    adw_preferences_group_add(broker_group, GTK_WIDGET(broker_row));
+    adw_preferences_page_add(page, broker_group);
+
+    return page;
 }
 
-static void build_process_group(AdwPreferencesPage* page)
+// ---------------------------------------------------------------------------
+// Channels
+// ---------------------------------------------------------------------------
+
+static void update_channels_ui()
 {
-    AdwPreferencesGroup* proc_group = ADW_PREFERENCES_GROUP(make_group("Overlay processes"));
-    auto add_proc = [&](const char* title, const char* subtitle, const char* wrapper, GtkSwitch** out_switch) {
-        AdwActionRow* row = ADW_ACTION_ROW(adw_action_row_new());
-        adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), title);
-        adw_action_row_set_subtitle(row, subtitle);
-        add_process_switch(row, wrapper, out_switch);
-        adw_preferences_group_add(proc_group, GTK_WIDGET(row));
+    struct Channel {
+        AdwEntryRow* entry;
+        AdwPreferencesGroup* group;
+        const char* hint;
     };
-    add_proc("Chat overlay", "Streaming chat messages from configured platforms (shared chat broker)",
-             "live-chat-overlay", &g_sw_chat);
-    add_proc("Event alerts overlay", "One animated special event alert at a time, hidden when idle",
-             "live-chat-alerts", &g_sw_alerts);
-    add_proc("Statistics overlay",
-             "Subs, Gifts, Raids, Super Chat, Likes and Comments; all-time, session, or both",
-             "live-chat-stats", &g_sw_stats);
-    adw_preferences_page_add(page, proc_group);
+    Channel channels[] = {
+        {g_yt_entry, g_yt_group, "YouTube live video, /live channel URL or handle"},
+        {g_tw_entry, g_tw_group, "Twitch channel URL or name"},
+        {g_kick_entry, g_kk_group, "Kick channel URL or slug"},
+    };
+    for (const auto& c : channels) {
+        if (!c.entry || !c.group)
+            continue;
+        std::string url = trim_copy(gtk_editable_get_text(GTK_EDITABLE(c.entry)));
+        std::string desc;
+        if (url.empty())
+            desc = std::string("Not linked. Paste a ") + c.hint + " above.";
+        else
+            desc = "Linked to " + url + ". Public chat connects when the overlays are running.";
+        adw_preferences_group_set_description(c.group, desc.c_str());
+    }
 }
 
-static void build_links_group(AdwPreferencesPage* page, const std::map<std::string, std::string>& kv)
+static AdwPreferencesGroup* build_channel_group(const char* title, const char* entry_title,
+                                                const char* key, const std::map<std::string, std::string>& kv,
+                                                AdwEntryRow** out_entry)
 {
-    AdwPreferencesGroup* links_group = ADW_PREFERENCES_GROUP(make_group("Stream links"));
-    g_yt_entry = ADW_ENTRY_ROW(adw_entry_row_new());
-    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(g_yt_entry),
-        "YouTube Live URL (video or /live channel link; leave empty to disable)");
-    gtk_editable_set_text(GTK_EDITABLE(g_yt_entry), cfg_str(kv, "youtube_url", "").c_str());
-    adw_preferences_group_add(links_group, GTK_WIDGET(g_yt_entry));
+    AdwPreferencesGroup* group = ADW_PREFERENCES_GROUP(make_group(title));
+    AdwEntryRow* entry = ADW_ENTRY_ROW(adw_entry_row_new());
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(entry), entry_title);
+    gtk_editable_set_text(GTK_EDITABLE(entry), cfg_str(kv, key, "").c_str());
+    adw_preferences_group_add(group, GTK_WIDGET(entry));
+    *out_entry = entry;
+    return group;
+}
 
-    g_tw_entry = ADW_ENTRY_ROW(adw_entry_row_new());
-    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(g_tw_entry),
-        "Twitch channel URL or name (leave empty to disable)");
-    gtk_editable_set_text(GTK_EDITABLE(g_tw_entry), cfg_str(kv, "twitch_url", "").c_str());
-    adw_preferences_group_add(links_group, GTK_WIDGET(g_tw_entry));
+static AdwPreferencesPage* build_channels_page(const std::map<std::string, std::string>& kv)
+{
+    AdwPreferencesPage* page = new_page();
 
-    g_kick_entry = ADW_ENTRY_ROW(adw_entry_row_new());
-    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(g_kick_entry),
-        "Kick channel URL or name (leave empty to disable)");
-    gtk_editable_set_text(GTK_EDITABLE(g_kick_entry), cfg_str(kv, "kick_url", "").c_str());
-    adw_preferences_group_add(links_group, GTK_WIDGET(g_kick_entry));
+    g_yt_group = build_channel_group("YouTube", "YouTube Live URL", "youtube_url", kv, &g_yt_entry);
+    g_tw_group = build_channel_group("Twitch", "Twitch channel URL or name", "twitch_url", kv, &g_tw_entry);
+    g_kk_group = build_channel_group("Kick", "Kick channel URL or name", "kick_url", kv, &g_kick_entry);
+    adw_preferences_page_add(page, g_yt_group);
+    adw_preferences_page_add(page, g_tw_group);
+    adw_preferences_page_add(page, g_kk_group);
 
+    AdwPreferencesGroup* output_group = ADW_PREFERENCES_GROUP(make_group("Wayland output"));
     g_output_names = fetch_output_names();
     std::vector<std::string> storage;
     storage.push_back("First available output (automatic)");
@@ -336,22 +571,98 @@ static void build_links_group(AdwPreferencesPage* page, const std::map<std::stri
             selected = static_cast<int>(i) + 1;
     }
     AdwActionRow* output_row = ADW_ACTION_ROW(adw_action_row_new());
-    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(output_row), "Wayland output / monitor");
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(output_row), "Target output / monitor");
     adw_action_row_set_subtitle(output_row,
         "Overlay target and HiDPI scale follow this output. Restart overlays after changing it.");
+    adw_action_row_set_subtitle_lines(output_row, 2);
     GtkWidget* dd = gtk_drop_down_new_from_strings(items.data());
     gtk_drop_down_set_selected(GTK_DROP_DOWN(dd), selected);
     gtk_widget_set_valign(dd, GTK_ALIGN_CENTER);
     adw_action_row_add_suffix(output_row, dd);
     g_output_dropdown = GTK_DROP_DOWN(dd);
-    adw_preferences_group_add(links_group, GTK_WIDGET(output_row));
-    adw_preferences_page_add(page, links_group);
+    adw_preferences_group_add(output_group, GTK_WIDGET(output_row));
+    adw_preferences_page_add(page, output_group);
+
+    AdwPreferencesGroup* notes = ADW_PREFERENCES_GROUP(make_group("How links work"));
+    AdwActionRow* note_row = ADW_ACTION_ROW(adw_action_row_new());
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(note_row), "Local and login-free");
+    adw_action_row_set_subtitle(note_row,
+        "Chats are read from public web endpoints. Leave a link empty to disable that platform. "
+        "Press Apply changes to reconnect workers when a link changes.");
+    adw_action_row_set_subtitle_lines(note_row, 0);
+    adw_preferences_group_add(notes, GTK_WIDGET(note_row));
+    adw_preferences_page_add(page, notes);
+
+    return page;
 }
 
-static void build_alert_groups(AdwPreferencesPage* page, const std::map<std::string, std::string>& kv,
-                               double duration_v, GdkRGBA yt_color, GdkRGBA tw_color, GdkRGBA kick_color)
+// ---------------------------------------------------------------------------
+// Chat style
+// ---------------------------------------------------------------------------
+
+static AdwPreferencesPage* build_chat_page()
 {
-    AdwPreferencesGroup* alert_style = ADW_PREFERENCES_GROUP(make_group("Alerts overlay style"));
+    AdwPreferencesPage* page = new_page();
+    AdwPreferencesGroup* chat_group = ADW_PREFERENCES_GROUP(make_group("Chat overlay style"));
+    adw_preferences_group_set_description(chat_group,
+        "Size, padding and feathered panel opacity for the unified chat overlay.");
+    adw_preferences_group_add(chat_group, GTK_WIDGET(make_spin_row(
+        "Font size", "Chat text size before UI scale", 8.0, 64.0, 1.0, 0, &g_chat_font)));
+    adw_preferences_group_add(chat_group, GTK_WIDGET(make_spin_row(
+        "UI scale", "Scales padding, icons and controls", 0.5, 3.0, 0.05, 2, &g_chat_scale)));
+    adw_preferences_group_add(chat_group, GTK_WIDGET(make_spin_row(
+        "Background opacity (%)", "Feathered panel background opacity", 5.0, 100.0, 5.0, 0,
+        &g_chat_opacity)));
+    adw_preferences_page_add(page, chat_group);
+    return page;
+}
+
+// ---------------------------------------------------------------------------
+// Alerts
+// ---------------------------------------------------------------------------
+
+static AdwExpanderRow* add_expander(AdwPreferencesGroup* group, const char* title, const char* subtitle)
+{
+    AdwExpanderRow* row = ADW_EXPANDER_ROW(adw_expander_row_new());
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), title);
+    adw_expander_row_set_subtitle(row, subtitle);
+    adw_preferences_group_add(group, GTK_WIDGET(row));
+    return row;
+}
+
+static AdwPreferencesPage* build_alerts_page(const std::map<std::string, std::string>& kv,
+                                            double duration_v, GdkRGBA yt_color,
+                                            GdkRGBA tw_color, GdkRGBA kick_color)
+{
+    AdwPreferencesPage* page = new_page();
+
+    AdwPreferencesGroup* queue_group = ADW_PREFERENCES_GROUP(make_group("Queue and test"));
+    adw_preferences_group_set_description(queue_group,
+        "Controls for the live alert queue. Requires the alerts overlay to be running.");
+    AdwActionRow* queue_row = ADW_ACTION_ROW(adw_action_row_new());
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(queue_row), "Alert queue");
+    adw_action_row_set_subtitle(queue_row, "Skip the current alert or clear everything waiting");
+    add_action_button(queue_row, "Skip", "--alerts alert-skip", false, "Skipped current alert");
+    add_action_button(queue_row, "Clear", "--alerts alert-clear", false, "Cleared alert queue");
+    adw_preferences_group_add(queue_group, GTK_WIDGET(queue_row));
+
+    AdwActionRow* test_row = ADW_ACTION_ROW(adw_action_row_new());
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(test_row), "Test alert");
+    adw_action_row_set_subtitle(test_row,
+        "Queue a sample event to check layout, images, sound and speech");
+    const char* kinds[] = {"sub", "gift", "raid", "bits", "member", "superchat", "announce", "kick",
+                           "all", nullptr};
+    GtkWidget* kind_dd = gtk_drop_down_new_from_strings(kinds);
+    gtk_widget_set_valign(kind_dd, GTK_ALIGN_CENTER);
+    g_alert_test_kind = GTK_DROP_DOWN(kind_dd);
+    adw_action_row_add_suffix(test_row, kind_dd);
+    GtkWidget* test_btn = gtk_button_new_with_label("Test");
+    add_button_to_row(test_row, test_btn);
+    g_signal_connect(test_btn, "clicked", G_CALLBACK(on_alert_test_clicked), nullptr);
+    adw_preferences_group_add(queue_group, GTK_WIDGET(test_row));
+    adw_preferences_page_add(page, queue_group);
+
+    AdwPreferencesGroup* alert_style = ADW_PREFERENCES_GROUP(make_group("Timing and style"));
     adw_preferences_group_add(alert_style, GTK_WIDGET(make_spin_row(
         "Alert duration (seconds)", "How long each queued alert stays on screen", 1.0, 300.0, 1.0,
         1, &g_alerts_duration)));
@@ -371,7 +682,9 @@ static void build_alert_groups(AdwPreferencesPage* page, const std::map<std::str
         "Kick accent color", "Card fill, outline and horizontal border edges", kick_color, &g_kick_color)));
     adw_preferences_page_add(page, alert_style);
 
-    AdwPreferencesGroup* filters = ADW_PREFERENCES_GROUP(make_group("Alerts event filters"));
+    AdwPreferencesGroup* filters = ADW_PREFERENCES_GROUP(make_group("Event filters"));
+    adw_preferences_group_set_description(filters,
+        "Choose which events enter the alert queue. Events are still counted for statistics.");
     adw_preferences_group_add(filters, GTK_WIDGET(make_switch_row(
         "YouTube Super Chats and Super Stickers", "Paid highlighted messages", true, &g_show_superchat)));
     adw_preferences_group_add(filters, GTK_WIDGET(make_switch_row(
@@ -388,82 +701,75 @@ static void build_alert_groups(AdwPreferencesPage* page, const std::map<std::str
         "Twitch announcements", "Streamer /announce messages", true, &g_show_announcements)));
     adw_preferences_page_add(page, filters);
 
-    AdwPreferencesGroup* presentation = ADW_PREFERENCES_GROUP(
-        make_group("Alerts presentation, sound and TTS"));
-    auto add_alert_entry = [&](const char* title, const std::string& key, AdwEntryRow** out, bool picker) {
+    AdwPreferencesGroup* media = ADW_PREFERENCES_GROUP(make_group("Alert media"));
+    adw_preferences_group_set_description(media,
+        "Optional per-event GIF/image overrides and alert sounds. Sounds play with pw-play, paplay or mpv.");
+
+    auto add_alert_entry_child = [&](AdwExpanderRow* expander, const char* title,
+                                     const std::string& key, AdwEntryRow** out,
+                                     const char* picker_title) {
         AdwEntryRow* e = ADW_ENTRY_ROW(adw_entry_row_new());
         adw_preferences_row_set_title(ADW_PREFERENCES_ROW(e), title);
         gtk_editable_set_text(GTK_EDITABLE(e), cfg_str(kv, key, "").c_str());
-        if (picker)
-            attach_file_picker(e, "Choose media for alert", false);
+        attach_file_picker(e, picker_title, false);
         *out = e;
-        adw_preferences_group_add(presentation, GTK_WIDGET(e));
+        adw_expander_row_add_row(expander, GTK_WIDGET(e));
     };
-    add_alert_entry("Super Chat / sticker GIF or image (path or URL)", "alert_image_superchat",
-                    &g_alert_image_superchat, true);
-    add_alert_entry("Sub / member / announcement GIF or image", "alert_image_sub",
-                    &g_alert_image_sub, true);
-    add_alert_entry("Gift sub GIF or image", "alert_image_gift", &g_alert_image_gift, true);
-    add_alert_entry("Raid / host GIF or image", "alert_image_raid", &g_alert_image_raid, true);
-    add_alert_entry("Bits cheer GIF or image", "alert_image_bits", &g_alert_image_bits, true);
 
-    g_alert_sound_enabled = nullptr;
+    AdwExpanderRow* images_exp = add_expander(media, "Per-event images",
+        "GIF or image shown beside each alert type (path or URL)");
+    add_alert_entry_child(images_exp, "Super Chat / sticker GIF or image", "alert_image_superchat",
+                          &g_alert_image_superchat, "Choose media for alert");
+    add_alert_entry_child(images_exp, "Sub / member / announcement GIF or image", "alert_image_sub",
+                          &g_alert_image_sub, "Choose media for alert");
+    add_alert_entry_child(images_exp, "Gift sub GIF or image", "alert_image_gift",
+                          &g_alert_image_gift, "Choose media for alert");
+    add_alert_entry_child(images_exp, "Raid / host GIF or image", "alert_image_raid",
+                          &g_alert_image_raid, "Choose media for alert");
+    add_alert_entry_child(images_exp, "Bits cheer GIF or image", "alert_image_bits",
+                          &g_alert_image_bits, "Choose media for alert");
+
     AdwActionRow* sound_row = make_switch_row(
-        "Alert sound", "Play a sound file when a new alert reaches the front of the queue",
+        "Alert sounds", "Play a sound file when a new alert reaches the front of the queue",
         cfg_bool(kv, "alert_sound_enabled", false), &g_alert_sound_enabled);
-    adw_preferences_group_add(presentation, GTK_WIDGET(sound_row));
-    g_alert_sound_file = ADW_ENTRY_ROW(adw_entry_row_new());
-    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(g_alert_sound_file),
-        "Default alert sound file (fallback for all event types)");
-    gtk_editable_set_text(GTK_EDITABLE(g_alert_sound_file),
-                          cfg_str(kv, "alert_sound_file", "").c_str());
-    attach_file_picker(g_alert_sound_file, "Choose default alert sound", false);
-    adw_preferences_group_add(presentation, GTK_WIDGET(g_alert_sound_file));
+    adw_preferences_group_add(media, GTK_WIDGET(sound_row));
+    AdwEntryRow* default_sound = ADW_ENTRY_ROW(adw_entry_row_new());
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(default_sound),
+        "Default sound file (fallback for every type)");
+    gtk_editable_set_text(GTK_EDITABLE(default_sound), cfg_str(kv, "alert_sound_file", "").c_str());
+    attach_file_picker(default_sound, "Choose default alert sound", false);
+    g_alert_sound_file = default_sound;
+    adw_preferences_group_add(media, GTK_WIDGET(default_sound));
 
-    auto add_sound_entry = [&](const char* title, const std::string& key, AdwEntryRow** out) {
-        AdwEntryRow* e = ADW_ENTRY_ROW(adw_entry_row_new());
-        adw_preferences_row_set_title(ADW_PREFERENCES_ROW(e), title);
-        gtk_editable_set_text(GTK_EDITABLE(e), cfg_str(kv, key, "").c_str());
-        attach_file_picker(e, "Choose sound for this alert type", false);
-        *out = e;
-        adw_preferences_group_add(presentation, GTK_WIDGET(e));
-    };
-    add_sound_entry("Super Chat / sticker alert sound", "alert_sound_superchat",
-                    &g_alert_sound_superchat);
-    add_sound_entry("Sub / member / announcement alert sound", "alert_sound_sub",
-                    &g_alert_sound_sub);
-    add_sound_entry("Gift sub alert sound", "alert_sound_gift", &g_alert_sound_gift);
-    add_sound_entry("Raid / host alert sound", "alert_sound_raid", &g_alert_sound_raid);
-    add_sound_entry("Bits cheer alert sound", "alert_sound_bits", &g_alert_sound_bits);
+    AdwExpanderRow* sounds_exp = add_expander(media, "Per-event sounds",
+        "Optional sound overrides; the default file is used when empty");
+    add_alert_entry_child(sounds_exp, "Super Chat / sticker alert sound", "alert_sound_superchat",
+                          &g_alert_sound_superchat, "Choose sound for this alert type");
+    add_alert_entry_child(sounds_exp, "Sub / member / announcement alert sound", "alert_sound_sub",
+                          &g_alert_sound_sub, "Choose sound for this alert type");
+    add_alert_entry_child(sounds_exp, "Gift sub alert sound", "alert_sound_gift",
+                          &g_alert_sound_gift, "Choose sound for this alert type");
+    add_alert_entry_child(sounds_exp, "Raid / host alert sound", "alert_sound_raid",
+                          &g_alert_sound_raid, "Choose sound for this alert type");
+    add_alert_entry_child(sounds_exp, "Bits cheer alert sound", "alert_sound_bits",
+                          &g_alert_sound_bits, "Choose sound for this alert type");
+    adw_preferences_page_add(page, media);
 
+    AdwPreferencesGroup* tts = ADW_PREFERENCES_GROUP(make_group("Spoken alerts"));
+    adw_preferences_group_set_description(tts,
+        "Uses spd-say to speak alerts aloud. Placeholders: {platform} {badge} {author} {text}.");
     g_alert_tts_enabled = nullptr;
     AdwActionRow* tts_row = make_switch_row(
-        "Spoken alerts (TTS)", "Speak alerts with spd-say using the template below",
+        "Spoken alerts (TTS)", "Speak new alerts with spd-say using the template below",
         cfg_bool(kv, "alert_tts_enabled", false), &g_alert_tts_enabled);
-    adw_preferences_group_add(presentation, GTK_WIDGET(tts_row));
+    adw_preferences_group_add(tts, GTK_WIDGET(tts_row));
     g_alert_tts_template = ADW_ENTRY_ROW(adw_entry_row_new());
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(g_alert_tts_template),
-        "TTS template: {platform} {badge} {author} {text}");
+        "TTS template");
     gtk_editable_set_text(GTK_EDITABLE(g_alert_tts_template),
                           cfg_str(kv, "alert_tts_template", "{platform} {badge} {author}: {text}").c_str());
-    adw_preferences_group_add(presentation, GTK_WIDGET(g_alert_tts_template));
-
-    AdwActionRow* queue_row = ADW_ACTION_ROW(adw_action_row_new());
-    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(queue_row), "Alert queue controls");
-    adw_action_row_set_subtitle(queue_row, "Skip or clear queued alerts, or test one event type");
-    add_action_button(queue_row, "Skip", "--alerts alert-skip", false, "Skipped current alert");
-    add_action_button(queue_row, "Clear", "--alerts alert-clear", false, "Cleared alert queue");
-    const char* kinds[] = {"sub", "gift", "raid", "bits", "member", "superchat", "announce", "kick",
-                           "all", nullptr};
-    GtkWidget* kind_dd = gtk_drop_down_new_from_strings(kinds);
-    gtk_widget_set_valign(kind_dd, GTK_ALIGN_CENTER);
-    g_alert_test_kind = GTK_DROP_DOWN(kind_dd);
-    adw_action_row_add_suffix(queue_row, kind_dd);
-    GtkWidget* test_btn = gtk_button_new_with_label("Test");
-    add_button_to_row(queue_row, test_btn);
-    g_signal_connect(test_btn, "clicked", G_CALLBACK(on_alert_test_clicked), nullptr);
-    adw_preferences_group_add(presentation, GTK_WIDGET(queue_row));
-    adw_preferences_page_add(page, presentation);
+    adw_preferences_group_add(tts, GTK_WIDGET(g_alert_tts_template));
+    adw_preferences_page_add(page, tts);
 
     // Populate filter switches now that all rows exist.
     gtk_switch_set_active(g_show_superchat, cfg_bool(kv, "alert_show_superchat", true));
@@ -473,10 +779,34 @@ static void build_alert_groups(AdwPreferencesPage* page, const std::map<std::str
     gtk_switch_set_active(g_show_raids, cfg_bool(kv, "alert_show_raids", true));
     gtk_switch_set_active(g_show_bits, cfg_bool(kv, "alert_show_bits", true));
     gtk_switch_set_active(g_show_announcements, cfg_bool(kv, "alert_show_announcements", true));
+
+    return page;
 }
 
-static void build_stats_groups(AdwPreferencesPage* page, const std::map<std::string, std::string>& kv)
+// ---------------------------------------------------------------------------
+// Statistics
+// ---------------------------------------------------------------------------
+
+static void update_stats_platform_visibility()
 {
+    auto link_set = [](AdwEntryRow* entry) {
+        if (!entry)
+            return false;
+        const char* text = gtk_editable_get_text(GTK_EDITABLE(entry));
+        return text && !trim_copy(text).empty();
+    };
+    if (g_stat_group_yt)
+        gtk_widget_set_visible(GTK_WIDGET(g_stat_group_yt), link_set(g_yt_entry));
+    if (g_stat_group_tw)
+        gtk_widget_set_visible(GTK_WIDGET(g_stat_group_tw), link_set(g_tw_entry));
+    if (g_stat_group_kk)
+        gtk_widget_set_visible(GTK_WIDGET(g_stat_group_kk), link_set(g_kick_entry));
+}
+
+static AdwPreferencesPage* build_stats_page(const std::map<std::string, std::string>& kv)
+{
+    AdwPreferencesPage* page = new_page();
+
     AdwPreferencesGroup* stats_style = ADW_PREFERENCES_GROUP(make_group("Statistics overlay style"));
     adw_preferences_group_add(stats_style, GTK_WIDGET(make_spin_row(
         "Font size", "Counter text size before UI scale", 8.0, 64.0, 1.0, 0, &g_stats_font)));
@@ -522,7 +852,7 @@ static void build_stats_groups(AdwPreferencesPage* page, const std::map<std::str
 
     g_stat_metric_uis.clear();
     g_stat_group_yt = build_platform_group("yt", "YouTube statistics",
-        "Visible only when a YouTube link is set. Rows appear in the overlay under the YouTube logo.",
+        "Visible only when a YouTube link is set. Rows appear under the YouTube logo; 0 goal hides the bar.",
         {
             {"subs", "sub", "Subscribers", "stats_show_subs", "stats_sub_goal"},
             {"gifts", "gift", "Gifted Memberships", "stats_show_gifts", "stats_gift_goal"},
@@ -537,18 +867,19 @@ static void build_stats_groups(AdwPreferencesPage* page, const std::map<std::str
         {"comments", "comments", "Comments", "stats_show_comments", "stats_comments_goal"},
     };
     g_stat_group_tw = build_platform_group("tw", "Twitch statistics",
-        "Visible only when a Twitch link is set. Rows appear in the overlay under the Twitch logo.",
+        "Visible only when a Twitch link is set. Rows appear under the Twitch logo; 0 goal hides the bar.",
         twitch_kick_specs);
     g_stat_group_kk = build_platform_group("kk", "Kick statistics",
-        "Visible only when a Kick link is set. Rows appear in the overlay under the Kick logo.",
+        "Visible only when a Kick link is set. Rows appear under the Kick logo; 0 goal hides the bar.",
         twitch_kick_specs);
 
-    AdwPreferencesGroup* session_group = ADW_PREFERENCES_GROUP(
-        make_group("Stream session and reset"));
+    AdwPreferencesGroup* session_group = ADW_PREFERENCES_GROUP(make_group("Stream sessions and reset"));
+    adw_preferences_group_set_description(session_group,
+        "Track counters separately for the current stream. Ending a session archives it to sessions.tsv.");
     AdwActionRow* session_row = ADW_ACTION_ROW(adw_action_row_new());
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(session_row), "Stream session");
     adw_action_row_set_subtitle(session_row,
-        "Track a session separately; End archives it to sessions.tsv and starts fresh next time");
+        "Start, end and archive, or reset only the current session counters");
     add_action_button(session_row, "Start", "--stats session-start", false, "Started stream session counters");
     add_action_button(session_row, "End + archive", "--stats session-end", false,
                       "Ended and archived stream session");
@@ -564,82 +895,25 @@ static void build_stats_groups(AdwPreferencesPage* page, const std::map<std::str
                       "Reset all stream counters");
     adw_preferences_group_add(session_group, GTK_WIDGET(reset_counters_row));
     adw_preferences_page_add(page, session_group);
+
+    return page;
 }
 
-static void update_stats_platform_visibility()
-{
-    auto link_set = [](AdwEntryRow* entry) {
-        if (!entry)
-            return false;
-        const char* text = gtk_editable_get_text(GTK_EDITABLE(entry));
-        return text && !trim_copy(text).empty();
-    };
-    if (g_stat_group_yt)
-        gtk_widget_set_visible(GTK_WIDGET(g_stat_group_yt), link_set(g_yt_entry));
-    if (g_stat_group_tw)
-        gtk_widget_set_visible(GTK_WIDGET(g_stat_group_tw), link_set(g_tw_entry));
-    if (g_stat_group_kk)
-        gtk_widget_set_visible(GTK_WIDGET(g_stat_group_kk), link_set(g_kick_entry));
-}
+// ---------------------------------------------------------------------------
+// Widgets
+// ---------------------------------------------------------------------------
 
-static void build_media_group(AdwPreferencesPage* page, const std::map<std::string, std::string>& kv,
-                              GdkRGBA media_text_color, guint fit_idx, guint pos_idx)
+static AdwPreferencesPage* build_widgets_page()
 {
-    AdwPreferencesGroup* media_group = ADW_PREFERENCES_GROUP(make_group("Media overlay (image / GIF / text)"));
-    g_media_path_entry = ADW_ENTRY_ROW(adw_entry_row_new());
-    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(g_media_path_entry),
-        "Image or GIF path / URL (leave empty for text-only)");
-    gtk_editable_set_text(GTK_EDITABLE(g_media_path_entry), cfg_str(kv, "media_path", "").c_str());
-    attach_file_picker(g_media_path_entry, "Choose image or GIF", false);
-    adw_preferences_group_add(media_group, GTK_WIDGET(g_media_path_entry));
-    GtkWidget* fit_dd = nullptr;
-    AdwActionRow* fit_row = make_dropdown_row(
-        "Fit mode", "How the image scales inside the media overlay", &g_media_fit);
-    fit_dd = GTK_WIDGET(g_media_fit);
-    gtk_drop_down_set_selected(GTK_DROP_DOWN(fit_dd), fit_idx);
-    adw_preferences_group_add(media_group, GTK_WIDGET(fit_row));
-    adw_preferences_group_add(media_group, GTK_WIDGET(make_spin_row(
-        "Opacity (%)", "Media overlay transparency", 5.0, 100.0, 5.0, 0, &g_media_opacity)));
-    adw_preferences_group_add(media_group, GTK_WIDGET(make_spin_row(
-        "Corner radius", "Rounded corner radius in pixels (0 = square)", 0.0, 400.0, 1.0, 0,
-        &g_media_radius)));
-    g_media_text_entry = ADW_ENTRY_ROW(adw_entry_row_new());
-    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(g_media_text_entry),
-        "Text overlay (optional; works as a text-only overlay without an image)");
-    gtk_editable_set_text(GTK_EDITABLE(g_media_text_entry), cfg_str(kv, "media_text", "").c_str());
-    adw_preferences_group_add(media_group, GTK_WIDGET(g_media_text_entry));
-    adw_preferences_group_add(media_group, GTK_WIDGET(make_spin_row(
-        "Text size", "Font size for the text overlay", 8.0, 200.0, 1.0, 0, &g_media_text_size)));
-    adw_preferences_group_add(media_group, GTK_WIDGET(make_color_row(
-        "Text color", "Custom text overlay color", media_text_color, &g_media_text_color)));
-    const char* const pos_items[] = {"top", "center", "bottom", nullptr};
-    g_media_text_pos = nullptr;
-    AdwActionRow* pos_row = make_dropdown_row_options(
-        "Text position", "Where text appears inside the media overlay", pos_items, &g_media_text_pos);
-    gtk_drop_down_set_selected(g_media_text_pos, pos_idx);
-    adw_preferences_group_add(media_group, GTK_WIDGET(pos_row));
+    AdwPreferencesPage* page = new_page();
 
-    AdwActionRow* cache_row = ADW_ACTION_ROW(adw_action_row_new());
-    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(cache_row), "Media cache and refresh");
-    adw_action_row_set_subtitle(cache_row,
-        "Re-download URL media, or clear cached downloads. Local paths reload immediately.");
-    add_action_button(cache_row, "Refresh media", "--media reload-media", false, "Reloaded media overlay");
-    GtkWidget* clear_btn = gtk_button_new_with_label("Clear cache");
-    gtk_widget_set_valign(clear_btn, GTK_ALIGN_CENTER);
-    g_signal_connect(clear_btn, "clicked", G_CALLBACK(on_clear_media_cache), nullptr);
-    adw_action_row_add_suffix(cache_row, clear_btn);
-    adw_preferences_group_add(media_group, GTK_WIDGET(cache_row));
-    adw_preferences_page_add(page, media_group);
-}
-
-static void build_maker_group(AdwPreferencesPage* page)
-{
-    AdwPreferencesGroup* maker_group = ADW_PREFERENCES_GROUP(
-        make_group("Overlay maker - placeable widgets"));
+    AdwPreferencesGroup* maker_group = ADW_PREFERENCES_GROUP(make_group("Add a widget"));
+    adw_preferences_group_set_description(maker_group,
+        "Each widget is its own click-through layer-shell surface with saved position and state.");
     AdwActionRow* add_row = ADW_ACTION_ROW(adw_action_row_new());
-    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(add_row), "Add overlay widget");
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(add_row), "Widget type");
     adw_action_row_set_subtitle(add_row,
-        "Types: counter, stopwatch, static text, image/GIF, countdown, clock, goal, recent-event ticker. Use Edit for on-screen controls.");
+        "Counter, stopwatch, text, image/GIF, countdown, clock, goal or ticker");
     const char* types[] = {"Counter", "Stopwatch", "Text", "Media (image/GIF)", "Countdown", "Clock",
                            "Goal", "Ticker", nullptr};
     GtkWidget* dd = gtk_drop_down_new_from_strings(types);
@@ -652,24 +926,44 @@ static void build_maker_group(AdwPreferencesPage* page)
     g_signal_connect(add_btn, "clicked", G_CALLBACK(on_add_widget), nullptr);
     adw_action_row_add_suffix(add_row, add_btn);
     adw_preferences_group_add(maker_group, GTK_WIDGET(add_row));
-
-    AdwPreferencesGroup* widgets_group = ADW_PREFERENCES_GROUP(adw_preferences_group_new());
-    adw_preferences_group_set_title(widgets_group, "Widgets");
-    g_widgets_group = widgets_group;
-    auto initial_widgets = read_widgets();
-    for (const auto& def : initial_widgets)
-        create_widget_ui(def);
     adw_preferences_page_add(page, maker_group);
-    adw_preferences_page_add(page, widgets_group);
+
+    g_widgets_group = ADW_PREFERENCES_GROUP(adw_preferences_group_new());
+    adw_preferences_group_set_title(g_widgets_group, "Widgets");
+    adw_preferences_group_set_description(g_widgets_group,
+        "Expand a widget to edit its title, content, style and live controls.");
+    AdwActionRow* placeholder = ADW_ACTION_ROW(adw_action_row_new());
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(placeholder), "No widgets yet");
+    adw_action_row_set_subtitle(placeholder, "Pick a widget type above and press Add.");
+    g_widget_placeholder = GTK_WIDGET(placeholder);
+    adw_preferences_group_add(g_widgets_group, GTK_WIDGET(placeholder));
+    auto initial_widgets = read_widgets();
+    bool first_widget = true;
+    for (const auto& def : initial_widgets) {
+        create_widget_ui(def);
+        if (first_widget && !g_widget_uis.empty() && g_widget_uis.back()->expander)
+            adw_expander_row_set_expanded(g_widget_uis.back()->expander, TRUE);
+        first_widget = false;
+    }
+    adw_preferences_page_add(page, g_widgets_group);
+
+    return page;
 }
 
-static void build_bottom_groups(AdwPreferencesPage* page)
+// ---------------------------------------------------------------------------
+// Data
+// ---------------------------------------------------------------------------
+
+static AdwPreferencesPage* build_data_page()
 {
+    AdwPreferencesPage* page = new_page();
+
     AdwPreferencesGroup* history_group = ADW_PREFERENCES_GROUP(make_group("History"));
+    adw_preferences_group_set_description(history_group,
+        "History is written by the shared broker and persists across restarts.");
     AdwActionRow* comments_history_row = ADW_ACTION_ROW(adw_action_row_new());
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(comments_history_row), "Comments history");
-    adw_action_row_set_subtitle(comments_history_row,
-        "Last 1000 chat comments, written by the shared broker and persisted across restarts");
+    adw_action_row_set_subtitle(comments_history_row, "Last 1000 chat comments");
     add_history_button(comments_history_row, false);
     adw_preferences_group_add(history_group, GTK_WIDGET(comments_history_row));
     AdwActionRow* alerts_history_row = ADW_ACTION_ROW(adw_action_row_new());
@@ -681,31 +975,247 @@ static void build_bottom_groups(AdwPreferencesPage* page)
     adw_preferences_page_add(page, history_group);
 
     AdwPreferencesGroup* backup_group = ADW_PREFERENCES_GROUP(make_group("Backup and configuration"));
-    AdwActionRow* restore_row = ADW_ACTION_ROW(adw_action_row_new());
-    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(restore_row), "Export or import configuration");
-    adw_action_row_set_subtitle(restore_row,
-        "Bundle config.conf and widgets.conf as a .tar.gz, or restore them on another machine");
-    GtkWidget* export_btn = gtk_button_new_with_label("Export...");
-    gtk_widget_set_valign(export_btn, GTK_ALIGN_CENTER);
-    g_signal_connect(export_btn, "clicked", G_CALLBACK(on_export_clicked), nullptr);
-    adw_action_row_add_suffix(restore_row, export_btn);
-    GtkWidget* import_btn = gtk_button_new_with_label("Import...");
-    gtk_widget_set_valign(import_btn, GTK_ALIGN_CENTER);
-    g_signal_connect(import_btn, "clicked", G_CALLBACK(on_import_clicked), nullptr);
-    adw_action_row_add_suffix(restore_row, import_btn);
-    adw_preferences_group_add(backup_group, GTK_WIDGET(restore_row));
+    adw_preferences_group_set_description(backup_group,
+        "Bundles config.conf, widgets.conf and per-overlay geometry as a .tar.gz.");
+    AdwActionRow* export_row = ADW_ACTION_ROW(adw_action_row_new());
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(export_row), "Export configuration");
+    adw_action_row_set_subtitle(export_row, "Save the current Studio setup to a config bundle");
+    add_row_button(export_row, "Export…", G_CALLBACK(on_export_clicked), nullptr);
+    adw_preferences_group_add(backup_group, GTK_WIDGET(export_row));
+
+    AdwActionRow* import_row = ADW_ACTION_ROW(adw_action_row_new());
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(import_row), "Import configuration");
+    adw_action_row_set_subtitle(import_row, "Restore a config bundle and reload overlay styles");
+    add_row_button(import_row, "Import…", G_CALLBACK(on_import_clicked), nullptr);
+    adw_preferences_group_add(backup_group, GTK_WIDGET(import_row));
     adw_preferences_page_add(page, backup_group);
 
-    AdwPreferencesGroup* status_group = ADW_PREFERENCES_GROUP(make_group("Status"));
-    AdwActionRow* status_row = ADW_ACTION_ROW(adw_action_row_new());
-    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(status_row), "Last action");
-    g_status_label = gtk_label_new("Ready");
-    gtk_label_set_xalign(GTK_LABEL(g_status_label), 1.0f);
-    gtk_label_set_ellipsize(GTK_LABEL(g_status_label), PANGO_ELLIPSIZE_END);
-    gtk_widget_set_valign(g_status_label, GTK_ALIGN_CENTER);
-    adw_action_row_add_suffix(status_row, g_status_label);
-    adw_preferences_group_add(status_group, GTK_WIDGET(status_row));
-    adw_preferences_page_add(page, status_group);
+    AdwPreferencesGroup* files_group = ADW_PREFERENCES_GROUP(make_group("Files and logs"));
+    adw_preferences_group_set_description(files_group,
+        "Everything is stored in XDG config, state and cache directories. Open them for debugging or backup.");
+    auto add_path_row = [&](const char* title, const char* subtitle, const std::string& path) {
+        AdwActionRow* row = ADW_ACTION_ROW(adw_action_row_new());
+        adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), title);
+        adw_action_row_set_subtitle(row, subtitle);
+        GtkWidget* btn = gtk_button_new_with_label("Open");
+        gtk_widget_set_valign(btn, GTK_ALIGN_CENTER);
+        g_object_set_data_full(G_OBJECT(btn), "open-path", g_strdup(path.c_str()), g_free);
+        g_signal_connect(btn, "clicked", G_CALLBACK(+[](GtkButton* button, gpointer data) {
+            (void)data;
+            const char* p = static_cast<const char*>(g_object_get_data(G_OBJECT(button), "open-path"));
+            if (p)
+                open_path(p, true);
+        }), nullptr);
+        adw_action_row_add_suffix(row, btn);
+        adw_preferences_group_add(files_group, GTK_WIDGET(row));
+    };
+    fs::path cfg_dir = config_path().parent_path();
+    fs::path state_dir = history_state_dir();
+    const char* xdg_cache = g_getenv("XDG_CACHE_HOME");
+    fs::path cache_base = (xdg_cache && *xdg_cache) ? fs::path(xdg_cache)
+                                                    : fs::path(g_get_home_dir()) / ".cache";
+    fs::path cache_dir = cache_base / "live-chat-overlay";
+    add_path_row("Configuration folder", "config.conf, widgets.conf and geometry files", cfg_dir.string());
+    add_path_row("State folder", "Counters, sessions, history files, widget state and broker.log", state_dir.string());
+    add_path_row("Cache folder", "Downloaded emotes and media", cache_dir.string());
+    adw_preferences_page_add(page, files_group);
+
+    AdwPreferencesGroup* about_group = ADW_PREFERENCES_GROUP(make_group("About"));
+    AdwActionRow* about_row = ADW_ACTION_ROW(adw_action_row_new());
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(about_row), "Live Chat Overlay");
+    adw_action_row_set_subtitle(about_row, version_text().c_str());
+    add_row_button(about_row, "About", G_CALLBACK(+[](GtkButton*, gpointer) {
+        open_about_window();
+    }), nullptr);
+    adw_preferences_group_add(about_group, GTK_WIDGET(about_row));
+    adw_preferences_page_add(page, about_group);
+
+    return page;
+}
+
+// ---------------------------------------------------------------------------
+// Shell
+// ---------------------------------------------------------------------------
+
+static GtkWidget* wrap_page(AdwPreferencesPage* prefs, const char* title, const char* subtitle)
+{
+    GtkWidget* box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    GtkWidget* header = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
+    gtk_widget_set_margin_top(header, 22);
+    gtk_widget_set_margin_bottom(header, 6);
+    gtk_widget_set_margin_start(header, 12);
+    gtk_widget_set_margin_end(header, 12);
+    GtkWidget* title_label = gtk_label_new(title);
+    gtk_widget_add_css_class(title_label, "title-1");
+    gtk_label_set_xalign(GTK_LABEL(title_label), 0.0f);
+    GtkWidget* subtitle_label = gtk_label_new(subtitle);
+    gtk_widget_add_css_class(subtitle_label, "dim-label");
+    gtk_label_set_xalign(GTK_LABEL(subtitle_label), 0.0f);
+    gtk_label_set_wrap(GTK_LABEL(subtitle_label), TRUE);
+    gtk_label_set_wrap_mode(GTK_LABEL(subtitle_label), PANGO_WRAP_WORD_CHAR);
+    gtk_box_append(GTK_BOX(header), title_label);
+    gtk_box_append(GTK_BOX(header), subtitle_label);
+    AdwClamp* clamp = ADW_CLAMP(adw_clamp_new());
+    adw_clamp_set_maximum_size(clamp, 600);
+    adw_clamp_set_tightening_threshold(clamp, 480);
+    adw_clamp_set_child(clamp, header);
+    gtk_box_append(GTK_BOX(box), GTK_WIDGET(clamp));
+    gtk_widget_set_hexpand(GTK_WIDGET(prefs), TRUE);
+    gtk_widget_set_vexpand(GTK_WIDGET(prefs), TRUE);
+    gtk_box_append(GTK_BOX(box), GTK_WIDGET(prefs));
+    return box;
+}
+
+static void add_nav_section(GtkWidget* list, const char* label)
+{
+    GtkWidget* row = gtk_list_box_row_new();
+    gtk_list_box_row_set_activatable(GTK_LIST_BOX_ROW(row), FALSE);
+    gtk_list_box_row_set_selectable(GTK_LIST_BOX_ROW(row), FALSE);
+    GtkWidget* text = gtk_label_new(label);
+    gtk_widget_add_css_class(text, "caption");
+    gtk_widget_add_css_class(text, "dim-label");
+    gtk_label_set_xalign(GTK_LABEL(text), 0.0f);
+    gtk_widget_set_margin_top(text, 12);
+    gtk_widget_set_margin_bottom(text, 4);
+    gtk_widget_set_margin_start(text, 12);
+    gtk_widget_set_margin_end(text, 12);
+    gtk_list_box_row_set_child(GTK_LIST_BOX_ROW(row), text);
+    gtk_list_box_append(GTK_LIST_BOX(list), row);
+}
+
+static GtkListBoxRow* add_nav_row(GtkWidget* list, const char* name, const char* label, const char* icon)
+{
+    GtkWidget* row = gtk_list_box_row_new();
+    g_object_set_data_full(G_OBJECT(row), "page-name", g_strdup(name), g_free);
+    GtkWidget* box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
+    gtk_widget_set_margin_top(box, 8);
+    gtk_widget_set_margin_bottom(box, 8);
+    gtk_widget_set_margin_start(box, 10);
+    gtk_widget_set_margin_end(box, 10);
+    GtkWidget* image = gtk_image_new_from_icon_name(icon);
+    gtk_image_set_pixel_size(GTK_IMAGE(image), 16);
+    gtk_widget_set_valign(image, GTK_ALIGN_CENTER);
+    GtkWidget* text = gtk_label_new(label);
+    gtk_label_set_xalign(GTK_LABEL(text), 0.0f);
+    gtk_widget_set_hexpand(text, TRUE);
+    gtk_box_append(GTK_BOX(box), image);
+    gtk_box_append(GTK_BOX(box), text);
+    gtk_list_box_row_set_child(GTK_LIST_BOX_ROW(row), box);
+    gtk_list_box_append(GTK_LIST_BOX(list), row);
+    return GTK_LIST_BOX_ROW(row);
+}
+
+void show_page(const std::string& name)
+{
+    if (!g_nav_list || !g_page_stack)
+        return;
+    gtk_stack_set_visible_child_name(GTK_STACK(g_page_stack), name.c_str());
+    GtkListBoxRow* target = nullptr;
+    for (int i = 0;; ++i) {
+        GtkListBoxRow* row = gtk_list_box_get_row_at_index(GTK_LIST_BOX(g_nav_list), i);
+        if (!row)
+            break;
+        const char* page = static_cast<const char*>(g_object_get_data(G_OBJECT(row), "page-name"));
+        if (page && name == page) {
+            target = row;
+            break;
+        }
+    }
+    if (target && gtk_list_box_row_get_selectable(target) &&
+        gtk_list_box_get_selected_row(GTK_LIST_BOX(g_nav_list)) != target)
+        gtk_list_box_select_row(GTK_LIST_BOX(g_nav_list), target);
+}
+
+static GtkWidget* make_header_menu_button()
+{
+    GtkWidget* menu_btn = gtk_menu_button_new();
+    gtk_menu_button_set_icon_name(GTK_MENU_BUTTON(menu_btn), "open-menu-symbolic");
+    gtk_widget_set_tooltip_text(menu_btn, "Main menu");
+    GtkWidget* popover = gtk_popover_new();
+    GtkWidget* box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
+    gtk_widget_set_margin_top(box, 6);
+    gtk_widget_set_margin_bottom(box, 6);
+    gtk_widget_set_margin_start(box, 6);
+    gtk_widget_set_margin_end(box, 6);
+    GtkWidget* about_btn = gtk_button_new_with_label("About Live Chat Overlay");
+    gtk_widget_add_css_class(about_btn, "flat");
+    g_signal_connect(about_btn, "clicked", G_CALLBACK(+[](GtkButton*, gpointer data) {
+        gtk_popover_popdown(GTK_POPOVER(data));
+        open_about_window();
+    }), popover);
+    gtk_box_append(GTK_BOX(box), about_btn);
+    GtkWidget* cfg_btn = gtk_button_new_with_label("Open configuration folder");
+    gtk_widget_add_css_class(cfg_btn, "flat");
+    g_signal_connect(cfg_btn, "clicked", G_CALLBACK(+[](GtkButton*, gpointer data) {
+        gtk_popover_popdown(GTK_POPOVER(data));
+        open_path(config_path().parent_path().string(), true);
+    }), popover);
+    gtk_box_append(GTK_BOX(box), cfg_btn);
+    gtk_popover_set_child(GTK_POPOVER(popover), box);
+    gtk_menu_button_set_popover(GTK_MENU_BUTTON(menu_btn), popover);
+    return menu_btn;
+}
+
+static void connect_all_dirty_signals()
+{
+    auto connect_entry = [](GtkWidget* w) { connect_dirty_signal(w, "changed"); };
+    auto connect_switch = [](GtkWidget* w) { connect_dirty_signal(w, "notify::active"); };
+    auto connect_spin = [](GtkWidget* w) { connect_dirty_signal(w, "value-changed"); };
+    auto connect_dropdown = [](GtkWidget* w) { connect_dirty_signal(w, "notify::selected"); };
+    auto connect_color = [](GtkWidget* w) { connect_dirty_signal(w, "notify::rgba"); };
+
+    connect_entry(GTK_WIDGET(g_yt_entry));
+    connect_entry(GTK_WIDGET(g_tw_entry));
+    connect_entry(GTK_WIDGET(g_kick_entry));
+    connect_dropdown(GTK_WIDGET(g_output_dropdown));
+
+    connect_spin(GTK_WIDGET(g_chat_font));
+    connect_spin(GTK_WIDGET(g_chat_scale));
+    connect_spin(GTK_WIDGET(g_chat_opacity));
+
+    connect_spin(GTK_WIDGET(g_alerts_font));
+    connect_spin(GTK_WIDGET(g_alerts_scale));
+    connect_spin(GTK_WIDGET(g_alerts_opacity));
+    connect_spin(GTK_WIDGET(g_alerts_duration));
+    connect_color(GTK_WIDGET(g_yt_color));
+    connect_color(GTK_WIDGET(g_tw_color));
+    connect_color(GTK_WIDGET(g_kick_color));
+
+    connect_switch(GTK_WIDGET(g_show_superchat));
+    connect_switch(GTK_WIDGET(g_show_memberships));
+    connect_switch(GTK_WIDGET(g_show_subs));
+    connect_switch(GTK_WIDGET(g_show_gifts));
+    connect_switch(GTK_WIDGET(g_show_raids));
+    connect_switch(GTK_WIDGET(g_show_bits));
+    connect_switch(GTK_WIDGET(g_show_announcements));
+
+    connect_entry(GTK_WIDGET(g_alert_image_superchat));
+    connect_entry(GTK_WIDGET(g_alert_image_sub));
+    connect_entry(GTK_WIDGET(g_alert_image_gift));
+    connect_entry(GTK_WIDGET(g_alert_image_raid));
+    connect_entry(GTK_WIDGET(g_alert_image_bits));
+    connect_switch(GTK_WIDGET(g_alert_sound_enabled));
+    connect_entry(GTK_WIDGET(g_alert_sound_file));
+    connect_entry(GTK_WIDGET(g_alert_sound_superchat));
+    connect_entry(GTK_WIDGET(g_alert_sound_sub));
+    connect_entry(GTK_WIDGET(g_alert_sound_gift));
+    connect_entry(GTK_WIDGET(g_alert_sound_raid));
+    connect_entry(GTK_WIDGET(g_alert_sound_bits));
+    connect_switch(GTK_WIDGET(g_alert_tts_enabled));
+    connect_entry(GTK_WIDGET(g_alert_tts_template));
+
+    connect_spin(GTK_WIDGET(g_stats_font));
+    connect_spin(GTK_WIDGET(g_stats_scale));
+    connect_spin(GTK_WIDGET(g_stats_opacity));
+    connect_dropdown(GTK_WIDGET(g_stats_scope));
+    for (const auto& [plat, metrics] : g_stat_metric_uis) {
+        for (const auto& m : metrics) {
+            if (m.show)
+                connect_switch(GTK_WIDGET(m.show));
+            if (m.goal)
+                connect_spin(GTK_WIDGET(m.goal));
+        }
+    }
 }
 
 void build_main_window(GApplication* app)
@@ -732,28 +1242,18 @@ void build_main_window(GApplication* app)
     double stats_font_v = std::clamp(cfg_num(kv, "stats_font_size", chat_font_v), 8.0, 64.0);
     double stats_scale_v = std::clamp(cfg_num(kv, "stats_scale", chat_scale_v), 0.5, 3.0);
     double stats_opacity_v = std::clamp(cfg_num(kv, "stats_background_opacity", chat_opacity_v), 0.05, 1.0);
-    double media_opacity_v = std::clamp(cfg_num(kv, "media_opacity", 1.0), 0.05, 1.0);
-    double media_radius_v = std::clamp(cfg_num(kv, "media_radius", 0.0), 0.0, 400.0);
-    std::string media_fit_v = cfg_str(kv, "media_fit", "contain");
-    double media_text_size_v = std::clamp(cfg_num(kv, "media_text_size", 28.0), 8.0, 200.0);
-    std::string media_text_pos_v = cfg_str(kv, "media_text_pos", "bottom");
-    GdkRGBA media_text_color{};
-    if (!parse_hex_color(cfg_str(kv, "media_text_color", "#ffffff"), media_text_color))
-        media_text_color = {1.0f, 1.0f, 1.0f, 1.0f};
 
     AdwApplicationWindow* win = ADW_APPLICATION_WINDOW(adw_application_window_new(GTK_APPLICATION(app)));
-    gtk_window_set_default_size(GTK_WINDOW(win), 860, 920);
+    gtk_window_set_default_size(GTK_WINDOW(win), 1120, 800);
     gtk_window_set_title(GTK_WINDOW(win), "Live Chat Studio");
 
     AdwToolbarView* toolbar = ADW_TOOLBAR_VIEW(adw_toolbar_view_new());
     AdwHeaderBar* header = ADW_HEADER_BAR(adw_header_bar_new());
-    adw_header_bar_set_title_widget(header,
-        adw_window_title_new("Live Chat Studio", "Overlays, links, alerts, widgets and media"));
-    GtkWidget* apply_btn = gtk_button_new_with_label("Apply");
-    gtk_widget_add_css_class(apply_btn, "suggested-action");
-    gtk_widget_set_tooltip_text(apply_btn, "Save config, widgets and apply styles live without reconnecting chat");
-    g_signal_connect(apply_btn, "clicked", G_CALLBACK(on_apply), nullptr);
-    adw_header_bar_pack_end(header, apply_btn);
+    AdwWindowTitle* title_widget =
+        ADW_WINDOW_TITLE(adw_window_title_new("Live Chat Studio", "Overlays stopped"));
+    g_header_subtitle = GTK_WIDGET(title_widget);
+    adw_header_bar_set_title_widget(header, GTK_WIDGET(title_widget));
+
     GtkWidget* all_sw = gtk_switch_new();
     gtk_widget_set_valign(all_sw, GTK_ALIGN_CENTER);
     gtk_widget_set_tooltip_text(all_sw,
@@ -761,73 +1261,98 @@ void build_main_window(GApplication* app)
     g_sw_all = GTK_SWITCH(all_sw);
     g_signal_connect(all_sw, "notify::active", G_CALLBACK(on_all_overlays_toggled), nullptr);
     adw_header_bar_pack_start(header, all_sw);
+
     GtkWidget* edit_both = gtk_button_new_with_label("Edit all");
     gtk_widget_set_tooltip_text(edit_both, "Toggle placement/edit mode on all overlays and widgets");
     g_signal_connect(edit_both, "clicked", G_CALLBACK(on_edit_both), nullptr);
     adw_header_bar_pack_start(header, edit_both);
+
+    GtkWidget* menu_btn = make_header_menu_button();
+    adw_header_bar_pack_end(header, menu_btn);
+
+    GtkWidget* apply_btn = gtk_button_new_with_label("Apply changes");
+    gtk_widget_add_css_class(apply_btn, "suggested-action");
+    gtk_widget_set_tooltip_text(apply_btn,
+        "Save config and apply styles live without reconnecting chat");
+    g_signal_connect(apply_btn, "clicked", G_CALLBACK(on_apply), nullptr);
+    g_apply_button = apply_btn;
+    adw_header_bar_pack_end(header, apply_btn);
     adw_toolbar_view_add_top_bar(toolbar, GTK_WIDGET(header));
 
-    // Tabs (AdwViewStack + AdwViewSwitcher) keep each area on its own page
-    // instead of one long scrolling preferences page.
-    AdwViewStack* stack = ADW_VIEW_STACK(adw_view_stack_new());
-    auto add_tab = [&](const char* name, const char* title, const char* icon) {
-        AdwPreferencesPage* tab = ADW_PREFERENCES_PAGE(adw_preferences_page_new());
-        AdwViewStackPage* stack_page =
-            adw_view_stack_add_titled(stack, GTK_WIDGET(tab), name, title);
-        adw_view_stack_page_set_icon_name(stack_page, icon);
-        return tab;
+    // Sidebar + page stack.
+    GtkWidget* root = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+    GtkWidget* sidebar = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_widget_add_css_class(sidebar, "studio-sidebar");
+    gtk_widget_set_size_request(sidebar, 224, -1);
+
+    GtkWidget* nav_list = gtk_list_box_new();
+    gtk_widget_add_css_class(nav_list, "navigation-sidebar");
+    gtk_list_box_set_selection_mode(GTK_LIST_BOX(nav_list), GTK_SELECTION_SINGLE);
+    g_nav_list = nav_list;
+    add_nav_section(nav_list, "LIVE");
+    add_nav_row(nav_list, "overview", "Overview", "view-grid-symbolic");
+    add_nav_row(nav_list, "surfaces", "Surfaces", "video-display-symbolic");
+    add_nav_row(nav_list, "channels", "Channels", "network-transmit-receive-symbolic");
+    add_nav_section(nav_list, "CONFIGURE");
+    add_nav_row(nav_list, "chat", "Chat style", "user-available-symbolic");
+    add_nav_row(nav_list, "alerts", "Alerts", "notification-symbolic");
+    add_nav_row(nav_list, "stats", "Statistics", "utilities-system-monitor-symbolic");
+    add_nav_row(nav_list, "widgets", "Widgets", "applications-graphics-symbolic");
+    add_nav_section(nav_list, "DATA");
+    add_nav_row(nav_list, "data", "History & files", "folder-saved-search-symbolic");
+
+    GtkWidget* nav_scroll = gtk_scrolled_window_new();
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(nav_scroll),
+                                   GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_widget_set_vexpand(nav_scroll, TRUE);
+    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(nav_scroll), nav_list);
+    gtk_box_append(GTK_BOX(sidebar), nav_scroll);
+
+    GtkWidget* sidebar_footer = gtk_label_new(version_text().c_str());
+    gtk_widget_add_css_class(sidebar_footer, "caption");
+    gtk_widget_add_css_class(sidebar_footer, "dim-label");
+    gtk_label_set_xalign(GTK_LABEL(sidebar_footer), 0.0f);
+    gtk_widget_set_margin_top(sidebar_footer, 8);
+    gtk_widget_set_margin_bottom(sidebar_footer, 12);
+    gtk_widget_set_margin_start(sidebar_footer, 16);
+    gtk_widget_set_margin_end(sidebar_footer, 12);
+    gtk_box_append(GTK_BOX(sidebar), sidebar_footer);
+    gtk_box_append(GTK_BOX(root), sidebar);
+
+    GtkWidget* stack = gtk_stack_new();
+    gtk_stack_set_transition_type(GTK_STACK(stack), GTK_STACK_TRANSITION_TYPE_NONE);
+    gtk_widget_set_hexpand(stack, TRUE);
+    gtk_widget_set_vexpand(stack, TRUE);
+    g_page_stack = stack;
+    gtk_box_append(GTK_BOX(root), stack);
+
+    auto add_page = [&](const char* name, const char* title, const char* subtitle,
+                        AdwPreferencesPage* prefs) {
+        gtk_stack_add_named(GTK_STACK(stack), wrap_page(prefs, title, subtitle), name);
     };
-    AdwPreferencesPage* overlays_page = add_tab("overlays", "Overlays", "applications-system-symbolic");
-    AdwPreferencesPage* chat_page = add_tab("chat", "Chat", "user-available-symbolic");
-    AdwPreferencesPage* alerts_page = add_tab("alerts", "Alerts", "notification-symbolic");
-    AdwPreferencesPage* stats_page = add_tab("stats", "Stats", "utilities-system-monitor-symbolic");
-    AdwPreferencesPage* widgets_page = add_tab("widgets", "Widgets", "applications-graphics-symbolic");
-    AdwPreferencesPage* data_page = add_tab("data", "Data", "folder-saved-search-symbolic");
 
-    GtkWidget* switcher = adw_view_switcher_new();
-    adw_view_switcher_set_stack(ADW_VIEW_SWITCHER(switcher), stack);
-    adw_view_switcher_set_policy(ADW_VIEW_SWITCHER(switcher), ADW_VIEW_SWITCHER_POLICY_WIDE);
-    GtkWidget* tab_bar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
-    gtk_widget_set_halign(tab_bar, GTK_ALIGN_CENTER);
-    gtk_widget_set_margin_top(tab_bar, 4);
-    gtk_widget_set_margin_bottom(tab_bar, 4);
-    gtk_box_append(GTK_BOX(tab_bar), switcher);
-    adw_toolbar_view_add_top_bar(toolbar, tab_bar);
-
-    build_overlay_groups(overlays_page, kv);
-    build_process_group(overlays_page);
-    build_links_group(overlays_page, kv);
-
-    // Chat style.
-    AdwPreferencesGroup* chat_group = ADW_PREFERENCES_GROUP(make_group("Chat overlay style"));
-    adw_preferences_group_add(chat_group, GTK_WIDGET(make_spin_row(
-        "Font size", "Chat text size before UI scale", 8.0, 64.0, 1.0, 0, &g_chat_font)));
-    adw_preferences_group_add(chat_group, GTK_WIDGET(make_spin_row(
-        "UI scale", "Scales padding, icons and controls", 0.5, 3.0, 0.05, 2, &g_chat_scale)));
-    adw_preferences_group_add(chat_group, GTK_WIDGET(make_spin_row(
-        "Background opacity (%)", "Feathered panel background opacity", 5.0, 100.0, 5.0, 0,
-        &g_chat_opacity)));
-    adw_preferences_page_add(chat_page, chat_group);
-
-    build_alert_groups(alerts_page, kv, duration_v, yt_color, tw_color, kick_color);
-    build_stats_groups(stats_page, kv);
-    g_signal_connect(g_yt_entry, "changed", G_CALLBACK(+[](GtkEditable*, gpointer) {
-        update_stats_platform_visibility();
-    }), nullptr);
-    g_signal_connect(g_tw_entry, "changed", G_CALLBACK(+[](GtkEditable*, gpointer) {
-        update_stats_platform_visibility();
-    }), nullptr);
-    g_signal_connect(g_kick_entry, "changed", G_CALLBACK(+[](GtkEditable*, gpointer) {
-        update_stats_platform_visibility();
-    }), nullptr);
-    update_stats_platform_visibility();
-    guint fit_idx = media_fit_v == "cover" ? 1 : media_fit_v == "stretch" ? 2 : 0;
-    guint pos_idx = media_text_pos_v == "top" ? 0 : media_text_pos_v == "center" ? 1 : 2;
-    (void)fit_idx;
-    (void)pos_idx;
-    (void)build_media_group;
-    build_maker_group(widgets_page);
-    build_bottom_groups(data_page);
+    add_page("overview", "Control room",
+             "Live status of your overlays, channels and recent chat.", build_overview_page());
+    add_page("surfaces", "Surfaces",
+             "Start or stop each overlay process, place overlays on screen and manage visibility.",
+             build_surfaces_page());
+    add_page("channels", "Channels",
+             "Connect YouTube Live, Twitch and Kick, and choose the Wayland output for overlays.",
+             build_channels_page(kv));
+    add_page("chat", "Chat style",
+             "Tune the unified chat overlay for readability on stream.", build_chat_page());
+    add_page("alerts", "Alerts",
+             "Queue controls, alert filters, per-event media, sounds and speech.",
+             build_alerts_page(kv, duration_v, yt_color, tw_color, kick_color));
+    add_page("stats", "Statistics",
+             "Per-platform counters, goals, counter scope and stream sessions.",
+             build_stats_page(kv));
+    add_page("widgets", "Widgets",
+             "Build independent counter, timer, text, media, goal and ticker overlays.",
+             build_widgets_page());
+    add_page("data", "History & files",
+             "Browse chat and alert history, back up configuration and open local files.",
+             build_data_page());
 
     // Populate style widgets.
     gtk_spin_button_set_value(g_chat_font, chat_font_v);
@@ -839,31 +1364,110 @@ void build_main_window(GApplication* app)
     gtk_spin_button_set_value(g_stats_font, stats_font_v);
     gtk_spin_button_set_value(g_stats_scale, stats_scale_v);
     gtk_spin_button_set_value(g_stats_opacity, std::round(stats_opacity_v * 100.0));
-    (void)media_opacity_v;
-    (void)media_radius_v;
-    (void)media_text_size_v;
-    (void)media_text_color;
 
-    adw_toolbar_view_set_content(toolbar, GTK_WIDGET(stack));
+    // Link entry changes update channel descriptions and stats-group visibility.
+    g_signal_connect(g_yt_entry, "changed", G_CALLBACK(+[](GtkEditable*, gpointer) {
+        update_channels_ui();
+        update_stats_platform_visibility();
+    }), nullptr);
+    g_signal_connect(g_tw_entry, "changed", G_CALLBACK(+[](GtkEditable*, gpointer) {
+        update_channels_ui();
+        update_stats_platform_visibility();
+    }), nullptr);
+    g_signal_connect(g_kick_entry, "changed", G_CALLBACK(+[](GtkEditable*, gpointer) {
+        update_channels_ui();
+        update_stats_platform_visibility();
+    }), nullptr);
+    update_channels_ui();
+    update_stats_platform_visibility();
+    connect_all_dirty_signals();
+
+    g_signal_connect(nav_list, "row-selected", G_CALLBACK(+[](GtkListBox*, GtkListBoxRow* row, gpointer) {
+        if (!row)
+            return;
+        const char* name = static_cast<const char*>(g_object_get_data(G_OBJECT(row), "page-name"));
+        if (name && g_page_stack)
+            gtk_stack_set_visible_child_name(GTK_STACK(g_page_stack), name);
+    }), nullptr);
+
+    // Persistent status bar.
+    GtkWidget* status_bar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+    gtk_widget_add_css_class(status_bar, "status-bar");
+    GtkWidget* status_icon = gtk_image_new_from_icon_name("dialog-information-symbolic");
+    gtk_widget_set_valign(status_icon, GTK_ALIGN_CENTER);
+    GtkWidget* status_title = gtk_label_new("Last action");
+    gtk_widget_add_css_class(status_title, "status-bar-title");
+    g_status_label = gtk_label_new("Ready");
+    gtk_widget_add_css_class(g_status_label, "dim-label");
+    gtk_label_set_xalign(GTK_LABEL(g_status_label), 0.0f);
+    gtk_label_set_ellipsize(GTK_LABEL(g_status_label), PANGO_ELLIPSIZE_END);
+    gtk_widget_set_hexpand(g_status_label, TRUE);
+    gtk_box_append(GTK_BOX(status_bar), status_icon);
+    gtk_box_append(GTK_BOX(status_bar), status_title);
+    gtk_box_append(GTK_BOX(status_bar), g_status_label);
+    adw_toolbar_view_add_bottom_bar(toolbar, status_bar);
+
+    adw_toolbar_view_set_content(toolbar, root);
     adw_application_window_set_content(win, GTK_WIDGET(toolbar));
 
     g_signal_connect(win, "close-request", G_CALLBACK(+[](GtkWindow* w, gpointer) -> gboolean {
+        if (g_config_dirty) {
+            if (g_close_dialog_open)
+                return TRUE;
+            g_close_dialog_open = true;
+            AdwAlertDialog* dialog = ADW_ALERT_DIALOG(adw_alert_dialog_new(
+                "Discard unsaved changes?",
+                "The changes on the current page have not been applied yet. Closing Studio will lose them."));
+            adw_alert_dialog_add_responses(dialog, "cancel", "Cancel", "discard", "Discard", nullptr);
+            adw_alert_dialog_set_response_appearance(dialog, "discard", ADW_RESPONSE_DESTRUCTIVE);
+            adw_alert_dialog_set_default_response(dialog, "cancel");
+            adw_alert_dialog_set_close_response(dialog, "cancel");
+            g_object_set_data(G_OBJECT(dialog), "studio-window", w);
+            g_signal_connect(dialog, "response", G_CALLBACK(+[](AdwAlertDialog* d, const char* response, gpointer) {
+                g_close_dialog_open = false;
+                GtkWindow* target = GTK_WINDOW(g_object_get_data(G_OBJECT(d), "studio-window"));
+                if (response && std::string(response) == "discard" && target) {
+                    mark_config_dirty(false);
+                    gtk_window_close(target);
+                }
+            }), nullptr);
+            adw_dialog_present(ADW_DIALOG(dialog), GTK_WIDGET(w));
+            return TRUE;
+        }
         if (g_main_window == w)
             g_main_window = nullptr;
         g_status_label = nullptr;
+        g_apply_button = nullptr;
+        g_header_subtitle = nullptr;
+        g_nav_list = nullptr;
+        g_page_stack = nullptr;
         g_chat_state_label = nullptr;
         g_alerts_state_label = nullptr;
         g_stats_state_label = nullptr;
-        g_media_state_label = nullptr;
+        g_broker_state_label = nullptr;
+        g_ov_service_pill = nullptr;
+        g_ov_detail_row = nullptr;
+        g_ov_yt_row = nullptr;
+        g_ov_tw_row = nullptr;
+        g_ov_kk_row = nullptr;
+        g_ov_yt_pill = nullptr;
+        g_ov_tw_pill = nullptr;
+        g_ov_kk_pill = nullptr;
+        g_ov_recent_row = nullptr;
         g_sw_all = nullptr;
         g_sw_chat = nullptr;
         g_sw_alerts = nullptr;
         g_sw_stats = nullptr;
+        g_widget_placeholder = nullptr;
+        g_widgets_group = nullptr;
         return FALSE;
     }), nullptr);
 
     g_main_window = GTK_WINDOW(win);
     gtk_window_present(GTK_WINDOW(win));
+    show_page(g_initial_page.empty() ? "overview" : g_initial_page);
+    gtk_widget_child_focus(stack, GTK_DIR_TAB_FORWARD);
+    mark_config_dirty(false);
     refresh_states();
     if (g_auto_history >= 0) {
         extern void open_history_window(bool alerts);
@@ -874,5 +1478,4 @@ void build_main_window(GApplication* app)
         refresh_states();
         return G_SOURCE_CONTINUE;
     }, nullptr);
-    (void)make_entry_action_row;
 }

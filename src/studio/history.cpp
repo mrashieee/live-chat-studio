@@ -251,6 +251,15 @@ void open_history_window(bool alerts)
     gtk_window_present(GTK_WINDOW(win));
 }
 
+std::vector<std::string> recent_history_lines(bool alerts, size_t count)
+{
+    auto entries = load_history(alerts, alerts ? 100 : 1000);
+    std::vector<std::string> lines;
+    for (auto it = entries.rbegin(); it != entries.rend() && lines.size() < count; ++it)
+        lines.push_back(format_history_entry(*it));
+    return lines;
+}
+
 void add_history_button(AdwActionRow* row, bool alerts)
 {
     GtkWidget* btn = gtk_button_new_with_label("Open");

@@ -25,8 +25,11 @@ python3 -m py_compile backend/chat_backend.py backend/live_chat_backend/*.py
   (see `docs/ARCHITECTURE.md`). Shared globals live in
   `src/overlay/overlay.hpp`. Avoid growing `main.cpp`.
 - **Studio**: Gtk widget state lives in `src/studio/studio.hpp`; keep config
-  reading/writing in `config.cpp`, generic rows in `ui_helpers.cpp`, and window
-  construction in `window.cpp`.
+  reading/writing in `config.cpp`, generic rows in `ui_helpers.cpp`, widget
+  cards in `widgets.cpp`, and the shell/pages in `window.cpp`. Follow the
+  design contract in `DESIGN.md`: libadwaita tokens, one accent, native
+  controls, status text paired with color. `docs/screenshots/` holds the
+  README screenshots.
 - **Backend**: one module per platform under `backend/live_chat_backend/`.
   Network/platform parsing must not leak into the C++ processes.
 - **No new global dependencies**: add build/runtime tools to `flake.nix` and

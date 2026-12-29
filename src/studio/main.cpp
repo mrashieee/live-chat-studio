@@ -9,9 +9,30 @@ static void on_activate(GApplication* app, gpointer)
             open_history_window(g_auto_history != 0);
             g_auto_history = -1;
         }
+        if (!g_initial_page.empty())
+            show_page(g_initial_page);
         return;
     }
     build_main_window(app);
+}
+
+static void load_studio_css()
+{
+    GtkCssProvider* provider = gtk_css_provider_new();
+    gtk_css_provider_load_from_string(provider,
+        ".pill { border-radius: 999px; padding: 2px 10px; font-size: 0.82em; font-weight: 600; }\n"
+        ".pill-on { background-color: alpha(@accent_bg_color, 0.20); color: @accent_color; }\n"
+        ".pill-off { background-color: alpha(@window_fg_color, 0.08); color: alpha(@window_fg_color, 0.62); }\n"
+        ".studio-sidebar { border-right: 1px solid alpha(@window_fg_color, 0.10); }\n"
+        ".recent-card { padding: 12px 16px; border-radius: 12px;"
+        " background-color: @card_bg_color; color: @card_fg_color; }\n"
+        ".recent-line { font-size: 0.95em; }\n"
+        ".status-bar { padding: 6px 16px; }\n"
+        ".status-bar-title { font-weight: 600; }\n");
+    gtk_style_context_add_provider_for_display(gdk_display_get_default(),
+                                               GTK_STYLE_PROVIDER(provider),
+                                               GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+    g_object_unref(provider);
 }
 
 static void setup_gsettings_env()
@@ -34,16 +55,25 @@ static void setup_gsettings_env()
 
 int main(int argc, char** argv)
 {
-    for (int i = 1; i + 1 < argc; ++i) {
-        if (std::strcmp(argv[i], "--history") == 0) {
-            g_auto_history = std::strcmp(argv[i + 1], "alerts") == 0 ? 1 : 0;
-            argc = i;
-            break;
+    int out_argc = 1;
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--history") == 0 && i + 1 < argc) {
+            g_auto_history = std::strcmp(argv[++i], "alerts") == 0 ? 1 : 0;
+        } else if (std::strcmp(argv[i], "--page") == 0 && i + 1 < argc) {
+            g_initial_page = argv[++i];
+        } else {
+            argv[out_argc++] = argv[i];
         }
     }
+    for (int i = out_argc; i <= argc; ++i)
+        argv[i] = nullptr;
+    argc = out_argc;
     setup_gsettings_env();
     AdwApplication* app =
         adw_application_new("dev.rashix.LiveChatStudio", G_APPLICATION_DEFAULT_FLAGS);
+    g_signal_connect(app, "startup", G_CALLBACK(+[](GApplication*, gpointer) {
+        load_studio_css();
+    }), nullptr);
     g_signal_connect(app, "activate", G_CALLBACK(on_activate), nullptr);
     int status = g_application_run(G_APPLICATION(app), argc, argv);
     g_object_unref(app);

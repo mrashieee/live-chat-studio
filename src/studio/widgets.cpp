@@ -10,12 +10,25 @@ static std::string widget_type_label(const std::string& type)
     if (type == "counter") return "Counter";
     if (type == "stopwatch") return "Stopwatch";
     if (type == "text") return "Text";
-    if (type == "image") return "Image";
+    if (type == "image") return "Image / GIF";
     if (type == "countdown") return "Countdown";
     if (type == "clock") return "Clock";
     if (type == "goal") return "Goal";
     if (type == "ticker") return "Ticker";
     return type;
+}
+
+static const char* widget_type_icon(const std::string& type)
+{
+    if (type == "counter") return "list-add-symbolic";
+    if (type == "stopwatch") return "timer-symbolic";
+    if (type == "text") return "text-x-generic-symbolic";
+    if (type == "image") return "image-x-generic-symbolic";
+    if (type == "countdown") return "alarm-symbolic";
+    if (type == "clock") return "preferences-system-time-symbolic";
+    if (type == "goal") return "emblem-ok-symbolic";
+    if (type == "ticker") return "view-list-symbolic";
+    return "applications-graphics-symbolic";
 }
 
 static std::string default_title_for(const std::string& type)
@@ -38,6 +51,20 @@ static int index_of(const char* const* items, const std::string& value, int fall
             return i;
     }
     return fallback;
+}
+
+static void update_widget_empty_state()
+{
+    if (!g_widget_placeholder)
+        return;
+    bool any = false;
+    for (WidgetUi* ui : g_widget_uis) {
+        if (ui && !ui->removed) {
+            any = true;
+            break;
+        }
+    }
+    gtk_widget_set_visible(g_widget_placeholder, !any);
 }
 
 void update_widget_def(WidgetUi* ui)
@@ -192,6 +219,7 @@ static void on_widget_remove(WidgetUi* ui)
         if (row)
             gtk_widget_set_visible(row, FALSE);
     }
+    update_widget_empty_state();
     set_status("Removed widget " + ui->def.id + " and its state files");
     refresh_states();
 }
@@ -224,6 +252,8 @@ static GtkWidget* add_widget_button(AdwActionRow* row, WidgetUi* ui, const char*
     GtkWidget* btn = gtk_button_new_with_label(label);
     if (suggested)
         gtk_widget_add_css_class(btn, "suggested-action");
+    if (std::string(action) == "remove")
+        gtk_widget_add_css_class(btn, "destructive-action");
     gtk_widget_set_valign(btn, GTK_ALIGN_CENTER);
     g_object_set_data_full(G_OBJECT(btn), "action", g_strdup(action), g_free);
     g_signal_connect(btn, "clicked", G_CALLBACK(on_widget_button), ui);
@@ -238,9 +268,8 @@ static void add_widget_entry(WidgetUi* ui, const char* title, const std::string&
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(entry), title);
     gtk_editable_set_text(GTK_EDITABLE(entry), value.c_str());
     *out = entry;
-    ui->rows.push_back(GTK_WIDGET(entry));
-    if (g_widgets_group)
-        adw_preferences_group_add(g_widgets_group, GTK_WIDGET(entry));
+    if (ui->expander)
+        adw_expander_row_add_row(ui->expander, GTK_WIDGET(entry));
 }
 
 static GtkSpinButton* add_widget_spin(WidgetUi* ui, const char* title, const char* subtitle,
@@ -250,82 +279,55 @@ static GtkSpinButton* add_widget_spin(WidgetUi* ui, const char* title, const cha
     GtkSpinButton* spin = nullptr;
     AdwActionRow* row = make_spin_row(title, subtitle, min, max, step, digits, &spin);
     gtk_spin_button_set_value(spin, value);
-    ui->rows.push_back(GTK_WIDGET(row));
-    if (g_widgets_group)
-        adw_preferences_group_add(g_widgets_group, GTK_WIDGET(row));
+    if (ui->expander)
+        adw_expander_row_add_row(ui->expander, GTK_WIDGET(row));
     return spin;
+}
+
+static void add_widget_row(WidgetUi* ui, AdwActionRow* row)
+{
+    if (ui->expander && row)
+        adw_expander_row_add_row(ui->expander, GTK_WIDGET(row));
 }
 
 void create_widget_ui(const WidgetDef& def)
 {
     auto* ui = new WidgetUi;
     ui->def = def;
-    std::string prefix = "Widget " + def.id;
 
-    add_widget_entry(ui, (prefix + " - title").c_str(), def.title, &ui->title_entry);
-
-    AdwActionRow* show_row = make_switch_row(
-        ("Show title (" + def.id + ")").c_str(), "Turn this widget's title text on or off",
-        def.show_title, &ui->show_switch);
-    ui->rows.push_back(GTK_WIDGET(show_row));
+    AdwExpanderRow* expander = ADW_EXPANDER_ROW(adw_expander_row_new());
+    ui->expander = expander;
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(expander),
+                                  (widget_type_label(def.type) + " · " + def.id).c_str());
+    adw_expander_row_set_subtitle(expander, "Current: -");
+    GtkWidget* icon = gtk_image_new_from_icon_name(widget_type_icon(def.type));
+    gtk_widget_set_valign(icon, GTK_ALIGN_CENTER);
+    adw_expander_row_add_prefix(expander, icon);
+    ui->rows.push_back(GTK_WIDGET(expander));
     if (g_widgets_group)
-        adw_preferences_group_add(g_widgets_group, GTK_WIDGET(show_row));
-
-    const char* title_positions[] = {"Above text", "Below text", "Before text", "After text", nullptr};
-    const char* title_aligns[] = {"Left", "Center", "Right", nullptr};
-    AdwActionRow* pos_row = make_dropdown_row_options(
-        ("Title position (" + def.id + ")").c_str(),
-        "Above/below the value, or before/after it on the same row", title_positions,
-        &ui->title_pos_dropdown);
-    int pos_idx = def.title_pos == "below" ? 1 : def.title_pos == "before" ? 2
-                  : def.title_pos == "after" ? 3 : 0;
-    gtk_drop_down_set_selected(ui->title_pos_dropdown, pos_idx);
-    ui->rows.push_back(GTK_WIDGET(pos_row));
-    if (g_widgets_group)
-        adw_preferences_group_add(g_widgets_group, GTK_WIDGET(pos_row));
-
-    AdwActionRow* talign_row = make_dropdown_row_options(
-        ("Title alignment (" + def.id + ")").c_str(),
-        "Horizontal alignment for titles above or below the value", title_aligns,
-        &ui->title_align_dropdown);
-    int talign_idx = def.title_align == "center" ? 1 : def.title_align == "right" ? 2 : 0;
-    gtk_drop_down_set_selected(ui->title_align_dropdown, talign_idx);
-    ui->title_align_row = talign_row;
-    ui->rows.push_back(GTK_WIDGET(talign_row));
-    if (g_widgets_group)
-        adw_preferences_group_add(g_widgets_group, GTK_WIDGET(talign_row));
-    update_title_align_sensitivity(ui);
+        adw_preferences_group_add(g_widgets_group, GTK_WIDGET(expander));
 
     if (def.type == "text") {
-        add_widget_entry(ui, (prefix + " - text").c_str(), def.text, &ui->text_entry);
-        add_widget_entry(ui, (prefix + " - font family").c_str(), def.font_family,
-                         &ui->font_family_entry);
+        add_widget_entry(ui, "Text", def.text, &ui->text_entry);
+        add_widget_entry(ui, "Font family", def.font_family, &ui->font_family_entry);
         const char* aligns[] = {"left", "center", "right", nullptr};
         AdwActionRow* align_row = make_dropdown_row_options(
-            (prefix + " - text alignment").c_str(), "Horizontal text alignment", aligns,
+            "Text alignment", "Horizontal text alignment inside the widget", aligns,
             &ui->align_dropdown);
         gtk_drop_down_set_selected(ui->align_dropdown, index_of(aligns, def.text_align, 0));
-        ui->rows.push_back(GTK_WIDGET(align_row));
-        if (g_widgets_group)
-            adw_preferences_group_add(g_widgets_group, GTK_WIDGET(align_row));
+        add_widget_row(ui, align_row);
         GdkRGBA text_color{};
         if (!parse_hex_color(def.text_color, text_color))
             text_color = {0.96f, 0.96f, 0.98f, 1.0f};
         AdwActionRow* color_row = make_color_row(
-            (prefix + " - text color").c_str(), "Text color (shadow is optional)",
-            text_color, &ui->text_color_button);
-        ui->rows.push_back(GTK_WIDGET(color_row));
-        if (g_widgets_group)
-            adw_preferences_group_add(g_widgets_group, GTK_WIDGET(color_row));
+            "Text color", "Text color (outline is optional)", text_color, &ui->text_color_button);
+        add_widget_row(ui, color_row);
         AdwActionRow* shadow_row = make_switch_row(
-            (prefix + " - text shadow").c_str(), "Draw a dark drop shadow/outline behind text",
+            "Text outline", "Draw a dark outline/shadow behind text for busy backgrounds",
             def.text_shadow, &ui->text_shadow_switch);
-        ui->rows.push_back(GTK_WIDGET(shadow_row));
-        if (g_widgets_group)
-            adw_preferences_group_add(g_widgets_group, GTK_WIDGET(shadow_row));
+        add_widget_row(ui, shadow_row);
     } else if (def.type == "image") {
-        add_widget_entry(ui, (prefix + " - image/GIF path or URL").c_str(), def.image_path,
-                         &ui->image_entry);
+        add_widget_entry(ui, "Image or GIF path / URL", def.image_path, &ui->image_entry);
         attach_file_picker(ui->image_entry, "Choose image or GIF for widget", false);
     } else if (def.type == "goal") {
         AdwActionRow* source_row = ADW_ACTION_ROW(adw_action_row_new());
@@ -336,64 +338,85 @@ void create_widget_ui(const WidgetDef& def)
         gtk_widget_set_valign(dd, GTK_ALIGN_CENTER);
         adw_action_row_add_suffix(source_row, dd);
         ui->source_dropdown = GTK_DROP_DOWN(dd);
-        ui->rows.push_back(GTK_WIDGET(source_row));
-        if (g_widgets_group)
-            adw_preferences_group_add(g_widgets_group, GTK_WIDGET(source_row));
-        ui->goal_spin = add_widget_spin(ui, (prefix + " - goal target").c_str(),
+        add_widget_row(ui, source_row);
+        ui->goal_spin = add_widget_spin(ui, "Goal target",
                                         "Counter value that fills the progress bar",
                                         1.0, 10000000.0, 1.0, 0, def.goal);
     } else if (def.type == "ticker") {
         AdwActionRow* source_row = ADW_ACTION_ROW(adw_action_row_new());
-        adw_preferences_row_set_title(ADW_PREFERENCES_ROW(source_row), "Ticker history source");
+        adw_preferences_row_set_title(ADW_PREFERENCES_ROW(source_row), "History source");
         GtkWidget* dd = gtk_drop_down_new_from_strings(kTickerSources);
         gtk_drop_down_set_selected(GTK_DROP_DOWN(dd),
                                    index_of(kTickerSources, def.counter_source, 0));
         gtk_widget_set_valign(dd, GTK_ALIGN_CENTER);
         adw_action_row_add_suffix(source_row, dd);
         ui->source_dropdown = GTK_DROP_DOWN(dd);
-        ui->rows.push_back(GTK_WIDGET(source_row));
-        if (g_widgets_group)
-            adw_preferences_group_add(g_widgets_group, GTK_WIDGET(source_row));
+        add_widget_row(ui, source_row);
     } else if (def.type == "countdown") {
-        ui->countdown_spin = add_widget_spin(ui, (prefix + " - countdown seconds").c_str(),
+        ui->countdown_spin = add_widget_spin(ui, "Countdown seconds",
                                              "Duration in seconds; reset restores this value",
                                              1.0, 86400.0, 1.0, 0, def.countdown_seconds);
     }
 
-    ui->opacity_spin = add_widget_spin(ui, (prefix + " - background opacity (%)").c_str(),
+    add_widget_entry(ui, "Title", def.title, &ui->title_entry);
+
+    AdwActionRow* show_row = make_switch_row(
+        "Show title", "Turn this widget's title text on or off",
+        def.show_title, &ui->show_switch);
+    add_widget_row(ui, show_row);
+
+    const char* title_positions[] = {"Above text", "Below text", "Before text", "After text", nullptr};
+    const char* title_aligns[] = {"Left", "Center", "Right", nullptr};
+    AdwActionRow* pos_row = make_dropdown_row_options(
+        "Title position", "Above/below the value, or before/after it on the same row",
+        title_positions, &ui->title_pos_dropdown);
+    int pos_idx = def.title_pos == "below" ? 1 : def.title_pos == "before" ? 2
+                  : def.title_pos == "after" ? 3 : 0;
+    gtk_drop_down_set_selected(ui->title_pos_dropdown, pos_idx);
+    add_widget_row(ui, pos_row);
+
+    AdwActionRow* talign_row = make_dropdown_row_options(
+        "Title alignment", "Horizontal alignment for titles above or below the value",
+        title_aligns, &ui->title_align_dropdown);
+    int talign_idx = def.title_align == "center" ? 1 : def.title_align == "right" ? 2 : 0;
+    gtk_drop_down_set_selected(ui->title_align_dropdown, talign_idx);
+    ui->title_align_row = talign_row;
+    add_widget_row(ui, talign_row);
+    update_title_align_sensitivity(ui);
+
+    ui->opacity_spin = add_widget_spin(ui, "Background opacity (%)",
                                        "Per-widget feathered panel opacity", 5.0, 100.0, 5.0, 0,
                                        std::round(def.opacity * 100.0));
-    ui->font_spin = add_widget_spin(ui, (prefix + " - font size").c_str(),
-                                    "Widget text size before UI scale", 8.0, 64.0, 1.0, 0,
-                                    def.font_size);
-    ui->scale_spin = add_widget_spin(ui, (prefix + " - UI scale").c_str(),
-                                     "Widget padding, controls and value scale", 0.5, 3.0, 0.05, 2,
-                                     def.scale);
+    ui->font_spin = add_widget_spin(ui, "Font size", "Widget text size before UI scale",
+                                    8.0, 64.0, 1.0, 0, def.font_size);
+    ui->scale_spin = add_widget_spin(ui, "UI scale", "Widget padding, controls and value scale",
+                                     0.5, 3.0, 0.05, 2, def.scale);
 
-    AdwActionRow* action_row = ADW_ACTION_ROW(adw_action_row_new());
-    std::string row_title = widget_type_label(def.type) + " " + def.id;
-    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(action_row), row_title.c_str());
-    adw_action_row_set_subtitle(action_row, "Current: -");
-    ui->action_row = action_row;
+    AdwActionRow* controls_row = ADW_ACTION_ROW(adw_action_row_new());
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(controls_row), "Widget controls");
+    const char* controls_hint = def.type == "counter" ? "Edit value or placement"
+                              : (def.type == "stopwatch" || def.type == "countdown")
+                                  ? "Run, reset or place"
+                                  : "Place or remove";
+    adw_action_row_set_subtitle(controls_row, controls_hint);
     if (def.type == "counter") {
-        add_widget_button(action_row, ui, "+1", "increment", true);
-        add_widget_button(action_row, ui, "-1", "decrement", false);
-        add_widget_button(action_row, ui, "Reset", "reset", false);
+        add_widget_button(controls_row, ui, "+1", "increment", true);
+        add_widget_button(controls_row, ui, "-1", "decrement", false);
+        add_widget_button(controls_row, ui, "Reset", "reset", false);
     } else if (def.type == "stopwatch") {
-        add_widget_button(action_row, ui, "Start / Pause", "toggle-stopwatch", true);
-        add_widget_button(action_row, ui, "Reset", "reset-stopwatch", false);
+        add_widget_button(controls_row, ui, "Start / Pause", "toggle-stopwatch", true);
+        add_widget_button(controls_row, ui, "Reset", "reset-stopwatch", false);
     } else if (def.type == "countdown") {
-        add_widget_button(action_row, ui, "Start / Pause", "toggle-countdown", true);
-        add_widget_button(action_row, ui, "Reset", "reset-countdown", false);
+        add_widget_button(controls_row, ui, "Start / Pause", "toggle-countdown", true);
+        add_widget_button(controls_row, ui, "Reset", "reset-countdown", false);
     }
-    add_widget_button(action_row, ui, "Edit", "toggle-edit", false);
-    add_widget_button(action_row, ui, "Remove", "remove", false);
-    ui->rows.push_back(GTK_WIDGET(action_row));
-    if (g_widgets_group)
-        adw_preferences_group_add(g_widgets_group, GTK_WIDGET(action_row));
+    add_widget_button(controls_row, ui, "Edit", "toggle-edit", false);
+    add_widget_button(controls_row, ui, "Remove", "remove", false);
+    add_widget_row(ui, controls_row);
 
     connect_widget_signals(ui);
     g_widget_uis.push_back(ui);
+    update_widget_empty_state();
 }
 
 void add_new_widget(const std::string& type)
@@ -432,9 +455,6 @@ void add_new_widget(const std::string& type)
         def.counter_source = "comments";
         def.opacity = 0.42;
     } else if (type == "image") {
-        def.opacity = 0.0;
-    }
-    if (type == "image") {
         // Images are drawn without a panel unless the widget is in edit mode;
         // keep opacity modest so edit mode remains readable.
         def.opacity = 0.25;
@@ -446,6 +466,8 @@ void add_new_widget(const std::string& type)
     }
     spawn_widget_process(id);
     create_widget_ui(def);
+    if (!g_widget_uis.empty() && g_widget_uis.back()->expander)
+        adw_expander_row_set_expanded(g_widget_uis.back()->expander, TRUE);
     set_status("Added " + widget_type_label(type) + " widget " + id);
     g_timeout_add(900, [](gpointer) -> gboolean {
         refresh_states();

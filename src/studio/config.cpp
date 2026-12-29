@@ -251,6 +251,19 @@ void set_status_from_error(const std::string& prefix, const std::string& output)
     set_status(msg.empty() ? prefix : prefix + ": " + msg);
 }
 
+void mark_config_dirty(bool dirty)
+{
+    if (g_config_dirty == dirty)
+        return;
+    g_config_dirty = dirty;
+    if (!g_apply_button)
+        return;
+    gtk_button_set_label(GTK_BUTTON(g_apply_button), dirty ? "Apply changes *" : "Apply changes");
+    gtk_widget_set_tooltip_text(g_apply_button,
+        dirty ? "There are unsaved changes"
+              : "Save config and apply styles live without reconnecting chat");
+}
+
 std::string format_sw_value(double sec)
 {
     long long total = static_cast<long long>(sec);
@@ -538,18 +551,93 @@ void refresh_states()
 {
     std::string out;
     run_cmd({"pgrep", "-af", "/build/live-chat-overlay"}, &out);
+    int overlay_count = 0;
+    size_t scan = 0;
+    while (scan < out.size()) {
+        size_t nl = out.find('\n', scan);
+        std::string line = out.substr(scan, nl == std::string::npos ? std::string::npos : nl - scan);
+        if (line.find("/build/live-chat-overlay") != std::string::npos &&
+            line.find("pgrep") == std::string::npos &&
+            line.find("sh -c") == std::string::npos)
+            ++overlay_count;
+        if (nl == std::string::npos)
+            break;
+        scan = nl + 1;
+    }
+    std::string broker_out;
+    run_cmd({"pgrep", "-af", "live_chat_backend.broker"}, &broker_out);
+    bool broker_running = false;
+    scan = 0;
+    while (scan < broker_out.size()) {
+        size_t nl = broker_out.find('\n', scan);
+        std::string line = broker_out.substr(scan, nl == std::string::npos ? std::string::npos : nl - scan);
+        if (line.find("live_chat_backend.broker") != std::string::npos &&
+            line.find("pgrep") == std::string::npos &&
+            line.find("python3 -m live_chat_backend.broker") != std::string::npos) {
+            broker_running = true;
+            break;
+        }
+        if (nl == std::string::npos)
+            break;
+        scan = nl + 1;
+    }
+
+    bool chat_running = process_running(out, 0);
+    bool alerts_running = process_running(out, 1);
+    bool stats_running = process_running(out, 2);
     if (g_chat_state_label)
-        gtk_label_set_text(GTK_LABEL(g_chat_state_label),
-                           process_running(out, 0) ? "Running" : "Stopped");
+        set_status_pill(g_chat_state_label, chat_running ? "Running" : "Stopped", chat_running);
     if (g_alerts_state_label)
-        gtk_label_set_text(GTK_LABEL(g_alerts_state_label),
-                           process_running(out, 1) ? "Running" : "Stopped");
+        set_status_pill(g_alerts_state_label, alerts_running ? "Running" : "Stopped", alerts_running);
     if (g_stats_state_label)
-        gtk_label_set_text(GTK_LABEL(g_stats_state_label),
-                           process_running(out, 2) ? "Running" : "Stopped");
-    if (g_media_state_label)
-        gtk_label_set_text(GTK_LABEL(g_media_state_label),
-                           process_running(out, 3) ? "Running" : "Stopped");
+        set_status_pill(g_stats_state_label, stats_running ? "Running" : "Stopped", stats_running);
+    if (g_broker_state_label)
+        set_status_pill(g_broker_state_label, broker_running ? "Running" : "Stopped", broker_running);
+
+    bool service_live = chat_running || alerts_running || stats_running ||
+                       process_running(out, 3) || overlay_count > 0;
+    if (g_ov_service_pill)
+        set_status_pill(g_ov_service_pill, service_live ? "LIVE" : "OFFLINE", service_live);
+    if (g_ov_detail_row) {
+        std::string detail = service_live
+            ? std::to_string(overlay_count) + (overlay_count == 1 ? " process running" : " processes running") +
+                  (broker_running ? " · shared broker connected" : " · broker not running")
+            : "All overlays are stopped. Use the switch in the header to start the service.";
+        set_row_subtitle(GTK_WIDGET(g_ov_detail_row), detail);
+    }
+    if (g_header_subtitle) {
+        std::string sub = service_live
+            ? std::to_string(overlay_count) + (overlay_count == 1 ? " overlay process running" : " overlay processes running")
+            : "Overlays stopped";
+        adw_window_title_set_subtitle(ADW_WINDOW_TITLE(g_header_subtitle), sub.c_str());
+    }
+
+    auto kv = read_config();
+    auto set_channel_row = [&](AdwActionRow* row, GtkWidget* pill, const char* key) {
+        std::string url = trim_copy(cfg_str(kv, key, ""));
+        bool linked = !url.empty();
+        if (pill)
+            set_status_pill(pill, linked ? "Linked" : "Not linked", linked);
+        if (row)
+            adw_action_row_set_subtitle(row, linked ? url.c_str() : "No link configured");
+    };
+    set_channel_row(g_ov_yt_row, g_ov_yt_pill, "youtube_url");
+    set_channel_row(g_ov_tw_row, g_ov_tw_pill, "twitch_url");
+    set_channel_row(g_ov_kk_row, g_ov_kk_pill, "kick_url");
+
+    if (g_ov_recent_row) {
+        auto lines = recent_history_lines(false, 5);
+        std::string text;
+        for (const auto& line : lines) {
+            if (!text.empty())
+                text += "\n";
+            text += line;
+        }
+        if (text.empty())
+            text = "No chat messages yet. Connect a channel and start the overlays.";
+        if (std::string(adw_action_row_get_subtitle(g_ov_recent_row)) != text)
+            adw_action_row_set_subtitle(g_ov_recent_row, text.c_str());
+    }
     auto sync_switch = [&](GtkSwitch* sw, bool running) {
         if (!sw)
             return;
@@ -572,7 +660,7 @@ void refresh_states()
     sync_switch(g_sw_stats, process_running(out, 2));
     g_updating_process_switches = false;
     for (WidgetUi* ui : g_widget_uis) {
-        if (!ui || ui->removed || !ui->action_row)
+        if (!ui || ui->removed || !ui->expander)
             continue;
         std::ifstream win(history_state_dir() / ("widget-" + ui->def.id + ".conf"));
         std::string line;
@@ -615,6 +703,6 @@ void refresh_states()
             val = ui->def.text.empty() ? "empty text" : "text";
         }
         std::string sub = "Current: " + val;
-        adw_action_row_set_subtitle(ui->action_row, sub.c_str());
+        adw_expander_row_set_subtitle(ui->expander, sub.c_str());
     }
 }

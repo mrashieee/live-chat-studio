@@ -110,15 +110,31 @@ void add_action_button(AdwActionRow* row, const char* label, const char* cli_arg
         const char* cli = static_cast<const char*>(g_object_get_data(G_OBJECT(button), "cli-arg"));
         std::vector<std::string> args = {project_root() + "/bin/live-chat-overlay"};
         std::string cli_s = cli ? cli : "";
+        auto split_rest = [&](size_t offset) {
+            std::string rest = trim_copy(cli_s.substr(offset));
+            size_t pos = 0;
+            while (pos < rest.size()) {
+                size_t sp = rest.find(' ', pos);
+                std::string token = rest.substr(
+                    pos, sp == std::string::npos ? std::string::npos : sp - pos);
+                if (!token.empty())
+                    args.push_back(token);
+                if (sp == std::string::npos)
+                    break;
+                pos = sp + 1;
+                while (pos < rest.size() && rest[pos] == ' ')
+                    ++pos;
+            }
+        };
         if (cli_s.rfind("--alerts ", 0) == 0) {
             args.push_back("--alerts");
-            args.push_back(cli_s.substr(9));
+            split_rest(9);
         } else if (cli_s.rfind("--stats ", 0) == 0) {
             args.push_back("--stats");
-            args.push_back(cli_s.substr(8));
+            split_rest(8);
         } else if (cli_s.rfind("--media ", 0) == 0) {
             args.push_back("--media");
-            args.push_back(cli_s.substr(8));
+            split_rest(8);
         } else {
             args.push_back(cli_s);
         }
@@ -190,6 +206,31 @@ GtkWidget* make_group(const char* title)
     AdwPreferencesGroup* group = ADW_PREFERENCES_GROUP(adw_preferences_group_new());
     adw_preferences_group_set_title(group, title);
     return GTK_WIDGET(group);
+}
+
+GtkWidget* make_status_pill(const char* text)
+{
+    GtkWidget* pill = gtk_label_new(text ? text : "");
+    gtk_widget_add_css_class(pill, "pill");
+    gtk_widget_add_css_class(pill, "pill-off");
+    gtk_widget_set_valign(pill, GTK_ALIGN_CENTER);
+    gtk_widget_set_halign(pill, GTK_ALIGN_CENTER);
+    return pill;
+}
+
+void set_status_pill(GtkWidget* pill, const char* text, bool on)
+{
+    if (!pill)
+        return;
+    gtk_label_set_text(GTK_LABEL(pill), text ? text : "");
+    gtk_widget_remove_css_class(pill, on ? "pill-off" : "pill-on");
+    gtk_widget_add_css_class(pill, on ? "pill-on" : "pill-off");
+}
+
+void set_row_subtitle(GtkWidget* row, const std::string& subtitle)
+{
+    if (row)
+        adw_action_row_set_subtitle(ADW_ACTION_ROW(row), subtitle.c_str());
 }
 
 AdwActionRow* make_entry_row(const char* title, const char* subtitle,
