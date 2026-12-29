@@ -117,6 +117,30 @@ void on_apply(GtkButton*, gpointer)
     refresh_states();
 }
 
+static void on_all_overlays_toggled(GObject* obj, GParamSpec*, gpointer)
+{
+    if (g_updating_process_switches)
+        return;
+    GtkSwitch* toggle = GTK_SWITCH(obj);
+    bool want = gtk_switch_get_active(toggle);
+    g_switch_busy_until[toggle] = g_get_monotonic_time() + 3500000;
+    if (want) {
+        start_all_overlays();
+        set_status("Starting all overlays and shared broker...");
+    } else {
+        stop_all_overlays();
+        set_status("Stopped all overlays and shared broker");
+    }
+    g_timeout_add(1500, [](gpointer) -> gboolean {
+        refresh_states();
+        return G_SOURCE_REMOVE;
+    }, nullptr);
+    g_timeout_add(3600, [](gpointer) -> gboolean {
+        refresh_states();
+        return G_SOURCE_REMOVE;
+    }, nullptr);
+}
+
 void on_edit_both(GtkButton*, gpointer)
 {
     std::string out;
@@ -730,6 +754,13 @@ void build_main_window(GApplication* app)
     gtk_widget_set_tooltip_text(apply_btn, "Save config, widgets and apply styles live without reconnecting chat");
     g_signal_connect(apply_btn, "clicked", G_CALLBACK(on_apply), nullptr);
     adw_header_bar_pack_end(header, apply_btn);
+    GtkWidget* all_sw = gtk_switch_new();
+    gtk_widget_set_valign(all_sw, GTK_ALIGN_CENTER);
+    gtk_widget_set_tooltip_text(all_sw,
+        "Turn the whole overlay service on or off: chat, alerts, stats, widgets and shared broker");
+    g_sw_all = GTK_SWITCH(all_sw);
+    g_signal_connect(all_sw, "notify::active", G_CALLBACK(on_all_overlays_toggled), nullptr);
+    adw_header_bar_pack_start(header, all_sw);
     GtkWidget* edit_both = gtk_button_new_with_label("Edit all");
     gtk_widget_set_tooltip_text(edit_both, "Toggle placement/edit mode on all overlays and widgets");
     g_signal_connect(edit_both, "clicked", G_CALLBACK(on_edit_both), nullptr);
@@ -824,6 +855,7 @@ void build_main_window(GApplication* app)
         g_alerts_state_label = nullptr;
         g_stats_state_label = nullptr;
         g_media_state_label = nullptr;
+        g_sw_all = nullptr;
         g_sw_chat = nullptr;
         g_sw_alerts = nullptr;
         g_sw_stats = nullptr;

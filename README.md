@@ -137,6 +137,10 @@ Open Studio with:
 ./bin/live-chat-studio
 ```
 
+The header bar has a master switch that turns the whole service on or off:
+it starts or stops the chat, alerts and statistics overlays, every configured
+widget and the shared chat broker.
+
 Studio uses tabs across the top so each area has its own page:
 
 1. **Overlays** – edit/hide/show controls, Chat/Alerts/Statistics process

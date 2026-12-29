@@ -518,6 +518,22 @@ void spawn_widget_process(const std::string& id)
                   nullptr, nullptr, nullptr, nullptr);
 }
 
+void start_all_overlays()
+{
+    spawn_overlay("live-chat-overlay");
+    spawn_overlay("live-chat-alerts");
+    spawn_overlay("live-chat-stats");
+    for (const auto& def : read_widgets())
+        spawn_widget_process(def.id);
+}
+
+void stop_all_overlays()
+{
+    // stop-broker quits every overlay/widget socket and the shared broker.
+    std::string out;
+    run_cmd({project_root() + "/bin/live-chat-overlay", "stop-broker"}, &out);
+}
+
 void refresh_states()
 {
     std::string out;
@@ -548,6 +564,9 @@ void refresh_states()
         gtk_switch_set_active(sw, running);
     };
     g_updating_process_switches = true;
+    bool any_running = process_running(out, 0) || process_running(out, 1) ||
+                       process_running(out, 2) || process_running(out, 3);
+    sync_switch(g_sw_all, any_running);
     sync_switch(g_sw_chat, process_running(out, 0));
     sync_switch(g_sw_alerts, process_running(out, 1));
     sync_switch(g_sw_stats, process_running(out, 2));
