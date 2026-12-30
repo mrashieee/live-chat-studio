@@ -107,6 +107,7 @@ void load_widget_config()
         widget_pip_fit = "cover";
     widget_pip_loop = parse_bool_value(get_widget_field("pip_loop", "true"), true);
     widget_privacy = parse_bool_value(get_widget_field("privacy", "false"), false);
+    widget_output_name = trim_copy(get_widget_field("output_name", ""));
     widget_layer = get_widget_field("layer", "overlay");
     if (widget_layer != "overlay" && widget_layer != "top" &&
         widget_layer != "bottom" && widget_layer != "background")

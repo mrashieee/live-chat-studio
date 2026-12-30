@@ -536,6 +536,7 @@ std::vector<WidgetDef> read_widgets()
         std::transform(ploop.begin(), ploop.end(), ploop.begin(),
                        [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
         def.pip_loop = !(ploop == "0" || ploop == "false" || ploop == "no" || ploop == "off");
+        def.output_name = get(id, "output_name", "");
         def.layer = get(id, "layer", "overlay");
         if (def.layer != "overlay" && def.layer != "top" &&
             def.layer != "bottom" && def.layer != "background")
@@ -590,6 +591,7 @@ bool write_widgets(const std::vector<WidgetDef>& defs)
                 << "widget." << d.id << ".pip_opacity=" << fmt_num(d.pip_opacity, 2) << "\n"
                 << "widget." << d.id << ".pip_fit=" << d.pip_fit << "\n"
                 << "widget." << d.id << ".pip_loop=" << (d.pip_loop ? "true" : "false") << "\n"
+                << "widget." << d.id << ".output_name=" << d.output_name << "\n"
                 << "widget." << d.id << ".layer=" << d.layer << "\n"
                 << "widget." << d.id << ".privacy=" << (d.privacy ? "true" : "false") << "\n";
         }

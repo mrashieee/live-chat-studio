@@ -102,6 +102,7 @@ OutputRect pick_x11_output(Display* dpy, Window root, int screen)
     OutputRect rect;
     rect.w = DisplayWidth(dpy, screen);
     rect.h = DisplayHeight(dpy, screen);
+    const std::string target_output = effective_output_name();
 #ifdef HAVE_XRANDR
     int ev_base = 0, err_base = 0;
     if (XRRQueryExtension(dpy, &ev_base, &err_base)) {
@@ -123,7 +124,7 @@ OutputRect pick_x11_output(Display* dpy, Window root, int screen)
                         first = o;
                     if (o == primary)
                         prim = o;
-                    if (!output_name_config.empty() && name == output_name_config)
+                    if (!target_output.empty() && name == target_output)
                         matched = o;
                 }
                 XRRFreeOutputInfo(oi);
@@ -150,9 +151,9 @@ OutputRect pick_x11_output(Display* dpy, Window root, int screen)
                 }
                 if (oi)
                     XRRFreeOutputInfo(oi);
-                if (!output_name_config.empty() && !matched) {
+                if (!target_output.empty() && !matched) {
                     std::fprintf(stderr, "[%s] configured X11 output '%s' not found; using %s\n",
-                                 mode_tag(), output_name_config.c_str(),
+                                 mode_tag(), target_output.c_str(),
                                  rect.name.empty() ? "full X screen" : rect.name.c_str());
                 }
             }

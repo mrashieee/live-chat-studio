@@ -283,6 +283,14 @@ inline bool widget_pip_loop = true;
 inline bool widget_pip_paused = false;
 inline std::string widget_layer = "overlay";
 inline bool widget_privacy = false;
+inline std::string widget_output_name;
+
+inline std::string effective_output_name()
+{
+    if (widget_mode && !widget_output_name.empty())
+        return widget_output_name;
+    return output_name_config;
+}
 
 // Media/image animation state.
 inline GdkPixbufAnimation* media_anim = nullptr;

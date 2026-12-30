@@ -184,7 +184,7 @@ widget.goal-1.goal=10
 Common fields: `type`, `title`, `show_title`, `title_pos`, `title_align`,
 `opacity`, `font_size`, `scale`, `text`, `image_path`, `counter_source`,
 `goal`, `countdown_seconds`, `pip_source`, `pip_opacity`, `pip_fit`,
-`layer`, `privacy`.
+`pip_loop`, `output_name`, `layer`, `privacy`.
 
 Picture-in-picture and per-widget fields:
 
@@ -194,6 +194,7 @@ Picture-in-picture and per-widget fields:
 | `pip_opacity` | `0.85` | Video/capture content opacity (0.0–1.0); independent of panel `opacity` |
 | `pip_fit` | `cover` | `cover` (crop fill) or `contain` (letterbox) |
 | `pip_loop` | `true` | Loop local video files; set `false` to stop at the end (press Play to replay) |
+| `output_name` | empty | Per-widget display override (output/monitor name); empty uses global `output_name` from `config.conf`; changing it restarts the widget |
 | `layer` | `overlay` | `overlay`, `top`, `bottom` or `background`; Wayland layer-shell layer, approximated on Windows/X11 |
 | `privacy` | `false` | Hide this widget from the OBS source mirror; Windows also excludes it from screen capture via `WDA_EXCLUDEFROMCAPTURE` |
 

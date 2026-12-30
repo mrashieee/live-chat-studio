@@ -140,6 +140,13 @@ void update_widget_def(WidgetUi* ui)
     }
     if (ui->pip_loop_switch)
         ui->def.pip_loop = gtk_switch_get_active(ui->pip_loop_switch);
+    if (ui->output_dropdown) {
+        guint idx = gtk_drop_down_get_selected(ui->output_dropdown);
+        if (idx > 0 && idx - 1 < g_output_names.size())
+            ui->def.output_name = g_output_names[idx - 1];
+        else
+            ui->def.output_name.clear();
+    }
     if (ui->layer_dropdown) {
         static const char* const layers[] = {"overlay", "top", "bottom", "background"};
         guint idx = gtk_drop_down_get_selected(ui->layer_dropdown);
@@ -181,16 +188,43 @@ static void update_title_align_sensitivity(WidgetUi* ui)
         gtk_widget_set_sensitive(GTK_WIDGET(ui->title_align_dropdown), enabled);
 }
 
+static void restart_widget_process(const std::string& id)
+{
+    std::string out;
+    int rc = run_cmd(tool_args("live-chat-widget", {id, "quit"}), &out);
+    if (rc != 0)
+        return;
+    g_timeout_add(350, [](gpointer data) -> gboolean {
+        auto* idp = static_cast<std::string*>(data);
+        spawn_widget_process(*idp);
+        delete idp;
+        g_timeout_add(1500, [](gpointer) -> gboolean {
+            refresh_states();
+            return G_SOURCE_REMOVE;
+        }, nullptr);
+        return G_SOURCE_REMOVE;
+    }, new std::string(id));
+}
+
 static void on_widget_field_changed(GtkWidget*, gpointer data)
 {
     auto* ui = static_cast<WidgetUi*>(data);
     if (!ui || ui->removed)
         return;
+    std::string old_output = ui->def.output_name;
     update_widget_def(ui);
     update_title_align_sensitivity(ui);
     persist_widget_defs();
-    reload_widget_process(ui->def.id);
-    set_status("Updated widget " + ui->def.id);
+    if (ui->def.output_name != old_output) {
+        restart_widget_process(ui->def.id);
+        if (ui->def.output_name.empty())
+            set_status("Widget " + ui->def.id + " moved to the global display");
+        else
+            set_status("Widget " + ui->def.id + " moved to " + ui->def.output_name);
+    } else {
+        reload_widget_process(ui->def.id);
+        set_status("Updated widget " + ui->def.id);
+    }
     refresh_states();
 }
 
@@ -233,6 +267,7 @@ static void connect_widget_signals(WidgetUi* ui)
     connect_spin(GTK_WIDGET(ui->pip_opacity_spin));
     connect_switch(GTK_WIDGET(ui->pip_loop_switch));
     connect_dropdown(GTK_WIDGET(ui->pip_fit_dropdown));
+    connect_dropdown(GTK_WIDGET(ui->output_dropdown));
     connect_dropdown(GTK_WIDGET(ui->layer_dropdown));
     connect_switch(GTK_WIDGET(ui->privacy_switch));
 }
@@ -443,6 +478,28 @@ void create_widget_ui(const WidgetDef& def)
                                     8.0, 64.0, 1.0, 0, def.font_size);
     ui->scale_spin = add_widget_spin(ui, "UI scale", "Widget padding, controls and value scale",
                                      0.5, 3.0, 0.05, 2, def.scale);
+
+    {
+        std::vector<std::string> names;
+        names.push_back("Use global output (Channels)");
+        for (const auto& n : g_output_names)
+            names.push_back(n);
+        std::vector<const char*> items;
+        items.reserve(names.size() + 1);
+        for (const auto& n : names)
+            items.push_back(n.c_str());
+        items.push_back(nullptr);
+        AdwActionRow* display_row = make_dropdown_row_options(
+            "Display", "Monitor for this widget; changing restarts the widget",
+            items.data(), &ui->output_dropdown);
+        int display_idx = 0;
+        for (size_t i = 0; i < g_output_names.size(); ++i) {
+            if (g_output_names[i] == def.output_name)
+                display_idx = static_cast<int>(i) + 1;
+        }
+        gtk_drop_down_set_selected(ui->output_dropdown, display_idx);
+        add_widget_row(ui, display_row);
+    }
 
     const char* layers[] = {"Overlay (topmost layer)", "Top", "Bottom", "Background", nullptr};
     AdwActionRow* layer_row = make_dropdown_row_options(

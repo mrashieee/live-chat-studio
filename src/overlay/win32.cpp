@@ -409,16 +409,17 @@ bool setup_win32()
     const WinOutput* chosen = nullptr;
     const WinOutput* primary = nullptr;
     const WinOutput* matched = nullptr;
+    const std::string target_output = effective_output_name();
     for (const auto& out : outputs) {
         if (!primary && out.primary)
             primary = &out;
-        if (!output_name_config.empty() && out.name == output_name_config)
+        if (!target_output.empty() && out.name == target_output)
             matched = &out;
     }
     chosen = matched ? matched : (primary ? primary : &outputs.front());
-    if (!output_name_config.empty() && !matched) {
+    if (!target_output.empty() && !matched) {
         std::fprintf(stderr, "[%s] configured Windows output '%s' not found; using %s\n",
-                     mode_tag(), output_name_config.c_str(), chosen->name.c_str());
+                     mode_tag(), target_output.c_str(), chosen->name.c_str());
     }
     g_out_x = chosen->rect.left;
     g_out_y = chosen->rect.top;

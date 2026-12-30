@@ -69,16 +69,17 @@ static void select_best_output(OutputInfo* preferred = nullptr)
         apply_selected_output(preferred, false);
         return;
     }
-    if (!output_name_config.empty()) {
+    const std::string target_output = effective_output_name();
+    if (!target_output.empty()) {
         for (auto& info : outputs) {
-            if (info->name == output_name_config && info->output) {
+            if (info->name == target_output && info->output) {
                 apply_selected_output(info.get(), true);
                 return;
             }
         }
         if (!outputs.empty())
             std::fprintf(stderr, "[%s] configured output '%s' not found; using first output\n",
-                         mode_tag(), output_name_config.c_str());
+                         mode_tag(), target_output.c_str());
     }
     for (auto& info : outputs) {
         if (info->output && info->has_mode) {
@@ -161,7 +162,8 @@ static void output_name(void* data, wl_output*, const char* name)
     auto* info = static_cast<OutputInfo*>(data);
     if (info && name) {
         info->name = name;
-        if (!output_name_config.empty() && info->name == output_name_config &&
+        const std::string target_output = effective_output_name();
+        if (!target_output.empty() && info->name == target_output &&
             output != info->output && !layer_surface) {
             output = info->output;
             apply_selected_output(info, false);

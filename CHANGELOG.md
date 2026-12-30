@@ -19,6 +19,7 @@ use [Semantic Versioning](https://semver.org/).
   Video widgets auto-fit and keep the video aspect ratio while resizing;
   right-drag resize is corner-aware for every widget (the opposite corner
   stays fixed, with aspect lock for video PiP).
+- Per-widget display override (`output_name` in `widgets.conf`, **Widgets → Display** in Studio, `Use global output` by default) for multi-monitor setups; changing the display restarts that widget on the selected monitor. Studio displays GDK monitor connector names on Wayland and X11 and monitor device names on Windows.
 - `toggle-edit-all`/`toggle-visibility-all` also discover running widget
   processes by their runtime sockets, so temporary or externally-launched
   widgets respond to the Niri `Mod+E`/`Mod+Alt+E` shortcuts. Windows captures windows with `PrintWindow` and regions

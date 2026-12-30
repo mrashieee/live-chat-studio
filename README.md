@@ -417,7 +417,8 @@ Valid `--page` names: `overview`, `surfaces`, `channels`, `chat`, `alerts`,
 Every widget has its own `title`, `show_title`, `title_pos` (`above`, `below`,
 `before` or `after` the value/text), `title_align` (aligns title and value for
 above/below; disabled for before/after), `opacity`, `font_size`, `scale`,
-`layer` and `privacy`. Each is a separate native surface (Wayland layer-shell,
+`layer`, `privacy` and `output_name` (display/monitor override; empty = use the
+global Channels display). Each is a separate native surface (Wayland layer-shell,
 X11 ARGB window or Windows layered window) with its own geometry file and
 runtime state. In edit mode, counters show `-`/`+`, timers show play/pause and
 reset, and picture-in-picture widgets show pause/resume and privacy buttons.
@@ -458,6 +459,26 @@ Wayland `region:` capture reflects what is currently visible in that output
 rectangle; it cannot capture a window hidden behind another window. For a
 Discord call on the same output, keep the call window visible on another
 output or use X11/Windows window capture.
+
+### Multiple displays
+
+Every overlay is placed on **one** display at a time. By default it uses the
+global **Channels → Target output / monitor** setting (empty = first/primary
+output). Each widget can override that with **Widgets → Display** (or
+`output_name=` in `widgets.conf`).
+
+- Positions and sizes are logical coordinates relative to that display's
+top-left; dragging clamps inside the chosen display.
+- Wayland layer-shell surfaces are bound to an output at creation, so changing
+a widget's Display (or the global output) restarts the widget/overlays on the
+new monitor. Windows and X11 behave the same way.
+- Each widget uses the chosen monitor's scale factor; a widget moved to a
+higher-DPI monitor keeps its logical size and is rendered at that monitor's
+scale.
+- On multi-monitor setups, place each widget on its monitor explicitly (or use
+the global output lock). Dragging across monitor boundaries is intentionally
+not supported because Wayland layer surfaces cannot migrate between outputs
+without being recreated; the Studio Display selector performs that restart.
 
 ## Configuration and files
 

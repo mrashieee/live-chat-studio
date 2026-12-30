@@ -45,6 +45,7 @@ struct WidgetDef {
     double pip_opacity = 0.85;
     std::string pip_fit = "cover";
     bool pip_loop = true;
+    std::string output_name;
     std::string layer = "overlay";
     bool privacy = false;
 };
@@ -66,6 +67,7 @@ struct WidgetUi {
     GtkDropDown* pip_fit_dropdown = nullptr;
     GtkSpinButton* pip_opacity_spin = nullptr;
     GtkSwitch* pip_loop_switch = nullptr;
+    GtkDropDown* output_dropdown = nullptr;
     GtkDropDown* layer_dropdown = nullptr;
     GtkSwitch* privacy_switch = nullptr;
     GtkColorDialogButton* text_color_button = nullptr;
