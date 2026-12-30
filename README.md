@@ -13,215 +13,277 @@
 </p>
 
 <p align="center">
-  <img src="./media/promo/final-16x9.png" alt="Live Chat Studio all-platform ad: Windows 10/11, Linux Wayland, Linux X11 and OBS" width="100%" />
+  <img src="./media/promo/final-16x9.png" alt="Live Chat Studio: streamer POV with click-through chat, alerts and stats, and gamer POV with a translucent tutorial pinned over the game" width="100%" />
 </p>
 
-A native cross-platform overlay suite for streamers: unified live chat from
-**YouTube Live, Twitch and Kick**, animated event alerts, per-platform
-statistics, and a placeable widget builder — drawn directly on your desktop as
-click-through surfaces. Runs on **Windows 10/11**, **Linux Wayland**
-(wlr-layer-shell) and **Linux X11** (ARGB window), with an optional native OBS
-source plugin for camera-only scenes, no browser source and no account login.
+**Live Chat Studio** is a native, local-first overlay suite for streamers and
+gamers. It combines **YouTube Live, Twitch and Kick** chat, animated event
+alerts, per-platform statistics, a flexible widget builder and translucent
+picture-in-picture video into click-through surfaces that sit directly on your
+desktop.
 
-**Live Chat Studio** is the companion GTK4/libadwaita control room. It is a
-local desktop app that connects the channels, edits styles and widgets, and
-starts or stops only the overlays you select from one header switch. Fresh
-installs start with no overlays running; a first-run setup lets you choose the
-streaming services and overlays you want.
+It runs on **Windows 10/11**, **Linux Wayland** (via `wlr-layer-shell`) and
+**Linux X11** (via an ARGB override-redirect window), with an optional native
+**OBS Studio source plugin** that needs no browser source and no screen capture.
 
-![Live Chat Studio control room](docs/screenshots/control-room.png)
+Use it as your **stream control room** — chat, alerts, goals and stats over
+your game — or as a **gamer overlay**: pin a tutorial, video or call above your
+game, adjust its opacity, pause or seek it, and resize it from any corner while
+keeping the video's aspect ratio.
 
-Free and open source under the MIT license. Developed on NixOS with a
-reproducible Nix dev shell; the Windows build is a portable x64 folder with
-the overlay, Studio, broker runtime and DLLs included.
+**Live Chat Studio** is the companion GTK4/libadwaita desktop app. It is where
+you connect channels, choose services and overlays, edit styles and widgets,
+place surfaces on screen and control the shared broker. Fresh installs start
+with **no overlays running**; a first-run setup lets you pick only the services
+and overlays you want.
+
+<p align="center">
+  <img src="docs/screenshots/control-room.png" alt="Live Chat Studio control room" width="100%" />
+</p>
+
+Free and open source under the MIT license. Built and tested on NixOS with a
+reproducible Nix flake; Windows builds use a portable x64 package assembled
+from MSYS2/MinGW-w64.
+
+## Contents
+
+- [What you can use it for](#what-you-can-use-it-for)
+- [Features](#features)
+- [Platform support](#platform-support)
+- [Watch the promo](#watch-the-promo)
+- [Requirements](#requirements)
+- [Quick start](#quick-start)
+- [Live Chat Studio guide](#live-chat-studio-guide)
+- [Widgets and picture-in-picture](#widgets-and-picture-in-picture)
+- [Multiple displays](#multiple-displays)
+- [OBS Studio source plugin](#obs-studio-source-plugin)
+- [Configuration and files](#configuration-and-files)
+- [How it works](#how-it-works)
+- [CLI cheat sheet](#cli-cheat-sheet)
+- [Optional desktop shortcuts](#optional-desktop-shortcuts)
+- [Development and builds](#development-and-builds)
+- [Verification](#verification)
+- [Known limitations](#known-limitations)
+- [AI disclosure](#ai-disclosure)
+- [License](#license)
+
+## What you can use it for
+
+- **Streaming with one chat feed.** Show YouTube, Twitch and Kick together,
+  with alerts, goals and live stats over your game while keeping your mouse
+  click-through to the game.
+- **Playing with a tutorial or call pinned on screen.** Play a local or URL
+  video in a resizable picture-in-picture widget, keep it translucent over a
+  game, and pause, skip 10 seconds, seek or loop it in edit mode.
+- **Camera-only OBS scenes.** Add the native OBS source for chat, alerts, stats
+  or a widget to a scene without capturing your desktop or using a browser
+  source.
+- **Multi-monitor setups.** Lock overlays and widgets to a chosen display, or
+  give individual widgets their own monitor.
+- **A clean stream layout.** Start with no overlays enabled, choose which
+  overlays and services you need, hide overlays from the desktop while still
+  feeding OBS, and mark sensitive widgets private.
+
+## Features
+
+### Live chat
+- One combined chat feed for **YouTube Live, Twitch and Kick**.
+- Platform icons, highlighted Super Chats, subscriptions, gifts, bits and
+  raids, plus Twitch/Kick/YouTube emotes including animated GIFs.
+- Text wrapping, outline shadows for readability over busy games, and a
+  1000-message scrollback.
+- No account login and no API key required: reads public chat endpoints.
+
+### Alerts
+- One event at a time in a queue for Super Chats, memberships, subs, resubs,
+  gifts, raids, bits and announcements.
+- Fade/slide transitions, optional per-event image/GIF and sound files, a
+  default sound fallback, and spoken alerts via TTS.
+- Queue skip/clear, test alerts for each event kind, event filters and a
+  100-alert history.
+
+### Statistics
+- Per-platform sections for YouTube, Twitch and Kick with independent show
+  switches, goals and progress bars.
+- **YouTube:** Subscribers, Gifted Memberships, Super Chats, Likes and Chats.
+- **Twitch and Kick:** Subs, Gifts, Raids and Chats.
+- All-time, current stream session, or both counter scopes; sessions archive to
+  `sessions.tsv`.
+- Configurable Super Chat currency symbol/code (empty auto-detects from badges,
+  including `₹`), and optional YouTube global subscriber count polling.
+
+### Overlay Maker widgets
+- **Counter**, **stopwatch**, **static text**, **image/GIF**, **countdown**,
+  **clock**, **goal progress**, **recent-event ticker** and
+  **picture-in-picture**.
+- Every widget is its own native surface with saved position, size, state,
+  opacity and style.
+- Per-widget **layer** (`overlay`, `top`, `bottom`, `background`),
+  **privacy** and **display/monitor override**.
+- Live controls in Studio and edit mode; CLI commands for scripting.
+
+### Picture-in-picture media
+- **Video playback:** play a local file or URL with `video:/path/or/url`
+  (requires `ffmpeg` and `ffprobe` on `PATH`).
+- **Live capture:** capture a window title or screen region on Windows/X11,
+  or an output region on Wayland via `wlr-screencopy`.
+- **Media controls in edit mode:** play/pause, −10s/+10s skip, current and
+  total time, draggable seek timeline, loop toggle and reload.
+- **Independent opacity** for video content and panel background, plus
+  `cover`/`contain` fit.
+- **Aspect-ratio lock** on load and while resizing; corner-aware right-drag
+  resize keeps the opposite corner fixed.
+- **Translucency, privacy and layers** work like every other widget.
+
+### Live Chat Studio
+- GTK4/libadwaita control room with Overview, Surfaces, Channels, Chat style,
+  Alerts, Statistics, Widgets and History & files.
+- First-run setup dialog: all services and overlays start off; choose what you
+  need before anything runs.
+- Per-service switches for YouTube, Twitch and Kick; only enabled services with
+  links connect and appear in statistics and alerts.
+- The header master switch starts only the overlays selected in Setup or
+  Surfaces, plus their widgets and the shared broker.
+- Apply changes reloads styles live without reconnecting chat unless a link
+  changed; unsaved changes are guarded on close.
+- Live placement: left-drag move, right-drag resize from the corner you pull,
+  opacity +/− and close in edit mode.
+- Setup assistant can be reopened any time from Overview.
+
+### Native OBS source
+- Renders chat, alerts, statistics, widgets or media directly inside OBS
+  scenes without screen capture or a browser source.
+- Per-surface shared-memory frame mirror on Linux and Windows.
+- Hidden overlays keep feeding OBS while invisible on the desktop.
+- Private widgets clear their OBS mirror to transparent; on Windows they also
+  use `WDA_EXCLUDEFROMCAPTURE`.
+
+### Shared broker and local-first design
+- One local Python broker connects to configured platforms and fans messages
+  out to every overlay; no duplicate platform connections.
+- Studio performs no platform network requests; only the local broker talks to
+  the public platform endpoints.
+- No accounts, no telemetry, no cloud service. Config, state and cache live in
+  local XDG-style directories on Linux and `%USERPROFILE%` on Windows.
+- Local IPC only: Unix-domain sockets on Linux and deterministic loopback TCP
+  ports on Windows.
+
+### What it is not
+- **Read-only:** it displays chat and events; it does not send messages.
+- **Not a browser-source overlay:** it uses native surfaces for each platform.
+  On Wayland the compositor must implement `wlr-layer-shell` (Niri, Hyprland,
+  Sway, River and compatible compositors); GNOME/Mutter and KDE Plasma do not
+  expose it directly. On X11 a compositing manager is required for transparent
+  alpha.
+- **Not a cloud service:** no account or hosted backend is involved.
 
 ## Platform support
 
 | Platform | Overlay backend | Status |
 | --- | --- | --- |
-| **Windows 10/11 x64** | Native Win32 layered window: `WS_EX_LAYERED`, always-on-top, click-through, per-monitor DPI scale, monitor selection, edit-mode drag/resize/opacity/close, OBS shared-memory mirror | Supported — Studio, overlays, broker IPC, hidden-overlay mirror and OBS plugin API exercised under Wine/Xvfb in development |
-| **Linux Wayland** | `wlr-layer-shell` layer surfaces, click-through input region, multi-output and HiDPI scale | Supported (Niri, Hyprland, Sway, River and compatible compositors) |
-| **Linux X11** | 32-bit ARGB override-redirect window, XFixes click-through, XRandR output selection, integer DPI scale, compositor warning | Supported |
-| **OBS Studio** | Native source plugin reading the shared-memory frame mirror on Linux and Windows | Included; works on Windows, Wayland and X11 without screen capture |
+| **Windows 10/11 x64** | Native Win32 layered window (`WS_EX_LAYERED`, always-on-top, click-through, per-monitor DPI, monitor selection, edit-mode drag/resize/opacity/close, named-mapping OBS mirror) | Supported; portable package includes Studio, runtime DLLs, embedded Python broker and OBS plugin DLL. Exercised under Wine + Xvfb in development; real Windows hardware QA remains manual. |
+| **Linux Wayland** | `wlr-layer-shell` layer surfaces, click-through input region, multi-output, HiDPI scale, `wlr-screencopy` region capture, `relative-pointer` drag/resize | Supported on Niri, Hyprland, Sway, River and compatible compositors |
+| **Linux X11** | 32-bit ARGB override-redirect window, XFixes click-through, XRandR output selection, XComposite window capture when available, integer DPI scale, compositor warning | Supported |
+| **OBS Studio** | Native source plugin reading the shared-memory frame mirror on Linux and Windows | Included; no screen capture required |
 
-The Windows portable package is built by `packaging/windows/assemble.sh` and
-is laid out under `dist/github/windows-package/` when produced locally. See
-[docs/INSTALL.md](docs/INSTALL.md#windows-1011-x64) and
-[packaging/windows/README-WINDOWS.txt](packaging/windows/README-WINDOWS.txt).
+Screen output discovery uses GDK monitor connectors on Wayland and X11
+(Hyprland, Sway, River, X11 window managers), with `niri msg outputs` and
+`xrandr --query` as optional fallbacks. Windows uses
+`EnumDisplayMonitors` and lists device names such as `\\.\DISPLAY1`.
 
 ## Watch the promo
 
-| 16:9 master — 30 s | 9:16 vertical cut — 30 s |
-| --- | --- |
-| [![Play the 16:9 Live Chat Studio promo](media/promo/poster-16x9.png)](media/promo/live-chat-studio-promo-16x9.mp4) | [![Play the 9:16 Live Chat Studio promo](media/promo/poster-9x16.png)](media/promo/live-chat-studio-promo-9x16.mp4) |
+<p align="center">
+  <a href="media/promo/live-chat-studio-promo-16x9.mp4"><img src="media/promo/poster-16x9.png" alt="Play the 16:9 Live Chat Studio promo" width="100%" /></a>
+</p>
 
-[Watch / download 16:9 MP4](media/promo/live-chat-studio-promo-16x9.mp4) ·
-[Watch / download 9:16 MP4](media/promo/live-chat-studio-promo-9x16.mp4) ·
-[Looping preview GIF](media/promo/preview.gif)
+**30-second promo film:** [16:9 MP4](media/promo/live-chat-studio-promo-16x9.mp4) ·
+[9:16 MP4](media/promo/live-chat-studio-promo-9x16.mp4) ·
+[9:16 poster](media/promo/poster-9x16.png) ·
+[looping preview GIF](media/promo/preview.gif)
 
-The 30-second promo uses two scenarios: a **streamer POV** with live chat,
-alerts and stats click-through over gameplay, then a **gamer POV** with a
-translucent tutorial pinned over the game — pause, ±10s skip, timeline seek and
-corner resize included.
+The 30-second promo tells the story in two scenarios: a **streamer POV** with
+click-through live chat, alerts and stats over gameplay, then a **gamer POV**
+with a translucent tutorial pinned over the game — including pause, ±10s skip,
+timeline seek and aspect-locked corner resize.
 
-**Final scenario ad** — streamer POV with live chat, alerts and stats, and
-gamer POV with a translucent tutorial pinned over the game, on Windows
-10/11, Linux Wayland, Linux X11 and OBS:
+**Final scenario ad** (16:9 and 9:16):
 [16:9 poster](media/promo/final-16x9.png) ·
 [9:16 poster](media/promo/final-9x16.png)
 
-Platform-support posters ([Wayland + X11 + OBS](media/promo/platforms-16x9.png) ·
-[9:16](media/promo/platforms-9x16.png)) remain alongside the final artwork.
-
-## What it does
-
-- **One combined chat feed** for YouTube Live, Twitch and Kick, with platform
-  icons, highlighted Super Chats / subs / gifts / bits, twitch/kick/YouTube
-  emotes (including animated GIFs), wrapping and 1000-message scrollback.
-- **Event alerts** queued one at a time for Super Chats, memberships, subs,
-  resubs, gifts, raids, bits and announcements. Includes fade/slide
-  transitions, optional per-type GIF/image, per-type sounds with a default
-  fallback, spoken alerts (TTS), skip/clear controls, test alerts and a
-  100-alert history.
-- **Per-platform statistics** under YouTube, Twitch and Kick logo sections
-  with independent show switches, goals and progress bars. YouTube tracks
-  Subscribers, Gifted Memberships, Super Chats, Likes and Chats; Twitch
-  and Kick track Subs, Gifts, Raids and Chats. Counters can show all-time,
-  the current stream session, or both; sessions archive to `sessions.tsv`.
-  Super Chat totals and goals use the configurable `superchat_currency`
-  symbol/code (empty detects the symbol from badges). An optional **Global
-  subscriber count** toggle in YouTube statistics shows the channel's total
-  subscribers polled from YouTube instead of subs counted during the overlay
-  session.
-- **Overlay Maker widgets**: counter, stopwatch, static text, image/GIF
-  (Media), countdown, clock, goal progress, recent-event ticker and
-  **picture-in-picture** media with video playback and live window/region
-  capture (Windows, X11 and Wayland `wlr-screencopy`). PiP includes content
-  opacity, cover/contain fit, optional video looping, YouTube-style edit-mode
-  controls (play/pause, −10s/+10s skip, draggable seek timeline), video
-  aspect-ratio lock and corner-aware resize. Every widget is its own
-  independent native surface with saved position, state, per-widget
-  **layer** (overlay/top/bottom/background), **privacy** and
-  **display/monitor override**.
-- **Live Chat Studio**: a sidebar control room with an Overview dashboard,
-  Surfaces, Channels, Chat style, Alerts, Statistics, Widgets and History &
-  files pages. Apply styles live without reconnecting chat; the header master
-  switch starts only the overlays you select (plus their widgets and the shared
-  broker), and fresh installs start with nothing running.
-- **Native OBS Studio source plugin** (optional): render chat, alerts,
-  statistics and widgets directly inside OBS scenes without screen capture.
-  Built from `src/obs/`, installed on Linux with
-  `./scripts/install-obs-plugin.sh` and included as a Windows DLL in the
-  portable package.
-- **Shared Python broker**: one local process connects to each configured
-  platform and fans messages out to every overlay, so chat, alerts and
-  statistics never open duplicate connections. On Windows the portable package
-  bundles the Python runtime and its `requests`/`websockets` dependencies.
-- **Privacy-minded by default**: public chat endpoints only, no accounts, no
-  telemetry, local-only IPC (Unix sockets on Linux, deterministic loopback TCP
-  ports on Windows). State stays in local config/state/cache directories.
-- **Native desktop placement**: click-through by default on Windows, Wayland
-  and X11. Edit mode supports left-drag move, right-drag resize, opacity +/- and
-  a close button. Windows uses a native Win32 layered window
-  (`WS_EX_LAYERED`, always-on-top, tool window, no activation) with
-  per-monitor DPI scale and monitor selection; Wayland uses layer-shell for
-  multi-output and HiDPI scaling; X11 uses a 32-bit ARGB override-redirect
-  window with XRandR output selection and Xft.dpi / GDK_SCALE-aware rendering.
-- **Readable over anything**: a small black glyph outline on overlay text keeps
-  white/colored text legible on white or busy backgrounds at low opacity.
-
-### What it is not
-
-- It is **read-only** — it shows chat and events; it does not send messages.
-- It is **not** a browser-source overlay — it uses a native Win32 layered
-  window on Windows, `wlr-layer-shell` directly on Wayland, or an
-  override-redirect ARGB window on X11. On Wayland use a compositor that
-  implements layer-shell (Niri, Hyprland, Sway, River and similar). On X11 a
-  compositing manager is required for transparent alpha.
-- It is **not a cloud service** — Studio makes no network requests; only the
-  local Python broker talks to public platform endpoints.
+Platform-support posters:
+[16:9](media/promo/platforms-16x9.png) ·
+[9:16](media/promo/platforms-9x16.png)
 
 ## Screenshots
 
 | Surfaces | Widgets |
 | --- | --- |
-| ![Overlay surfaces page](docs/screenshots/surfaces.png) | ![Widget builder page](docs/screenshots/widgets.png) |
+| ![Surfaces page in Live Chat Studio](docs/screenshots/surfaces.png) | ![Widgets page in Live Chat Studio](docs/screenshots/widgets.png) |
 
 ## Requirements
 
-**Windows 10/11 (64-bit), portable package**
+### Windows 10/11 (64-bit)
 
-- Extract the `LiveChatStudio` folder and run `live-chat-studio.exe`. No
-  separate install, admin rights or Python installation is required: GTK4,
-  libadwaita, Cairo/Pango, GdkPixbuf, the Python broker runtime with
-  `requests`/`websockets`, and the Windows OBS plugin DLL are bundled.
-- Optional: OBS Studio 33+ for the native OBS source — copy
-  `obs-plugins\64bit\live-chat-overlay.dll` and
-  `data\obs-plugins\live-chat-overlay\` into the OBS install folder, then add
-  the **Live Chat Overlay** source.
-- Windows uses PowerShell (built into Windows) for alert sounds and spoken
-  alerts, and `curl.exe` (built into Windows 10/11) for URL media.
-- Build-from-source requirements (MSYS2/MinGW-w64 or the cross-build recipe)
-  are in [docs/INSTALL.md](docs/INSTALL.md#windows-1011-x64) and
-  [packaging/windows/](packaging/windows/).
+- Download and extract the portable `LiveChatStudio` folder; run
+  `live-chat-studio.exe`. No installer, admin rights, Python installation or
+  Visual C++ runtime setup is required.
+- Bundled: GTK4, libadwaita, Cairo/Pango, GdkPixbuf, GSettings schemas, icons,
+  fonts, the Python broker runtime with `requests`/`websockets`, and the
+  Windows OBS plugin DLL.
+- Optional: **OBS Studio 33+** for the native OBS source plugin.
+- Optional runtime tools: `ffmpeg` + `ffprobe` on `PATH` for PiP video
+  playback, `curl.exe` (built into Windows 10/11) for URL media, and
+  PowerShell (built in) for alert sounds and TTS.
+- Build-from-source requirements are in [docs/INSTALL.md](docs/INSTALL.md#windows-1011-x64)
+  and [packaging/windows/README.md](packaging/windows/README.md).
 
-**Linux desktop**
+### Linux
 
-- Wayland on a compositor with `wlr-layer-shell`, or X11 with a compositing
-  manager. The backend is picked automatically; override with
-  `LIVE_CHAT_OVERLAY_BACKEND=wayland` or `x11` if needed.
-- Build tools and libraries for your distribution, or [Nix](https://nixos.org/)
-  with flakes enabled. Distro package lists and install steps are in
-  [docs/INSTALL.md](docs/INSTALL.md). X11 support needs `libX11` and
-  `libXfixes`, plus `libXrandr` for multi-monitor output selection and
-  `libXcomposite` for hidden-window picture-in-picture capture; Meson builds
-  the X11 backend when X11 + XFixes are found and enables XRandR/XComposite
-  when available.
-- Python 3 with `requests` and `websockets` for the broker (bundled/wrapped by
-  the Nix package and dev shell).
-- Optional runtime tools, used only when the related feature is enabled:
-  - OBS Studio (33+) — optional; only needed for the native OBS source plugin
-  - `curl` — downloading URL media for alert images and Media widgets
-  - `ffmpeg` + `ffprobe` — video playback in picture-in-picture widgets
-    (`video:/path/or/url`); capture sources do not need them
+- **Wayland:** a compositor implementing `wlr-layer-shell` (Niri, Hyprland,
+  Sway, River, etc.).
+- **X11:** a compositing manager for transparent alpha.
+- **Build/runtime libraries:** see [docs/INSTALL.md](docs/INSTALL.md). Nix
+  flakes are the easiest route; distro packages are listed for Debian/Ubuntu,
+  Fedora, Arch and openSUSE. X11 support uses `libX11` and `libXfixes`, with
+  optional `libXrandr` for output selection and `libXcomposite` for
+  hidden-window PiP capture.
+- Python 3 with `requests` and `websockets` for the broker (bundled/wrapped
+  by the Nix package and Windows package).
+- Optional runtime tools, only when the related feature is used:
+  - `ffmpeg` + `ffprobe` — PiP video playback (`video:/path/or/url`)
+  - `curl` — download URL media for alert images and Media widgets
   - `pw-play`, `paplay` or `mpv` — alert sounds
   - `spd-say` — spoken alerts (TTS)
-  - Output discovery uses GDK monitor connectors on Wayland and X11; `niri
-    msg outputs` and `xrandr --query` are optional fallbacks, and the
-    automatic first output always works
   - `tar` — config export/import bundles
+  - `niri` / `xrandr` — optional output discovery fallbacks
 
-The overlays and Studio are standalone processes; a NixOS/Home Manager setup
-is optional. See [docs/INSTALL.md](docs/INSTALL.md) for Windows, Fedora,
+The overlays and Studio are standalone processes. A NixOS/Home Manager setup is
+optional; see [docs/INSTALL.md](docs/INSTALL.md) for Windows, Fedora,
 Debian/Ubuntu, Arch, openSUSE and generic Meson instructions.
 
 ## Quick start
 
-### Windows 10/11 (portable)
+### Windows portable package
 
 1. Download the
    [Windows x64 ZIP](https://github.com/mrashieee/live-chat-studio/releases/download/v0.4.0/live-chat-studio-0.4.0-windows-x64.zip)
-   from the [GitHub Releases page](https://github.com/mrashieee/live-chat-studio/releases)
-   (or build it with `packaging/windows/assemble.sh` — see
-   [Windows build](#windows-build)).
+   from [GitHub Releases](https://github.com/mrashieee/live-chat-studio/releases).
 2. Extract `LiveChatStudio` somewhere permanent and run
-   `live-chat-studio.exe`. Nothing runs yet: the first-run **Set up Live Chat
-   Studio** dialog opens with every service and overlay switched off.
-3. Choose the services you want (YouTube, Twitch, Kick) and optionally paste
-   their links, then switch on the overlays you want (Chat, Alerts, Statistics,
-   Widgets). Press **Start selected overlays**, or **Save without starting** to
-   keep everything off for now. You can change this later in **Channels**,
-   **Surfaces** and **Overview → Setup assistant**.
-4. Press **Apply changes** after editing links or service switches. Flip the
-   switch at the top-left of the header to start only the selected overlays and
-   any configured widgets. Overlays appear as click-through, always-on-top
-   layered windows; **Edit all** enables moving, resizing, opacity +/- and the
-   close button.
+   `live-chat-studio.exe`.
+3. Nothing runs yet: the first-run **Set up Live Chat Studio** dialog opens
+   with every service and overlay switched off. Choose services (YouTube,
+   Twitch, Kick), optionally paste links, and choose overlays (Chat, Alerts,
+   Statistics, Widgets). Press **Start selected overlays**, or **Save without
+   starting**.
+4. Edit links and service switches in **Channels**, then press **Apply changes**.
+   Flip the header switch at the top-left to start only the selected overlays
+   and widgets. Use **Edit all** for placement.
 5. Optional OBS: copy `obs-plugins\64bit\live-chat-overlay.dll` and
    `data\obs-plugins\live-chat-overlay\` into your OBS Studio install, restart
-   OBS, and add **Live Chat Overlay** as a source.
+   OBS and add **Live Chat Overlay** as a source.
 
-The Windows overlay binary also exposes the same CLI through
+The Windows overlay binary exposes the same CLI through
 `live-chat-overlay.exe`:
 
 ```powershell
@@ -234,15 +296,15 @@ The Windows overlay binary also exposes the same CLI through
 
 `LIVE_CHAT_OVERLAY_WIN_SCALE=1..4` overrides the per-monitor DPI scale, and
 `output_name=\\.\DISPLAY1` (or another monitor device name) selects the
-display target.
+global target display.
 
-### Nix (recommended on Linux)
+### Nix (Linux)
 
 ```bash
 # Run Studio straight from the flake
 nix run .
 
-# Or build/install the package
+# Or build/install
 nix build .
 ./result/bin/live-chat-studio
 nix profile install .
@@ -266,142 +328,69 @@ live-chat-studio
 git clone https://github.com/mrashieee/live-chat-studio.git
 cd live-chat-studio
 
-# Inside the Nix dev shell
 nix develop --accept-flake-config
 meson setup build
 meson compile -C build
 
-# Open Live Chat Studio
 ./bin/live-chat-studio
 ```
 
-Then in Studio:
+### First run in Studio
 
-1. On first launch the **Set up Live Chat Studio** dialog opens; no overlay is
-   running by default. Switch on the services you want (YouTube, Twitch, Kick)
-   and paste their links (or add them later in **Channels**):
-   - YouTube: a live video URL, `/live` channel URL, handle, or channel name
+1. On first launch, the **Set up Live Chat Studio** dialog opens with every
+   service and overlay off.
+2. Switch on the services you use and paste their links (or add them later in
+   **Channels**):
+   - YouTube: live video URL, `/live` channel URL, handle or channel name
    - Twitch: channel URL or name
    - Kick: channel URL or slug
-2. Switch on the overlays you want (**Chat**, **Alerts**, **Statistics**,
-   **Widgets**) and press **Start selected overlays** — or **Save without
-   starting** and flip the header switch later. Open **Channels** to toggle
-   services or edit links, press **Apply changes**; only enabled services with
-   links connect and appear in statistics and alerts. No login or API key is
-   needed.
-3. The **switch at the top-left of the header** starts only the overlays
-   selected in Setup or on **Surfaces**, their widgets and the shared broker.
-   Flip it off to stop everything; your selection is kept.
-4. Open **Overview** to confirm channel and service status or reopen the
-   **Setup assistant**; use **Surfaces** to select overlays, place them and
-   toggle individual processes.
+3. Switch on the overlays you use: **Chat**, **Alerts**, **Statistics**,
+   **Widgets**. Press **Start selected overlays**, or **Save without
+   starting**.
+4. With overlays running, press **Edit all** (or your desktop shortcut) to move,
+   resize, change opacity or close overlays. Right-drag resize detects the
+   corner you pull and keeps the opposite corner fixed.
+5. Use **Channels** for service switches and links, **Surfaces** for overlay
+   selection and process control, and **Overview → Setup assistant** to reopen
+   the setup choices.
 
-You can also launch overlays directly:
+You can also launch individual overlays directly:
 
 ```bash
 ./bin/live-chat-overlay          # chat overlay
 ./bin/live-chat-alerts           # alert overlay
 ./bin/live-chat-stats            # statistics overlay
-./bin/live-chat-widget counter-1 # one widget (pass any ID from widgets.conf)
+./bin/live-chat-widget counter-1 # one widget by ID from widgets.conf
 ./bin/live-chat-broker           # shared broker (auto-started by overlays)
 ./bin/live-chat-media            # legacy standalone media overlay CLI
 ```
 
-Any overlay automatically starts the shared broker if one is not already
-running. The broker exits shortly after the last overlay disconnects.
+Any overlay automatically starts the shared broker if none is running; the
+broker exits shortly after the last overlay disconnects.
 
-## Windows build
+## Live Chat Studio guide
 
-Native MSYS2/MinGW-w64 (recommended on Windows; all commands in an MSYS2
-**MINGW64** shell):
+The header contains the master overlay switch (top-left, unlabeled), **Edit
+all** for placement mode, **Apply changes**, and the menu with **About** and
+**Open configuration folder**. Unsaved config edits show **Apply changes *** and
+are guarded when closing.
 
-```bash
-pacman -S --needed git meson ninja pkgconf \
-  mingw-w64-x86_64-gcc mingw-w64-x86_64-cairo mingw-w64-x86_64-pango \
-  mingw-w64-x86_64-glib2 mingw-w64-x86_64-gdk-pixbuf2 \
-  mingw-w64-x86_64-gtk4 mingw-w64-x86_64-libadwaita \
-  mingw-w64-x86_64-gsettings-desktop-schemas \
-  mingw-w64-x86_64-python python
-
-meson setup build --prefix=/c/live-chat-build -Dbuildtype=release
-meson compile -C build
-```
-
-`packaging/windows/assemble.sh` then bundles the compiled exes with the
-MinGW runtime DLLs (computed by import-table closure), GSettings schemas,
-Adwaita icons, GdkPixbuf loaders, font configuration and a Windows embeddable
-Python runtime (download the CPython embeddable zip for the same version and
-`pip install --target ... requests websockets`; see
-[packaging/windows/README.md](packaging/windows/README.md)). The same script
-works with a cross-build directory from Linux. Optional Windows OBS plugin:
-compile `src/obs/live-chat-overlay.cpp` against OBS Studio 33.1 headers and an
-import library for `obs.dll`, then pass the DLL as `OBS_PLUGIN_DLL` to
-`assemble.sh`.
-
-## OBS Studio source plugin (no screen capture)
-
-For a camera-only or mixed OBS scene you do not need display capture: add the
-native **Live Chat Overlay** source to OBS and pick which overlay it should
-show.
-
-```bash
-# Build the plugin and install it for the current user
-./scripts/install-obs-plugin.sh
-
-# Restart OBS, then in a scene:
-#   Sources + > Live Chat Overlay
-#   Overlay: Chat overlay / Alerts overlay / Statistics overlay / Widget / Media
-#   Widget ID: counter-1 (when Overlay is Widget)
-```
-
-How it works:
-
-- Every overlay process continuously mirrors its rendered frame into a
-  per-surface shared memory: `$XDG_RUNTIME_DIR/live-chat-obs-*.shm` on Linux,
-  and a Win32 named file mapping `Local\live-chat-obs-<surface>` on Windows.
-- The OBS source plugin reads that frame and draws it as a transparent source
-  using libobs — no screen capture, no browser source, no extra connection.
-  On Windows, copy `obs-plugins\64bit\live-chat-overlay.dll` from the
-  portable package to `<OBS install>\obs-plugins\64bit\` and
-  `data\obs-plugins\live-chat-overlay\` to
-  `<OBS install>\data\obs-plugins\live-chat-overlay\`, then restart OBS.
-- Start the overlays from **Live Chat Studio** as usual (header switch or
-  individual Surfaces switches). Keep Studio's service running while OBS uses
-  the source.
-- **Hide / Show** in Studio hides overlays from your desktop but keeps sending
-  frames to OBS. This is useful for a camera-only scene: hide the desktop
-  overlays and add the OBS sources only to the scenes that need them.
-- Add one source per surface you want in the scene. If you also use a
-  screen-share scene with on-screen overlays, don't include the OBS overlay
-  sources in that scene too, or you will double-render them.
-- Changing a source's Overlay or Widget ID reconnects it automatically. The
-  plugin tracks restarts of the overlay processes and clears the picture when
-  the overlay service stops.
-
-## Using Live Chat Studio
-
-The header has the master overlay switch (top-left, unlabeled), **Edit all**
-for placement mode, **Apply changes**, and a menu with **About** and **Open
-configuration folder**. Unsaved config edits show `Apply changes *` and are
-guarded on close.
-
-| Page | What you do there |
+| Page | What it is for |
 | --- | --- |
-| **Overview** | Live service/broker status, configured channel rows, quick actions (Setup assistant, edit all, hide/show, test Super Chat alert, history), recent chat and shortcut hints |
-| **Surfaces** | Select which overlays belong to the service (chat, alerts, stats, widgets) and start/stop them; placement/edit mode; hide/show; reset positions; broker state and worker reload |
-| **Channels** | Per-service switches and YouTube, Twitch, Kick links with live linked/not-linked/off descriptions; target display output (Wayland output selection, X11 XRandR outputs, Windows monitor device names such as `\\.\DISPLAY1`) |
+| **Overview** | Live service/broker status, configured channel rows, setup assistant, placement/hide-show, alert test, history and recent chat |
+| **Surfaces** | Choose which overlays belong to the service (chat, alerts, statistics, widgets) and start/stop them; edit mode; hide/show; reset positions; shared broker state and worker reload |
+| **Channels** | Per-service switches for YouTube, Twitch and Kick with live linked/off descriptions; links; target display output |
 | **Chat style** | Font size, UI scale and background opacity for the chat overlay |
-| **Alerts** | Queue skip/clear and test alerts; duration and style; platform accent colors; event filters; per-event images and sounds in expanders; TTS |
-| **Statistics** | Style and counter scope; per-platform metric show switches and goals (groups appear only when that service is enabled and its link is set); stream session start/end/reset and counter reset |
-| **Widgets** | Add a widget type and expand each widget to edit its title, content, style and live controls |
-| **History & files** | Open chat/alerts history windows, export/import configuration bundles, open config/state/cache folders, About |
+| **Alerts** | Queue skip/clear and test alerts; duration, style, accent colors; event filters; per-event images and sounds; TTS |
+| **Statistics** | Style, counter scope, per-platform metric switches and goals; stream session start/end/reset; reset all counters |
+| **Widgets** | Add, configure, place, pause/reload, toggle loop/privacy and remove widgets; per-widget display and layer |
+| **History & files** | Open chat/alerts history, export/import configuration bundles, open config/state/cache folders, About |
 
-**Apply changes** writes `config.conf` and `widgets.conf`, then reloads styles
+**Apply changes** writes `config.conf` and `widgets.conf` and reloads styles
 live without reconnecting chat unless a stream link changed. Widget fields save
-immediately and reload only that widget. On Wayland, changing the target
-output requires restarting overlays so their layer surfaces can be recreated on
-the new output. On X11 and Windows the overlay is recreated on the selected
-monitor (or the full X screen when XRandR is unavailable).
+immediately and reload only that widget. Changing the global target output
+restarts overlays so surfaces are recreated on the new monitor; changing a
+widget's **Display** restarts that widget only.
 
 Useful Studio options:
 
@@ -410,74 +399,73 @@ Useful Studio options:
 ./bin/live-chat-studio --history alerts    # open alerts history directly
 ```
 
-Valid `--page` names: `overview`, `surfaces`, `channels`, `chat`, `alerts`,
-`stats`, `widgets`, `data`.
+Valid `--page` values: `overview`, `surfaces`, `channels`, `chat`,
+`alerts`, `stats`, `widgets`, `data`.
 
-## Overlay Maker widgets
+## Widgets and picture-in-picture
 
-| Type | What it shows | Special fields |
+### Widget types
+
+| Type | What it shows | Key fields |
 | --- | --- | --- |
-| `counter` | Manual integer with -/+ controls in edit mode | none |
+| `counter` | Manual integer with −/+ controls in edit mode | none |
 | `stopwatch` | Elapsed time with start/pause/reset | none |
 | `text` | Static wrapped text | `text`, `font_family`, `text_align`, `text_color`, `text_shadow` |
-| `image` | Media widget: local or URL image/GIF with contain fit | `image_path` |
-| `countdown` | Remaining time, auto-stops at zero | `countdown_seconds` |
+| `image` | Image/GIF media with contain fit | `image_path` |
+| `countdown` | Remaining time, stops at zero | `countdown_seconds` |
 | `clock` | Live local time and date | none |
-| `goal` | Dynamic progress bar (`current / target`) for Subs, Gifts, Raids, Super Chat, Likes or Chats | `counter_source`, `goal` |
-| `ticker` | Latest history lines | `counter_source` = `comments` or `alerts` |
-| `pip` | Translucent picture-in-picture video playback or window/region capture with media controls, looping, aspect lock and privacy | `pip_source`, `pip_opacity`, `pip_fit`, `pip_loop` |
+| `goal` | Progress bar (`current / target`) for Subs, Gifts, Raids, Super Chats, Likes or Chats | `counter_source`, `goal` |
+| `ticker` | Latest chat or alert history lines | `counter_source` |
+| `pip` | Picture-in-picture video or live window/region capture with media controls | `pip_source`, `pip_opacity`, `pip_fit`, `pip_loop` |
 
-Every widget has its own `title`, `show_title`, `title_pos` (`above`, `below`,
-`before` or `after` the value/text), `title_align` (aligns title and value for
-above/below; disabled for before/after), `opacity`, `font_size`, `scale`,
-`layer`, `privacy` and `output_name` (display/monitor override; empty = use the
-global Channels display). Each is a separate native surface (Wayland layer-shell,
-X11 ARGB window or Windows layered window) with its own geometry file and
-runtime state. In edit mode, counters show `-`/`+`, timers show play/pause and
-reset, and picture-in-picture widgets show a media bar with play/pause,
-−10s/+10s skip, a draggable seek timeline and time labels plus privacy and
-aspect-locked corner resizing. Media is added here as a widget rather than as
-a separate overlay process.
+Every widget has its own `title`, `show_title`, `title_pos` (`above`,
+`below`, `before`, `after`), `title_align`, `opacity`, `font_size`,
+`scale`, `layer`, `privacy` and `output_name` (display override; empty uses
+the global Channels display). Each surface has its own geometry file and runtime
+state.
 
-**Picture-in-picture (`pip`) capture sources**
+### PiP sources
 
-- `video:/path/to/video.mp4` or `video:https://...` — play a local or URL
-  video directly in the widget (requires `ffmpeg` and `ffprobe` on `PATH`).
-  Local files loop by default; turn off **Loop video** in Studio or run
-  `live-chat-widget ID toggle-pip-loop` to stop at the end and replay on Play.
-  Playback is video-only/silent. In edit mode the widget shows a
-  YouTube-style control bar: play/pause, −10s/+10s skip, current/total time,
-  and a draggable seek timeline; Reload restarts from the start. The widget
-  locks to the video aspect ratio when loaded and while resizing. Right-drag
-  resize detects the corner you pull (top-left, top-right, bottom-left or
-  bottom-right), keeps the opposite corner fixed and preserves the video
-  aspect ratio on Wayland, X11 and Windows.
+- `video:/path/to/video.mp4` or `video:https://...` — play video in the
+  widget. Requires `ffmpeg` and `ffprobe` on `PATH`. Playback is
+  video-only/silent. Local files loop by default; turn off **Loop video** in
+  Studio or run `live-chat-widget ID toggle-pip-loop` to stop on the last frame
+  and replay from the start when Play is pressed.
 - `window:Discord` — capture a window whose title contains `Discord`
-  (Windows `PrintWindow` with screen fallback; X11 `XComposite` when available,
-  otherwise window/screen capture; on Wayland this is best-effort for XWayland
-  windows).
-- `region:x,y,w,h` — capture a rectangle. On Wayland the coordinates are
-  relative to the selected output and use `wlr-screencopy` (Niri, Hyprland,
-  Sway, River and compatible compositors). On X11 and Windows they are desktop
-  coordinates. `screen`/`output` captures the whole target output.
-- `pip_opacity` (0–1) controls video translucency independently of the panel
-  background (`opacity`). `pip_fit` is `cover` or `contain`. Pause freezes the
-  last frame; reload restarts capture and retries after an error.
-- `privacy=true` clears the widget's OBS source mirror to transparent; on
-  Windows it additionally uses `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`
-  so screen-capture tools exclude it. Linux desktop capture exclusion is not
+  (case-insensitive). Windows uses `PrintWindow` with screen fallback; X11
+  uses XComposite for redirected windows when available, with window/screen
+  fallback; on Wayland this is best-effort for XWayland windows.
+- `region:x,y,w,h` — capture a rectangle. On Wayland coordinates are relative
+  to the selected output and use `wlr-screencopy`; on X11 and Windows they are
+  desktop coordinates. `screen`/`output` captures the whole target output.
+- Small window IDs can be used directly: `hwnd:0x...` on Windows and
+  `x11:0x...` on X11/XWayland.
+
+### PiP controls and behaviour
+
+- **Edit mode media bar:** play/pause, −10s and +10s skip, current/total time,
+  draggable seek timeline with live preview, and privacy from the top controls.
+  Pause freezes the frame; Reload restarts playback/capture.
+- **Opacity and fit:** `pip_opacity` controls video content transparency
+  separately from panel `opacity`; `pip_fit` is `cover` or `contain`.
+- **Aspect ratio:** video widgets adjust to the loaded video's aspect ratio and
+  keep it while resizing. Right-drag resize from any corner keeps the opposite
+  corner fixed and, for video, preserves the ratio.
+- **Privacy:** `privacy=true` clears the widget's OBS source mirror to
+  transparent. On Windows it also excludes the window from screen capture with
+  `WDA_EXCLUDEFROMCAPTURE`. Linux desktop-capture exclusion is not
   standardized; use the OBS source mirror for stream-safe private widgets.
-- `layer`: `overlay` (default, layer-shell overlay), `top`, `bottom` or
-  `background`. Wayland applies the exact layer-shell layer live; Windows
-  maps top/overlay to always-on-top and bottom/background to lowered;
-  X11 raises or lowers the override-redirect window.
+- **Layer:** `overlay` (default layer-shell overlay), `top`, `bottom` or
+  `background`. Wayland applies the exact layer-shell layer; Windows maps
+  top/overlay to always-on-top and bottom/background to lowered; X11 raises or
+  lowers the override-redirect window.
 
-Wayland `region:` capture reflects what is currently visible in that output
-rectangle; it cannot capture a window hidden behind another window. For a
-Discord call on the same output, keep the call window visible on another
-output or use X11/Windows window capture.
+Wayland `region:` capture reflects what is currently visible on that output;
+it cannot capture a window hidden behind another window. For a Discord call on
+the same output, keep the call window visible on another output or use
+X11/Windows window capture.
 
-### Multiple displays
+## Multiple displays
 
 Every overlay is placed on **one** display at a time. By default it uses the
 global **Channels → Target output / monitor** setting (empty = first/primary
@@ -485,30 +473,67 @@ output). Each widget can override that with **Widgets → Display** (or
 `output_name=` in `widgets.conf`).
 
 - Positions and sizes are logical coordinates relative to that display's
-top-left; dragging clamps inside the chosen display.
+  top-left corner; dragging clamps inside the chosen display.
 - Wayland layer-shell surfaces are bound to an output at creation, so changing
-a widget's Display (or the global output) restarts the widget/overlays on the
-new monitor. Windows and X11 behave the same way.
-- Each widget uses the chosen monitor's scale factor; a widget moved to a
-higher-DPI monitor keeps its logical size and is rendered at that monitor's
-scale.
-- On multi-monitor setups, place each widget on its monitor explicitly (or use
-the global output lock). Dragging across monitor boundaries is intentionally
-not supported because Wayland layer surfaces cannot migrate between outputs
-without being recreated; the Studio Display selector performs that restart.
+  a widget's Display (or the global output) restarts the widget or overlays on
+  the new monitor. Windows and X11 behave the same way.
+- Each widget uses its selected monitor's scale factor; moving it to a
+  higher-DPI monitor keeps its logical size and renders at that monitor's scale.
+- Dragging a window across monitor boundaries is intentionally not supported;
+  use the Studio Display selector to move it. If a saved display is missing,
+  the overlay logs a warning and falls back to the primary/first output.
+
+## OBS Studio source plugin
+
+For a camera-only or mixed OBS scene you do not need display capture: add the
+native **Live Chat Overlay** source to OBS and pick which overlay it should
+show.
+
+```bash
+# Build and install for the current user
+./scripts/install-obs-plugin.sh
+
+# Restart OBS, then add:
+#   Sources + > Live Chat Overlay
+#   Overlay: Chat overlay / Alerts overlay / Statistics overlay / Widget / Media
+#   Widget ID: counter-1 (when Overlay is Widget)
+```
+
+How it works:
+
+- Every overlay process mirrors its rendered frame into per-surface shared
+  memory: `$XDG_RUNTIME_DIR/live-chat-obs-*.shm` on Linux and a Win32 named
+  mapping `Local\live-chat-obs-<surface>` on Windows.
+- The OBS source plugin reads that frame and draws it as a transparent source
+  with libobs — no screen capture, no browser source and no extra platform
+  connection.
+- On Windows, copy `obs-plugins\64bit\live-chat-overlay.dll` into
+  `<OBS install>\obs-plugins\64bit\` and
+  `data\obs-plugins\live-chat-overlay\` into
+  `<OBS install>\data\obs-plugins\live-chat-overlay\`, then restart OBS.
+- Start overlays from **Live Chat Studio** as usual. Keep the overlay service
+  running while OBS uses the source.
+- **Hide / Show** hides overlays from your desktop but keeps sending frames to
+  OBS. This is useful for camera-only scenes.
+- Add one source per surface. If you also use a screen-share scene with
+  on-screen overlays, do not include the OBS sources in that scene too or you
+  will double-render them.
+- Changing a source's Overlay or Widget ID reconnects automatically. The
+  plugin tracks overlay restarts and clears the picture when the service stops.
+- A private widget clears its mirror, so its OBS source renders transparent.
 
 ## Configuration and files
 
 On Linux all XDG environment variables (`XDG_CONFIG_HOME`, `XDG_STATE_HOME`,
 `XDG_CACHE_HOME`, `XDG_RUNTIME_DIR`) are respected. On Windows the same
-folder layout lives under `%USERPROFILE%\.config`,
-`%USERPROFILE%\.local\state` and `%USERPROFILE%\.cache`; the runtime
-directory is replaced by deterministic loopback TCP ports.
+layout lives under `%USERPROFILE%\.config`, `%USERPROFILE%\.local\state`
+and `%USERPROFILE%\.cache`; the runtime directory is replaced by
+deterministic loopback TCP ports.
 
 | Path | Purpose |
 | --- | --- |
 | `~/.config/live-chat-overlay/config.conf` | Global links, styles, alert/media/stats settings |
-| `~/.config/live-chat-overlay/widgets.conf` | Overlay Maker widget definitions and styles |
+| `~/.config/live-chat-overlay/widgets.conf` | Widget definitions, styles, privacy/layer/display settings |
 | `~/.config/live-chat-overlay/*-geometry.conf` | Position and size per overlay/widget |
 | `~/.local/state/live-chat-overlay/counters.conf` | All-time statistics counters |
 | `~/.local/state/live-chat-overlay/session.conf` | Current stream-session counters |
@@ -517,7 +542,7 @@ directory is replaced by deterministic loopback TCP ports.
 | `~/.local/state/live-chat-overlay/alerts.history.tsv` | Last 100 special alerts (written by the broker) |
 | `~/.local/state/live-chat-overlay/widget-<id>.conf` | Widget runtime state |
 | `~/.local/state/live-chat-overlay/broker.log` | Broker log when auto-started by an overlay |
-| `~/.cache/live-chat-overlay/emotes/` | Downloaded Twitch/Kick/YouTube emote images |
+| `~/.cache/live-chat-overlay/emotes/` | Downloaded emote images |
 | `~/.cache/live-chat-overlay/media/` | Downloaded URL media |
 
 See [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for every config key,
@@ -537,9 +562,9 @@ Each overlay is a small native client process from the same
 `live-chat-overlay` binary, selected by mode. They connect to one local broker
 socket: Unix-domain sockets on Linux and deterministic loopback TCP ports on
 Windows (FNV-1a of the surface name, shared by `broker.cpp` and `broker.py`).
-Control commands travel over the same local IPC, which keeps the CLI and
-Studio simple and scriptable. Studio itself performs no network access; it
-launches overlays and sends commands through the bundled launcher binaries.
+Control commands travel over the same local IPC, keeping the CLI and Studio
+simple and scriptable. Studio performs no network access; it launches overlays
+and sends commands through the bundled launcher binaries.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for module boundaries, IPC
 commands, broker lifecycle and protocol details.
@@ -579,6 +604,11 @@ Windows (`--alerts`, `--stats`, `--media`, `--widget ID`). Run
 ./bin/live-chat-widget counter-1 increment
 ./bin/live-chat-widget stopwatch-1 toggle-stopwatch
 ./bin/live-chat-widget countdown-1 toggle-countdown
+./bin/live-chat-widget pip-1 toggle-pip-pause
+./bin/live-chat-widget pip-1 toggle-pip-loop
+./bin/live-chat-widget pip-1 pip-reload
+./bin/live-chat-widget pip-1 toggle-privacy
+./bin/live-chat-widget pip-1 set-layer top
 ./bin/live-chat-widget counter-1 toggle-edit
 ./bin/live-chat-widget-slot 1 reset      # reset 1st widget slot regardless of type
 ./bin/live-chat-widget-slot 1 toggle     # toggle slot 1 if it is a timer
@@ -586,10 +616,12 @@ Windows (`--alerts`, `--stats`, `--media`, `--widget ID`). Run
 
 Full command reference: [docs/CLI.md](docs/CLI.md).
 
-## Keyboard shortcuts
+## Optional desktop shortcuts
 
-These are wired in the author's separate Niri configuration
-(`~/Projects/rashix`); the overlay repository itself does not install them.
+Global keyboard shortcuts are **not installed by this repository**; bind the
+commands in your compositor or window manager if you want them. The author's
+separate Niri configuration (`~/Projects/rashix`) wires these example
+shortcuts:
 
 | Shortcut | Action |
 | --- | --- |
@@ -599,7 +631,12 @@ These are wired in the author's separate Niri configuration
 | `Mod+Alt+Shift+1/2/3` | Reset overlay-maker widget slot 1/2/3 |
 | `Mod+Alt+Shift+T` | Toggle (start/pause) slot 1 if it is a stopwatch/countdown |
 
-## Development
+On Windows, edit mode and placement use the native layered window mouse events;
+desktop shortcuts remain optional. `toggle-edit-all` and
+`toggle-visibility-all` discover running widget processes by their runtime
+sockets, so independently launched widgets respond too.
+
+## Development and builds
 
 ```bash
 nix develop --accept-flake-config
@@ -608,7 +645,35 @@ meson compile -C build
 ./scripts/check.sh   # compile, shell syntax, Python compile + backend tests
 ```
 
-Source layout:
+### Windows build
+
+Native MSYS2/MinGW-w64 (recommended on Windows; run in an MSYS2 **MINGW64**
+shell):
+
+```bash
+pacman -S --needed git meson ninja pkgconf \
+  mingw-w64-x86_64-gcc mingw-w64-x86_64-cairo mingw-w64-x86_64-pango \
+  mingw-w64-x86_64-glib2 mingw-w64-x86_64-gdk-pixbuf2 \
+  mingw-w64-x86_64-gtk4 mingw-w64-x86_64-libadwaita \
+  mingw-w64-x86_64-gsettings-desktop-schemas \
+  mingw-w64-x86_64-python python
+
+meson setup build --prefix=/c/live-chat-build -Dbuildtype=release
+meson compile -C build
+```
+
+`packaging/windows/assemble.sh` bundles the compiled executables with MinGW
+runtime DLLs (import-table closure), GSettings schemas, Adwaita icons,
+GdkPixbuf loaders, font configuration and an embeddable Python runtime
+(download the CPython embeddable zip for the same version and
+`pip install --target ... requests websockets`; see
+[packaging/windows/README.md](packaging/windows/README.md)). The same script
+works with a cross-build directory on Linux. To include the Windows OBS plugin,
+compile `src/obs/live-chat-overlay.cpp` against OBS Studio 33.1 headers and an
+import library for `obs.dll`, then pass the DLL as `OBS_PLUGIN_DLL` to
+`assemble.sh`.
+
+### Source layout
 
 ```text
 backend/live_chat_backend/   broker, config, protocol, history, emotes, platforms
@@ -641,73 +706,71 @@ nix build .#                # Nix package
 meson install -C build      # distro install (after meson setup --prefix)
 ```
 
-See [CHANGELOG.md](CHANGELOG.md) for release history and
-[docs/INSTALL.md](docs/INSTALL.md) for distro-specific dependencies.
+See [CHANGELOG.md](CHANGELOG.md) for release history,
+[docs/INSTALL.md](docs/INSTALL.md) for distro-specific dependencies, and
+[CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Read
+[DESIGN.md](DESIGN.md) before changing Studio UI; architecture details are in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Background research:
+[comparative UX notes](research/2026-12-29-multiplatform-chat-overlay-ux.md)
+and [Windows/X11 platform notes](research/2026-12-30-platform-support-windows-x11.md).
 
-- Start with [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
-- Run `./scripts/check.sh`; it runs Python backend tests in
-  [tests/test_backend.py](tests/test_backend.py) and compiles the project.
-- Release history lives in [CHANGELOG.md](CHANGELOG.md); licensing details for
-  the OBS plugin are in [NOTICE.md](NOTICE.md); AI-assisted development is
-  disclosed in [AI_DISCLOSURE.md](AI_DISCLOSURE.md).
-- Read [DESIGN.md](DESIGN.md) before changing Studio UI.
-- See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the process model and
-  module responsibilities.
-- Background on comparable tools and the Studio redesign:
-  [research/2026-12-29-multiplatform-chat-overlay-ux.md](research/2026-12-29-multiplatform-chat-overlay-ux.md).
-- X11 port notes and Windows feasibility roadmap:
-  [research/2026-12-30-platform-support-windows-x11.md](research/2026-12-30-platform-support-windows-x11.md).
+## Verification
+
+- `./scripts/check.sh` passes: Python compilation, shell syntax, backend tests
+  and C++ compilation.
+- `nix build .#` succeeds.
+- Windows cross-compile succeeds and the portable package can be assembled
+  with `packaging/windows/assemble.sh`.
+- Development verification under Wine + Xvfb covers Studio startup/stop,
+  overlay modes, bundled Python broker, fake chat, alerts demo, media, widget
+  IPC, hide/show, OBS mirror updates while hidden and the Windows OBS plugin
+  DLL against OBS 33.1 API stubs.
+- PiP verification covers video playback, pause/resume, ±10s skip, timeline
+  seek, loop on/off, aspect lock, corner resize and privacy mirror clearing on
+  Linux Xvfb; Windows GDI region/window capture under Wine + Xvfb; and Wayland
+  `wlr-screencopy` on Niri.
+- Real Windows 10/11 hardware, real multi-monitor hardware and the OBS GUI
+  remain manual QA steps; report platform-specific issues on the issue tracker.
 
 ## Known limitations
 
-- On Wayland, `wlr-layer-shell` is required. GNOME/Mutter and KDE Plasma do not
-  implement it directly; use a compatible compositor, nested session, or an X11
-  session/XWayland with the X11 backend.
-- On X11, transparent overlays require a compositing manager; the overlay logs
-  a warning when none is detected. Output selection uses XRandR when available
-  (falling back to the full X screen), and scale is read from
+- **Wayland:** requires a compositor implementing `wlr-layer-shell`
+  (Niri, Hyprland, Sway, River and similar). GNOME/Mutter and KDE Plasma do not
+  implement it directly; use a compatible compositor, nested session or X11/
+  XWayland with the X11 backend.
+- **X11:** transparent overlays require a compositing manager; a warning is
+  logged when none is detected. Output selection uses XRandR when available
+  (falling back to the full X screen), and scale comes from
   `LIVE_CHAT_OVERLAY_X11_SCALE`, `GDK_SCALE` or `Xft.dpi` (integer 1–4,
-  default 1). The OBS source plugin works with every backend because it reads
-  the shared-memory mirror, not the display server.
-- Windows support is implemented as a native Win32 layered-window backend
-  (`src/overlay/win32.cpp`) with loopback-TCP IPC, Win32 named file mappings
-  for OBS and a bundled Python/GTK runtime. The complete Windows package was
-  exercised under Wine + Xvfb (Studio, all overlay modes, edit-mode style
-  toggling, hide/show, shared broker startup, fake-chat rendering, OBS mirror
-  and the Windows OBS plugin DLL against OBS 33.1 API stubs); test on your
-  Windows hardware and report anything that differs.
-- Platform chat access uses public/undocumented web endpoints (YouTube
-  InnerTube, Twitch IRC, Kick web realtime). They can change without notice.
-- Studio lists outputs from GDK monitor connectors on Wayland/X11 (Hyprland,
-  Sway, River and X11 window managers); `niri msg outputs` and `xrandr
-  --query` are fallbacks, and the automatic first output always works. On
-  Windows it enumerates monitors with `EnumDisplayMonitors` and lists device
-  names such as `\\.\DISPLAY1`.
-- Changing the target output requires restarting overlays to recreate their
-  surfaces (layer-shell surfaces on Wayland; layered windows on Windows).
-  Each widget can override the global display in **Widgets → Display**; that
-  restarts just that widget on the chosen monitor.
-- PiP `video:` playback requires `ffmpeg` and `ffprobe` on `PATH` and is
-  video-only (audio is not routed into the overlay). Wayland `region:` capture
-  reflects what is visible on the selected output with `wlr-screencopy`; it
-  cannot capture a hidden window. Window capture (`window:Title`) is native on
-  Windows and X11, and best-effort for XWayland windows on Wayland.
-- Per-widget privacy clears the widget from the OBS source mirror; Windows also
-  excludes private widgets from screen capture with `WDA_EXCLUDEFROMCAPTURE`.
-  Linux desktop screen-capture exclusion is not standardized.
-- Studio defaults to GTK's Cairo renderer (`GSK_RENDERER=cairo`) to avoid tiny
-  white speckle artifacts from the GL renderer on some Wayland/Mesa setups.
-  Export a different `GSK_RENDERER` before launching Studio to override it.
-  On Windows it also uses Pango's fontconfig/FreeType Cairo backend for
-  consistent text rendering.
-- Alert TTS uses `spd-say` on Linux and PowerShell `System.Speech` on
-  Windows; alert sounds use `pw-play`, `paplay` or `mpv` on Linux and
-  PowerShell `MediaPlayer` on Windows.
-- On Windows, overlay edit mode and placement use the native layered window
-  mouse events; global keyboard shortcuts are not installed (they remain in the
-  separate `rashix` NixOS configuration for Niri).
-- Clipboard privacy and KDE/Noctalia integration live in the separate
-  `rashix` NixOS configuration, not in this repository.
+  default 1).
+- **Windows:** the package is exercised under Wine + Xvfb in development; real
+  Windows hardware, DPI edge cases and the OBS GUI should be tested manually.
+  Global keyboard shortcuts are not installed.
+- **Chat endpoints:** platform chat access uses public/undocumented endpoints
+  (YouTube InnerTube, Twitch IRC, Kick web realtime) and can change without
+  notice.
+- **Multi-monitor:** changing the global output or a widget's Display restarts
+  the affected surfaces. Dragging across display boundaries is intentionally
+  not supported. Missing display names fall back with a warning.
+- **PiP video:** `video:` requires `ffmpeg` and `ffprobe` on `PATH` and is
+  video-only; audio is not routed into the overlay. `window:` capture is
+  native on Windows and X11 and best-effort for XWayland windows on Wayland.
+  Wayland `region:` capture reflects what is visible on the selected output
+  with `wlr-screencopy`; it cannot capture a hidden window.
+- **Privacy:** per-widget privacy clears the OBS source mirror on all
+  platforms; Windows additionally excludes private widgets from screen capture
+  with `WDA_EXCLUDEFROMCAPTURE`. Linux desktop screen-capture exclusion is not
+  standardized.
+- **Studio rendering:** defaults to GTK's Cairo renderer
+  (`GSK_RENDERER=cairo`) to avoid tiny white speckle artifacts from the GL
+  renderer on some Wayland/Mesa setups. Set a different `GSK_RENDERER` before
+  launching Studio to override it. Windows uses Pango's fontconfig/FreeType
+  Cairo backend for consistent text rendering.
+- **Audio/TTS:** alert sounds use `pw-play`, `paplay` or `mpv` on Linux and
+  PowerShell `MediaPlayer` on Windows; spoken alerts use `spd-say` on Linux
+  and PowerShell `System.Speech` on Windows.
+- **External integration:** clipboard privacy and KDE/Noctalia integration
+  live in the separate `rashix` NixOS configuration, not this repository.
 
 ## AI disclosure
 
@@ -715,8 +778,8 @@ Substantial portions of the code, tests, documentation and packaging in this
 repository were written with AI coding assistance (OpenCode / DeepSeek) and
 reviewed, live-tested and directed by the maintainer. See
 [AI_DISCLOSURE.md](AI_DISCLOSURE.md) for details. AI-generated code can contain
-mistakes; run the checks and test on your compositor/OBS setup before relying on
-it for a stream.
+mistakes; run the checks and test on your compositor/OBS setup before relying
+on it for a stream.
 
 ## License
 
