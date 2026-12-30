@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live Chat Studio — Promo</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-format="horizontal">
+  <div id="stage" class="stage">
+    <div class="bg-base"></div>
+    <div class="glow glow-a" id="glow-a"></div>
+    <div class="glow glow-b" id="glow-b"></div>
+    <div class="bg-grid" id="bg-grid"></div>
+    <div class="bg-grid-fine"></div>
+    <div class="bg-noise"></div>
+    <div class="vignette"></div>
+    <div class="topline"></div>
+    <div class="ruler ruler-top"></div>
+    <div class="ruler ruler-bottom"></div>
+    <div id="particles" class="particles"></div>
+    <div id="sweep" class="sweep"></div>
+
+    <!-- 1 · Hook -->
+    <section id="hook" class="scene hook">
+      <div class="brand-lockup anim" id="hook-brand">
+        <img class="app-icon" src="../screenshots/raw/icon.png" alt="">
+        <div class="brand-text">
+          <span class="brand-name">LIVE CHAT STUDIO</span>
+          <span class="brand-sub">0.4.0 · LINUX / WAYLAND</span>
+        </div>
+      </div>
+      <h1 class="hook-title">
+        <span class="line"><span class="line-inner anim" id="hook-l1">Your stream’s</span></span>
+        <span class="line"><span class="line-inner accent anim" id="hook-l2">control room.</span></span>
+      </h1>
+      <div class="hook-meta anim" id="hook-meta">
+        <span class="chip accent">NATIVE WAYLAND OVERLAYS</span>
+        <span class="chip">OBS SOURCE PLUGIN</span>
+        <span class="chip">OPEN SOURCE</span>
+      </div>
+    </section>
+
+    <!-- 2-4 · Workspace: persistent screenshot console + three copy beats -->
+    <section id="workspace" class="scene workspace">
+      <div id="console" class="console anim">
+        <img class="shot" id="shot-control-room" src="../screenshots/raw/studio-control-room.png" alt="">
+        <img class="shot" id="shot-surfaces" src="../screenshots/raw/studio-surfaces.png" alt="">
+        <img class="shot" id="shot-widgets" src="../screenshots/raw/studio-widgets.png" alt="">
+        <div id="edge-layer" class="edge-layer"></div>
+        <div id="pin-layer" class="pin-layer"></div>
+        <div id="scanline" class="scanline"></div>
+        <div id="ripple" class="ripple"></div>
+        <div id="cursor" class="cursor anim">
+          <svg width="34" height="38" viewBox="0 0 34 38" aria-hidden="true">
+            <path d="M4 3 L4 29 L11.5 22.5 L16.5 34 L22.5 31.5 L17.5 20 L28 19.5 Z" fill="#F8FBFF" stroke="#09111C" stroke-width="2.6" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Control room -->
+      <div class="beat-head anim" id="head-control">
+        <div class="eyebrow">01 · CONTROL ROOM</div>
+        <h2 class="beat-title">
+          <span class="line"><span class="line-inner">Three platforms.</span></span>
+          <span class="line"><span class="line-inner accent">One broker.</span></span>
+        </h2>
+        <div class="rule"></div>
+      </div>
+      <div class="beat-rows" id="rows-control">
+        <div class="row anim"><div class="row-num">01</div><div><div class="row-title">Apply live</div><div class="row-desc">Tune, then commit in one click.</div></div></div>
+        <div class="row anim"><div class="row-num">02</div><div><div class="row-title">One shared broker</div><div class="row-desc">YouTube Live · Twitch · Kick.</div></div></div>
+        <div class="row anim"><div class="row-num">03</div><div><div class="row-title">Recent chat</div><div class="row-desc">Service state and live messages.</div></div></div>
+      </div>
+
+      <!-- Surfaces -->
+      <div class="beat-head anim" id="head-surfaces">
+        <div class="eyebrow">02 · SURFACES</div>
+        <h2 class="beat-title">
+          <span class="line"><span class="line-inner">One switch.</span></span>
+          <span class="line"><span class="line-inner accent">Every surface.</span></span>
+        </h2>
+        <div class="rule"></div>
+      </div>
+      <div class="beat-rows" id="rows-surfaces">
+        <div class="row anim"><div class="row-num">01</div><div><div class="row-title">Independent layers</div><div class="row-desc">Chat, alerts, stats and widgets.</div></div></div>
+        <div class="row anim"><div class="row-num">02</div><div><div class="row-title">Place &amp; hide</div><div class="row-desc">Hidden overlays still feed OBS.</div></div></div>
+        <div class="row anim"><div class="row-num">03</div><div><div class="row-title">Shared broker</div><div class="row-desc">One local process for every surface.</div></div></div>
+      </div>
+
+      <!-- Widgets -->
+      <div class="beat-head anim" id="head-widgets">
+        <div class="eyebrow">03 · WIDGETS</div>
+        <h2 class="beat-title">
+          <span class="line"><span class="line-inner">Widgets that</span></span>
+          <span class="line"><span class="line-inner accent">feel native.</span></span>
+        </h2>
+        <div class="rule"></div>
+      </div>
+      <div class="beat-rows" id="rows-widgets">
+        <div class="row anim"><div class="row-num">01</div><div><div class="row-title">Any widget</div><div class="row-desc">Counter, clock, goal or ticker.</div></div></div>
+        <div class="row anim"><div class="row-num">02</div><div><div class="row-title">Opacity to 0%</div><div class="row-desc">Solid to fully transparent.</div></div></div>
+        <div class="row anim"><div class="row-num">03</div><div><div class="row-title">Live controls</div><div class="row-desc">+1, -1, reset, edit, remove.</div></div></div>
+      </div>
+    </section>
+
+    <!-- 5 · Native OBS source -->
+    <section id="obs" class="scene obs-scene">
+      <div class="obs-copy anim" id="obs-copy">
+        <div class="eyebrow">NATIVE OBS SOURCE</div>
+        <h2 class="beat-title obs-title">
+          <span class="line"><span class="line-inner">No screen</span></span>
+          <span class="line"><span class="line-inner">capture.</span></span>
+          <span class="line"><span class="line-inner accent">Just the source.</span></span>
+        </h2>
+        <p class="obs-sub">Hidden overlays keep feeding OBS while invisible on your desktop.</p>
+        <div class="obs-chips">
+          <span class="chip accent">NO SCREEN CAPTURE</span>
+          <span class="chip">OBS STUDIO PLUGIN</span>
+        </div>
+      </div>
+
+      <div class="obs-visual anim" id="obs-visual">
+        <div class="obs-window" id="obs-window">
+          <div class="obs-topbar">
+            <div class="obs-topbar-left"><span class="dot blue"></span><span>OBS SOURCE · LIVE CHAT OVERLAY</span></div>
+            <div class="obs-topbar-right"><span class="dot green"></span><span>FEEDING OBS</span></div>
+          </div>
+          <div class="obs-viewport" id="obs-viewport">
+            <div class="scene-bg"></div>
+            <div class="scene-bokeh b1"></div>
+            <div class="scene-bokeh b2"></div>
+            <div class="scene-bokeh b3"></div>
+            <div class="scene-grid"></div>
+            <div class="scene-vignette"></div>
+            <div class="overlay-chat" id="obs-chat">
+              <div class="ov-label"><span class="dot red"></span>LIVE CHAT</div>
+              <div class="chat-line"><span class="plat yt">YT</span><span><b>@pixelpilot</b> Love the new overlay layout!</span></div>
+              <div class="chat-line"><span class="plat tw">TW</span><span><b>@mossbyte</b> Chat is so readable now.</span></div>
+              <div class="chat-line"><span class="plat kk">K</span><span><b>@sunnydae</b> Great stream — keep it up!</span></div>
+            </div>
+            <div class="overlay-widget" id="obs-widget">
+              <div class="ov-label"><span class="dot blue"></span>COUNTER · DEATHS</div>
+              <div class="widget-value" id="obs-counter">7</div>
+              <div class="widget-track"><span id="obs-bar"></span></div>
+            </div>
+            <div class="overlay-alert" id="obs-alert">
+              <span class="alert-badge">ALERT</span>
+              <span>Super Chat</span>
+            </div>
+            <div class="scene-tag"><span class="dot green"></span>CAMERA ONLY SCENE</div>
+          </div>
+        </div>
+        <div class="obs-flow anim" id="obs-flow">
+          <div class="flow-chip"><span class="eye-off"></span>Hidden on desktop</div>
+          <div class="flow-line"><span class="flow-pulse" id="flow-pulse"></span></div>
+          <div class="flow-chip accent"><span class="dot green"></span>Visible in OBS</div>
+        </div>
+      </div>
+
+      <div class="obs-features" id="obs-features">
+        <div class="feature-row anim"><div class="row-num">01</div><div><div class="row-title">Native OBS source</div><div class="row-desc">Renders chat, alerts, stats and widgets directly inside OBS scenes.</div></div></div>
+        <div class="feature-row anim"><div class="row-num">02</div><div><div class="row-title">No screen capture</div><div class="row-desc">Camera-only scenes stay clean — no window or monitor capture.</div></div></div>
+        <div class="feature-row anim"><div class="row-num">03</div><div><div class="row-title">Hidden ≠ off</div><div class="row-desc">Overlays keep feeding OBS while hidden from your desktop.</div></div></div>
+      </div>
+    </section>
+
+    <!-- 6 · Verdict / recap -->
+    <section id="montage" class="scene montage">
+      <div class="montage-copy anim" id="montage-copy">
+        <div class="eyebrow">THE VERDICT</div>
+        <h2 class="beat-title montage-title">
+          <span class="line"><span class="line-inner">Everything your</span></span>
+          <span class="line"><span class="line-inner accent">stream needs.</span></span>
+        </h2>
+        <div class="rule"></div>
+        <div class="montage-sub">Chat · Alerts · Stats · Widgets · OBS</div>
+      </div>
+      <div class="recap-stack" id="recap-stack">
+        <div class="recap-card" data-card="control"><img src="../screenshots/raw/studio-control-room.png" alt=""></div>
+        <div class="recap-card" data-card="surfaces"><img src="../screenshots/raw/studio-surfaces.png" alt=""></div>
+        <div class="recap-card" data-card="widgets"><img src="../screenshots/raw/studio-widgets.png" alt=""></div>
+      </div>
+      <div class="chip-row montage-chips" id="montage-chips">
+        <span class="chip accent">NATIVE WAYLAND</span>
+        <span class="chip">OBS SOURCE</span>
+        <span class="chip">OPEN SOURCE</span>
+      </div>
+    </section>
+
+    <!-- 7 · End card -->
+    <section id="endcard" class="scene endcard">
+      <div class="end-halo"></div>
+      <img class="end-icon anim" id="end-icon" src="../screenshots/raw/icon.png" alt="">
+      <div class="end-brand anim" id="end-brand">LIVE CHAT STUDIO</div>
+      <h2 class="end-title">
+        <span class="line"><span class="line-inner anim" id="end-l1">Your stream’s</span></span>
+        <span class="line"><span class="line-inner accent anim" id="end-l2">control room.</span></span>
+      </h2>
+      <div class="end-url anim" id="end-url">
+        <span>github.com/mrashieee/live-chat-studio</span><span class="arrow">↗</span>
+        <i class="url-shine" id="url-shine"></i>
+      </div>
+      <div class="chip-row end-chips anim" id="end-chips">
+        <span class="chip accent">OPEN SOURCE</span>
+        <span class="chip">LINUX · WAYLAND</span>
+        <span class="chip">OBS SOURCE PLUGIN</span>
+      </div>
+      <div class="end-version anim" id="end-version">LIVE CHAT STUDIO · 0.4.0</div>
+    </section>
+
+    <div id="fade" class="fade"></div>
+  </div>
+  <script src="main.js"></script>
+</body>
+</html>

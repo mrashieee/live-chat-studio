@@ -613,7 +613,7 @@ footer {{ padding: 0 6vw 50px; color: #7F8EA2; font-size: 12px; font-family: 'Je
 <header>
   <div class="kicker">Live Chat Studio · Advertisement Kit</div>
   <h1>Editorial app-review ad set.</h1>
-  <p>Real screenshots, measured edge-detection callouts, and a consistent blueprint-dark visual system. Every asset is rendered from the app screenshots in <code>docs/screenshots/</code>; rebuild with <code>python3 promotions/advertisement/build.py</code>.</p>
+  <p>Real screenshots, measured edge-detection callouts, and a consistent blueprint-dark visual system. Every asset is rendered from the app screenshots in <code>docs/screenshots/</code>; rebuild with <code>python3 promotions/advertisement/build.py</code>. <a href="video/player.html" style="color:#8FC6FF">Watch the 30-second promo film →</a></p>
 </header>
 <main>{"".join(cards)}</main>
 <footer>Live Chat Studio 0.4.0 · {REPO_URL}</footer>

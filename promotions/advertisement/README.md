@@ -32,12 +32,32 @@ game or stream.
 `screenshots/raw/` also contains clean cropped app screenshots and the app icon
 used by the HTML templates.
 
+### Promotional video — `video/`
+
+| File | Size | Use |
+| --- | --- | --- |
+| `video/live-chat-studio-promo-16x9.mp4` | 1920 × 1080, 30 fps, 30 s | Master promo with original soundbed |
+| `video/live-chat-studio-promo-9x16.mp4` | 1080 × 1920, 30 fps, 30 s | Vertical cut for Reels / Shorts / TikTok |
+| `video/poster-16x9.png` | 1920 × 1080 | Video poster frame |
+| `video/poster-9x16.png` | 1080 × 1920 | Vertical poster frame |
+| `video/contact-sheet.png` | 16 frames | 16:9 beat check sheet |
+| `video/contact-sheet-9x16.png` | 12 frames | 9:16 beat check sheet |
+| `video/preview.gif` | 560 px, 8 fps | Lightweight looping preview |
+| `video/player.html` | local HTML | Side-by-side video player |
+
+The film uses the same editorial app-review system in motion: a continuous
+stage, real Studio screens, measured edge-detection boxes and numbered pins,
+animated cursor clicks, an OBS-source preview scene, perspective screenshot
+collage and end card. See `video/README.md`, `video/facts.md` and
+`video/build.sh` (headless Chromium + ffmpeg).
+
 ### Gallery + sources
 
 - `index.html` — local gallery of every exported asset.
 - `styles.css` — shared visual system.
 - `build.py` — asset crop, HTML composition and headless Chromium renderer.
 - `html/` — generated HTML compositions (useful for copy/layout edits).
+- `video/` — 30 s promo film source, soundtrack synth, renderer, facts and exports.
 
 ## Visual direction
 
@@ -123,6 +143,24 @@ promotions/advertisement/
 │   ├── studio-control-room-annotated.png
 │   ├── studio-surfaces-annotated.png
 │   └── studio-widgets-annotated.png
-└── html/
-    └── *.html
+├── html/
+│   └── *.html
+└── video/
+    ├── README.md
+    ├── facts.md
+    ├── index.html
+    ├── style.css
+    ├── main.js
+    ├── render.mjs
+    ├── make_audio.py
+    ├── build.sh
+    ├── soundtrack.wav
+    ├── live-chat-studio-promo-16x9.mp4
+    ├── live-chat-studio-promo-9x16.mp4
+    ├── poster-16x9.png
+    ├── poster-9x16.png
+    ├── contact-sheet.png
+    ├── contact-sheet-9x16.png
+    ├── preview.gif
+    └── player.html
 ```
