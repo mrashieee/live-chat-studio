@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Muhammad Rashid K
 #include "studio.hpp"
 
 struct HistoryEntry {

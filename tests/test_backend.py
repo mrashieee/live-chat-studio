@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Muhammad Rashid K
 """Offline regression tests for the Python backend helpers."""
 
 from __future__ import annotations

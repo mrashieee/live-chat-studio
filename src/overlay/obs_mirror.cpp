@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Muhammad Rashid K
 #include "overlay.hpp"
 
 #include "../obs/obs_shm.h"

@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Muhammad Rashid K
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Native OBS Studio source plugin for Live Chat Overlay.
 #include <obs/obs-module.h>

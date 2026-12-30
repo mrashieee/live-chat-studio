@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Muhammad Rashid K
 from __future__ import annotations
 
 import argparse

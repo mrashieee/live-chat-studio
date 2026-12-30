@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Muhammad Rashid K
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX

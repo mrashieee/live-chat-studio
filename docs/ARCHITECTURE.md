@@ -250,3 +250,9 @@ single-instance and consistent with Studio.
 - `spd-say` (Linux), PowerShell `System.Speech` (Windows): spoken alerts when
   enabled.
 - `tar`/`tar.exe`: configuration export/import bundles.
+
+---
+
+<p align="center">
+  <sub><strong>Live Chat Studio</strong> · Built by <a href="https://github.com/mrashieee">Muhammad Rashid K</a> · MIT licensed · © 2026</sub>
+</p>

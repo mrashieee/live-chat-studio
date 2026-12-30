@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Muhammad Rashid K
 #include "overlay.hpp"
 
 std::string base64_encode(const std::string& input)

@@ -53,3 +53,7 @@ Troubleshooting
 - The broker log is written to %USERPROFILE%\.local\state\live-chat-overlay\broker.log.
 - External optional tools: curl.exe (media URL downloads), tar.exe (config
   export/import). Both ship with current Windows 10/11.
+
+Built by Muhammad Rashid K (https://github.com/mrashieee)
+Live Chat Studio · MIT licensed · © 2026
+https://github.com/mrashieee/live-chat-studio

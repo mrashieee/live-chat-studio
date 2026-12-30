@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Muhammad Rashid K
 #include "overlay.hpp"
 
 static std::unordered_map<std::string, EmoteImage> emote_cache;

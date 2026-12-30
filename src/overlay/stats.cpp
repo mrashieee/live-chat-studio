@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Muhammad Rashid K
 #include "overlay.hpp"
 
 std::string format_stopwatch(double seconds)

@@ -30,3 +30,9 @@ open-source project: review changes, run `./scripts/check.sh`, test on your
 compositor/OBS version, and report bugs via GitHub Issues. No API keys,
 passwords or streaming credentials are stored in this repository or were
 provided to AI tools.
+
+---
+
+<p align="center">
+  <sub><strong>Live Chat Studio</strong> · Built by <a href="https://github.com/mrashieee">Muhammad Rashid K</a> · MIT licensed · © 2026</sub>
+</p>

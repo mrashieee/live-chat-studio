@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Muhammad Rashid K
 #include "overlay.hpp"
 
 static zwlr_layer_surface_v1_listener layer_listener{};

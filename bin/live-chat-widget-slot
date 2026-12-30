@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Muhammad Rashid K
 # Apply an action to the Nth overlay-maker widget (1-based slot order in widgets.conf).
 # usage: live-chat-widget-slot SLOT [reset|toggle|edit]
 set -euo pipefail

@@ -77,3 +77,9 @@ Use libadwaita named colors and classes instead of hardcoded hex values:
 - [x] No hardcoded colors outside libadwaita tokens and custom pill CSS.
 - [x] No new dependencies or network access in Studio.
 - [x] Live screenshot verification in dark theme; light theme inherits Adwaita.
+
+---
+
+<p align="center">
+  <sub><strong>Live Chat Studio</strong> · Built by <a href="https://github.com/mrashieee">Muhammad Rashid K</a> · MIT licensed · © 2026</sub>
+</p>

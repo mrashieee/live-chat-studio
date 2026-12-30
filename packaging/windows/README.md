@@ -169,3 +169,7 @@ Under Wine 11 + Xvfb on Linux, with the assembled folder:
   running alerts overlay and drives texture create/update/draw.
 - Real Windows 10/11 hardware and the OBS GUI are not available in this
   environment; report hardware-specific issues on the issue tracker.
+
+---
+
+Built by [Muhammad Rashid K](https://github.com/mrashieee) · Live Chat Studio · MIT licensed · © 2026

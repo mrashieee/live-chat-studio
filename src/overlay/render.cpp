@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Muhammad Rashid K
 #include "overlay.hpp"
 
 void rounded_rect(cairo_t* cr, double x, double y, double w, double h, double r)

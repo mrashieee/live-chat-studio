@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Muhammad Rashid K
 #include "studio.hpp"
 
 AdwActionRow* make_spin_row(const char* title, const char* subtitle,

@@ -50,6 +50,11 @@ use [Semantic Versioning](https://semver.org/).
 - Final all-platform advertisement (`media/promo/final-16x9.png` and
   `media/promo/final-9x16.png`) and updated 30-second promo video wording for
   Windows + Linux.
+- Author signature and branding throughout: centered README "Created by"
+  header with platform/OBS badges and final ad hero, README/doc/package footer
+  signatures, copyright headers in source files, Studio About/website/developer
+  details, and "Built by Muhammad Rashid K" on the ad kit, platform posters and
+  promo video end card.
 
 ### Changed
 

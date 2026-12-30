@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Muhammad Rashid K
 {
   description = "Wayland live chat, alerts, stats and widget overlays for YouTube Live, Twitch and Kick";
 

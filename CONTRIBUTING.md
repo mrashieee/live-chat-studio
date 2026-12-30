@@ -1,7 +1,9 @@
 # Contributing
 
-Thanks for helping improve Live Chat Overlay. The project favours small, focused
-changes and readable module boundaries.
+Live Chat Overlay is a single-maintainer project by
+[Muhammad Rashid K](https://github.com/mrashieee). Small, focused contributions
+are welcome. The project favours small, focused changes and readable module
+boundaries.
 
 ## Development setup
 
@@ -81,3 +83,9 @@ Before opening a pull request:
 
 By contributing, you agree that your contributions are licensed under the MIT
 License.
+
+---
+
+<p align="center">
+  <sub><strong>Live Chat Studio</strong> · Built by <a href="https://github.com/mrashieee">Muhammad Rashid K</a> · MIT licensed · © 2026</sub>
+</p>

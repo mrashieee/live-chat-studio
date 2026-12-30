@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Muhammad Rashid K
 """Compatibility entry point for the shared chat broker.
 
 The implementation lives in the :mod:`live_chat_backend` package. Existing

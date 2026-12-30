@@ -1,8 +1,9 @@
+# Copyright (c) 2026 Muhammad Rashid K
 [Desktop Entry]
 Type=Application
 Name=Live Chat Studio
 GenericName=Stream Overlay Control Room
-Comment=Control room for Wayland live chat, alerts, statistics and widgets
+Comment=Control room for Windows and Linux live chat, alerts, statistics and widgets
 Exec=live-chat-studio
 Icon=dev.rashix.LiveChatStudio
 Terminal=false

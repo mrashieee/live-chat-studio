@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Muhammad Rashid K
 #include "studio.hpp"
 
 static const char* const kGoalSources[] = {"subs", "gifts", "raids", "superchat", "likes", "comments", nullptr};

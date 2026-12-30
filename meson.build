@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Muhammad Rashid K
 project('live-chat-overlay', ['cpp', 'c'],
   version : '0.4.0',
   default_options : ['cpp_std=c++20', 'warning_level=2'])
@@ -74,6 +75,8 @@ else
   endif
   overlay_extra_sources = [layer_shell_header, layer_shell_code, xdg_shell_header, xdg_shell_code]
 endif
+
+overlay_cpp_args += ['-DLIVE_CHAT_OVERLAY_VERSION="@0@"'.format(meson.project_version())]
 
 executable('live-chat-overlay-bin',
   overlay_sources + overlay_extra_sources,

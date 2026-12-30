@@ -80,9 +80,15 @@ same way; in PowerShell quote arguments normally and use `.exe`:
 | --- | --- |
 | `set-config KEY VALUE` | Write one config key and live-reload overlays |
 | `set-youtube URL` / `set-twitch URL` / `set-kick URL` | Update a stream link |
-| `set-output NAME` | Set target Wayland output or X11 XRandR output (restart overlays to apply; X11 falls back to the full X screen) |
+| `set-output NAME` | Set target Wayland output, X11 XRandR output, or Windows monitor device name (restart overlays to apply; X11 falls back to the full X screen, Windows to the primary monitor) |
 | `set-font-size N` / `set-scale N` / `set-opacity N` | Quick chat style updates |
 | `set-alert-duration S` | Quick alert duration update |
 | `broker-status` | Print broker running/stopped |
 | `broker-reload` | Ask broker to restart platform workers |
 | `stop-broker` | Stop all overlays and the broker |
+
+---
+
+<p align="center">
+  <sub><strong>Live Chat Studio</strong> · Built by <a href="https://github.com/mrashieee">Muhammad Rashid K</a> · MIT licensed · © 2026</sub>
+</p>

@@ -1,6 +1,20 @@
 # Live Chat Overlay
 
-Source: https://github.com/mrashieee/live-chat-studio
+<p align="center">
+  <strong>Created by <a href="https://github.com/mrashieee">Muhammad Rashid K</a></strong>
+</p>
+
+<p align="center">
+  <a href="./LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-72b8ff?style=for-the-badge&amp;labelColor=0b111a" /></a>
+  <img alt="Version 0.4.0" src="https://img.shields.io/badge/version-0.4.0-72b8ff?style=for-the-badge&amp;labelColor=0b111a" />
+  <img alt="Windows 10/11" src="https://img.shields.io/badge/platform-Windows%2010%2F11-72b8ff?style=for-the-badge&amp;labelColor=0b111a" />
+  <img alt="Linux Wayland + X11" src="https://img.shields.io/badge/platform-Linux%20Wayland%20%2B%20X11-72b8ff?style=for-the-badge&amp;labelColor=0b111a" />
+  <img alt="Native OBS source plugin" src="https://img.shields.io/badge/OBS-native%20source-65d38a?style=for-the-badge&amp;labelColor=0b111a" />
+</p>
+
+<p align="center">
+  <img src="./media/promo/final-16x9.png" alt="Live Chat Studio all-platform ad: Windows 10/11, Linux Wayland, Linux X11 and OBS" width="100%" />
+</p>
 
 A native cross-platform overlay suite for streamers: unified live chat from
 **YouTube Live, Twitch and Kick**, animated event alerts, per-platform
@@ -165,8 +179,9 @@ Debian/Ubuntu, Arch, openSUSE and generic Meson instructions.
 
 ### Windows 10/11 (portable)
 
-1. Download the Windows x64 ZIP from the
-   [GitHub Releases page](https://github.com/mrashieee/live-chat-studio/releases)
+1. Download the
+   [Windows x64 ZIP](https://github.com/mrashieee/live-chat-studio/releases/download/v0.4.0/live-chat-studio-0.4.0-windows-x64.zip)
+   from the [GitHub Releases page](https://github.com/mrashieee/live-chat-studio/releases)
    (or build it with `packaging/windows/assemble.sh` — see
    [Windows build](#windows-build)).
 2. Extract `LiveChatStudio` somewhere permanent and run
@@ -598,6 +613,23 @@ it for a stream.
 
 ## License
 
+<p align="center">
+  <a href="./LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-72b8ff?style=for-the-badge&amp;labelColor=0b111a" /></a>
+</p>
+
+<p align="center">
+  <strong>MIT License</strong><br />
+  Copyright © 2026 Muhammad Rashid K
+</p>
+
 Core Live Chat Overlay is MIT — see [LICENSE](LICENSE). The optional OBS plugin
 links `libobs` and is GPL-2.0-or-later — see [NOTICE.md](NOTICE.md) and
 [LICENSES/GPL-2.0.txt](LICENSES/GPL-2.0.txt).
+
+---
+
+<p align="center">
+  <strong>Live Chat Studio</strong><br />
+  Built by <a href="https://github.com/mrashieee">Muhammad Rashid K</a><br />
+  <sub>MIT licensed · © 2026 · <a href="https://github.com/mrashieee/live-chat-studio">github.com/mrashieee/live-chat-studio</a></sub>
+</p>

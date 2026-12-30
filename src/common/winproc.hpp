@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Muhammad Rashid K
 #pragma once
 
 #ifdef _WIN32

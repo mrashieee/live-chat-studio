@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Muhammad Rashid K
 # Compatibility alias: the shared broker replaced the per-overlay backend.
 set -euo pipefail
 dir="$(dirname "$(readlink -f "$0")")"

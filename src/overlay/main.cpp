@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Muhammad Rashid K
 #include "overlay.hpp"
 #include "../common/winenv.hpp"
 
@@ -38,7 +39,10 @@ static void print_help()
         "  set-youtube URL | set-twitch URL | set-kick URL\n"
         "  set-output OUTPUT                    Select display output (Wayland; restart overlays to apply)\n"
         "  broker-status | broker-reload | stop-broker\n"
-        "  --media clear-media-cache            Delete downloaded media cache\n");
+        "  --media clear-media-cache            Delete downloaded media cache\n"
+        "\n"
+        "Live Chat Studio " LIVE_CHAT_OVERLAY_VERSION " · Built by Muhammad Rashid K\n"
+        "https://github.com/mrashieee/live-chat-studio\n");
 }
 
 static int handle_cli(int argc, char** argv)

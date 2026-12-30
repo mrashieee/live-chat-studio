@@ -211,3 +211,9 @@ State lives in `$XDG_STATE_HOME/live-chat-overlay` on Linux and
   `timestamp, subs, gifts, raids, superchat_count, superchat_total, comments`.
 - `comments.history.tsv`: up to 1000 chat records.
 - `alerts.history.tsv`: up to 100 records.
+
+---
+
+<p align="center">
+  <sub><strong>Live Chat Studio</strong> · Built by <a href="https://github.com/mrashieee">Muhammad Rashid K</a> · MIT licensed · © 2026</sub>
+</p>

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Muhammad Rashid K
 """Copy the MSYS2/MinGW runtime DLL closure needed by staged Windows binaries.
 
 Usage: dll_closure.py <mingw64-prefix> <staging-dir> <root> [<root> ...]

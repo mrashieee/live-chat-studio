@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Muhammad Rashid K
 # Assemble a self-contained Windows x64 folder for Live Chat Studio.
 #
 # Usage:

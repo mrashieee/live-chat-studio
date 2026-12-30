@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Muhammad Rashid K
 #include "studio.hpp"
 
 #ifndef LIVE_CHAT_OVERLAY_VERSION
@@ -284,10 +285,14 @@ void open_about_window()
     adw_about_dialog_set_developer_name(about, "Muhammad Rashid K (Rashocean)");
     adw_about_dialog_set_version(about, LIVE_CHAT_OVERLAY_VERSION);
     adw_about_dialog_set_comments(about,
-        "Native Linux live chat, alerts, statistics and widgets for YouTube Live, "
-        "Twitch and Kick. Local-first, click-through Wayland layer-shell or X11 "
-        "overlays with a shared Python chat broker. Free and open source under the "
-        "MIT license.");
+        "Native Windows and Linux live chat, alerts, statistics and widgets for "
+        "YouTube Live, Twitch and Kick. Local-first, click-through Win32 layered, "
+        "Wayland layer-shell or X11 ARGB overlays with a shared Python chat broker "
+        "and a native OBS source plugin. Free and open source under the MIT license.");
+    adw_about_dialog_set_website(about, "https://github.com/mrashieee/live-chat-studio");
+    adw_about_dialog_set_issue_url(about, "https://github.com/mrashieee/live-chat-studio/issues");
+    static const char* developers[] = {"Muhammad Rashid K (https://github.com/mrashieee)", nullptr};
+    adw_about_dialog_set_developers(about, developers);
     adw_about_dialog_set_license_type(about, GTK_LICENSE_MIT_X11);
     adw_about_dialog_set_copyright(about, "© 2026 Muhammad Rashid K");
     adw_dialog_present(ADW_DIALOG(about), GTK_WIDGET(g_main_window));
@@ -304,7 +309,8 @@ static AdwPreferencesPage* new_page()
 
 static std::string version_text()
 {
-    return std::string("Version ") + LIVE_CHAT_OVERLAY_VERSION + " · MIT license";
+    return std::string("Version ") + LIVE_CHAT_OVERLAY_VERSION +
+           " · MIT license\nBuilt by Muhammad Rashid K";
 }
 
 static void connect_dirty_signal(GtkWidget* widget, const char* signal)

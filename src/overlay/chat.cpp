@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Muhammad Rashid K
 #include "overlay.hpp"
 
 MessageLayout build_message_layout(cairo_t* cr, const ChatMessage& msg, int x, int width,

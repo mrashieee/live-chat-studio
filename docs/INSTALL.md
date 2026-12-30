@@ -280,3 +280,9 @@ its render scale comes from `LIVE_CHAT_OVERLAY_X11_SCALE`, `GDK_SCALE` or
 Live Chat Studio itself makes no network calls; only the Python broker connects
 to public YouTube/Twitch/Kick endpoints. Those endpoints are unofficial web
 endpoints and can change without notice.
+
+---
+
+<p align="center">
+  <sub><strong>Live Chat Studio</strong> · Built by <a href="https://github.com/mrashieee">Muhammad Rashid K</a> · MIT licensed · © 2026</sub>
+</p>
