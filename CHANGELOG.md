@@ -75,9 +75,11 @@ use [Semantic Versioning](https://semver.org/).
 - Platform-support research note covering Windows feasibility and the X11 port
   (`research/2026-12-30-platform-support-windows-x11.md`), updated with the
   implemented Windows architecture and Wine/Xvfb verification results.
-- Final all-platform advertisement (`media/promo/final-16x9.png` and
-  `media/promo/final-9x16.png`) and updated 30-second promo video wording for
-  Windows + Linux.
+- Redesigned final scenario advertisement (`media/promo/final-16x9.png` and
+  `media/promo/final-9x16.png`): streamer POV showing click-through live chat,
+  alerts and stats over gameplay, and gamer POV showing a translucent
+  tutorial with media controls pinned over a game, replacing keyword-list
+  copy with use-case storytelling.
 - Author signature and branding throughout: centered README "Created by"
   header with platform/OBS badges and final ad hero, README/doc/package footer
   signatures, copyright headers in source files, Studio About/website/developer
