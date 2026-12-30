@@ -79,7 +79,10 @@ use [Semantic Versioning](https://semver.org/).
   `media/promo/final-9x16.png`): streamer POV showing click-through live chat,
   alerts and stats over gameplay, and gamer POV showing a translucent
   tutorial with media controls pinned over a game, replacing keyword-list
-  copy with use-case storytelling.
+  copy with use-case storytelling. Rebuilt the 30-second 16:9 and 9:16 promo
+  videos, posters and preview GIF to match the same scenario story: streamer
+  POV live chat/alert/stats, gamer POV tutorial PiP with pause, ±10s skip,
+  timeline seek and corner resize, combined POV recap, and an end card.
 - Author signature and branding throughout: centered README "Created by"
   header with platform/OBS badges and final ad hero, README/doc/package footer
   signatures, copyright headers in source files, Studio About/website/developer

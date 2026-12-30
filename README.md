@@ -59,6 +59,11 @@ is laid out under `dist/github/windows-package/` when produced locally. See
 [Watch / download 9:16 MP4](media/promo/live-chat-studio-promo-9x16.mp4) ·
 [Looping preview GIF](media/promo/preview.gif)
 
+The 30-second promo uses two scenarios: a **streamer POV** with live chat,
+alerts and stats click-through over gameplay, then a **gamer POV** with a
+translucent tutorial pinned over the game — pause, ±10s skip, timeline seek and
+corner resize included.
+
 **Final scenario ad** — streamer POV with live chat, alerts and stats, and
 gamer POV with a translucent tutorial pinned over the game, on Windows
 10/11, Linux Wayland, Linux X11 and OBS:
