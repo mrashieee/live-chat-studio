@@ -1,13 +1,15 @@
 # Installing Live Chat Overlay
 
-Live Chat Overlay targets Linux Wayland desktops on compositors implementing
-`wlr-layer-shell` (Niri, Hyprland, Sway, River and similar). GNOME/Mutter and
-KDE Plasma do not expose layer-shell directly.
+Live Chat Overlay targets Linux desktops: Wayland compositors implementing
+`wlr-layer-shell` (Niri, Hyprland, Sway, River and similar), or X11 desktops
+with a compositing manager. The backend is selected automatically; set
+`LIVE_CHAT_OVERLAY_BACKEND=wayland` or `LIVE_CHAT_OVERLAY_BACKEND=x11` to
+force one.
 
 The app has three independent parts:
 
-1. `live-chat-overlay` — the C++ Wayland overlay binary (chat, alerts, stats,
-   widgets, media modes).
+1. `live-chat-overlay` — the C++ overlay binary (chat, alerts, stats, widgets,
+   media modes) with Wayland layer-shell and X11 ARGB window backends.
 2. `live-chat-studio` — the GTK4/libadwaita control room.
 3. `live-chat-broker` — the Python backend that talks to YouTube, Twitch and
    Kick and fans messages out over a local Unix socket.
@@ -51,6 +53,8 @@ Build dependencies:
 - `meson`, `ninja`, `pkg-config`
 - `wayland-scanner`
 - Wayland client, Cairo, Pango, GLib, libevdev, GDK-Pixbuf
+- X11: `libX11` and `libXfixes` development packages (enables the X11 backend;
+  Meson skips it when the pkg-config modules `x11`/`xfixes` are absent)
 - GTK 4, libadwaita, GSettings desktop schemas
 - Optional: OBS Studio development headers (`libobs.pc`) for the native plugin
 
@@ -65,10 +69,10 @@ Package names (names can vary slightly by release):
 
 | Distribution | Build dependencies | Python runtime packages |
 | --- | --- | --- |
-| Fedora | `gcc gcc-c++ meson ninja-build pkgconf-pkg-config wayland-devel wayland-protocols-devel cairo-devel pango-devel glib2-devel libevdev-devel gdk-pixbuf2-devel gtk4-devel libadwaita-devel gsettings-desktop-schemas-devel` | `python3-requests python3-websockets` |
-| Debian / Ubuntu | `build-essential meson ninja-build pkg-config libwayland-dev libwayland-bin wayland-protocols libcairo2-dev libpango1.0-dev libglib2.0-dev libevdev-dev libgdk-pixbuf-2.0-dev libgtk-4-dev libadwaita-1-dev gsettings-desktop-schemas-dev` | `python3-requests python3-websockets` |
-| Arch | `base-devel meson ninja pkgconf wayland wayland-protocols cairo pango glib2 libevdev gdk-pixbuf2 gtk4 libadwaita gsettings-desktop-schemas` | `python-requests python-websockets` |
-| openSUSE | `gcc gcc-c++ meson ninja pkg-config wayland-devel wayland-protocols-devel cairo-devel pango-devel glib2-devel libevdev-devel gdk-pixbuf-devel gtk4-devel libadwaita-devel gsettings-desktop-schemas-devel` | `python3-requests python3-websockets` |
+| Fedora | `gcc gcc-c++ meson ninja-build pkgconf-pkg-config wayland-devel wayland-protocols-devel libX11-devel libXfixes-devel cairo-devel pango-devel glib2-devel libevdev-devel gdk-pixbuf2-devel gtk4-devel libadwaita-devel gsettings-desktop-schemas-devel` | `python3-requests python3-websockets` |
+| Debian / Ubuntu | `build-essential meson ninja-build pkg-config libwayland-dev libwayland-bin wayland-protocols libx11-dev libxfixes-dev libcairo2-dev libpango1.0-dev libglib2.0-dev libevdev-dev libgdk-pixbuf-2.0-dev libgtk-4-dev libadwaita-1-dev gsettings-desktop-schemas-dev` | `python3-requests python3-websockets` |
+| Arch | `base-devel meson ninja pkgconf wayland wayland-protocols libx11 libxfixes cairo pango glib2 libevdev gdk-pixbuf2 gtk4 libadwaita gsettings-desktop-schemas` | `python-requests python-websockets` |
+| openSUSE | `gcc gcc-c++ meson ninja pkg-config wayland-devel wayland-protocols-devel libX11-devel libXfixes-devel cairo-devel pango-devel glib2-devel libevdev-devel gdk-pixbuf-devel gtk4-devel libadwaita-devel gsettings-desktop-schemas-devel` | `python3-requests python3-websockets` |
 
 Optional OBS plugin build dependencies: `obs-studio-devel` (Fedora/openSUSE),
 `obs-studio` (Arch), `libobs-dev` (Debian/Ubuntu), `obs-studio` (Nix). If the
@@ -190,9 +194,14 @@ These are only invoked when the related feature is enabled:
 - `curl` — download URL alert images and Media widget media
 - `pw-play`, `paplay` or `mpv` — alert sounds
 - `spd-say` — spoken alert TTS
-- `niri` — output discovery dropdown in Studio (automatic first output works
-  elsewhere)
+- `niri` — Wayland output discovery dropdown in Studio (automatic first output
+  works elsewhere; X11 uses the full X screen)
 - `tar` — Studio config export/import
+
+On Wayland, use a compositor with `wlr-layer-shell`; GNOME/Mutter and KDE
+Plasma do not expose it directly. On X11, a compositing manager is needed for
+transparent overlay alpha; output scale is 1 and overlays span the full X
+screen.
 
 Live Chat Studio itself makes no network calls; only the Python broker connects
 to public YouTube/Twitch/Kick endpoints. Those endpoints are unofficial web

@@ -235,6 +235,7 @@ void reset_geometry()
         zwlr_layer_surface_v1_set_size(layer_surface, geom.w, geom.h);
         zwlr_layer_surface_v1_set_margin(layer_surface, geom.y, 0, 0, geom.x);
     }
+    x11_apply_geometry();
     std::fprintf(stderr, "[%s] geometry reset to %d,%d %dx%d\n", mode_tag(),
                  geom.x, geom.y, geom.w, geom.h);
     request_render();

@@ -35,7 +35,7 @@ static void print_help()
         "Configuration / broker:\n"
         "  set-config KEY VALUE                 Update config.conf and reload styles\n"
         "  set-youtube URL | set-twitch URL | set-kick URL\n"
-        "  set-output OUTPUT                    Select Wayland output (restart overlays to apply)\n"
+        "  set-output OUTPUT                    Select display output (Wayland; restart overlays to apply)\n"
         "  broker-status | broker-reload | stop-broker\n"
         "  --media clear-media-cache            Delete downloaded media cache\n");
 }
@@ -227,18 +227,62 @@ int main(int argc, char** argv)
 
     if (!setup_socket())
         std::fprintf(stderr, "[overlay] warning: could not create IPC socket\n");
-    if (!setup_wayland()) {
+    std::string backend_env = std::getenv("LIVE_CHAT_OVERLAY_BACKEND")
+                                  ? std::getenv("LIVE_CHAT_OVERLAY_BACKEND")
+                                  : "auto";
+    for (char& c : backend_env) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    const char* wl_env = std::getenv("WAYLAND_DISPLAY");
+    const char* x11_env = std::getenv("DISPLAY");
+    const char* session_env = std::getenv("XDG_SESSION_TYPE");
+    std::string session_type = session_env ? session_env : "";
+    for (char& c : session_type) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    bool have_wl = (wl_env && *wl_env) || session_type == "wayland";
+    bool have_x11 = x11_env && *x11_env;
+    bool started = false;
+    if (backend_env == "x11") {
+        started = setup_x11();
+    } else if (backend_env == "wayland") {
+        started = setup_wayland();
+    } else if (backend_env == "auto" || backend_env.empty()) {
+        bool prefer_x11 = session_type == "x11" || (!have_wl && have_x11);
+        if (prefer_x11 && have_x11) {
+            started = setup_x11();
+            if (!started && have_wl) {
+                teardown_x11();
+                started = setup_wayland();
+            }
+        } else if (have_wl) {
+            started = setup_wayland();
+            if (!started) {
+                teardown_wayland();
+                if (have_x11)
+                    started = setup_x11();
+            }
+        } else if (have_x11) {
+            started = setup_x11();
+        } else {
+            started = setup_wayland();
+        }
+    } else {
+        std::fprintf(stderr, "[overlay] unknown LIVE_CHAT_OVERLAY_BACKEND '%s' (use auto, wayland or x11)\n",
+                     backend_env.c_str());
+    }
+    if (!started) {
         if (listen_fd >= 0) {
             close(listen_fd);
             ::unlink(socket_path().c_str());
             listen_fd = -1;
         }
         teardown_wayland();
+        teardown_x11();
         teardown_obs_mirror();
         return 1;
     }
 
-    run_event_loop();
+    if (x11_backend)
+        run_event_loop_x11();
+    else
+        run_event_loop();
 
     if (broker_fd >= 0) {
         close(broker_fd);
@@ -258,6 +302,9 @@ int main(int argc, char** argv)
         ::unlink(socket_path().c_str());
         listen_fd = -1;
     }
-    teardown_wayland();
+    if (x11_backend)
+        teardown_x11();
+    else
+        teardown_wayland();
     return 0;
 }

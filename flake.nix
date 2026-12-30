@@ -42,6 +42,8 @@
           pango
           glib
           libevdev
+          libx11
+          libxfixes
           python
           gtk4
           libadwaita
@@ -57,7 +59,7 @@
         '';
 
         meta = with pkgs.lib; {
-          description = "Wayland live chat, alerts, statistics and widgets with an OBS source plugin";
+          description = "Wayland/X11 live chat, alerts, statistics and widgets with an OBS source plugin";
           license = licenses.mit;
           platforms = platforms.linux;
           mainProgram = "live-chat-studio";
@@ -100,6 +102,8 @@
           pango
           glib
           libevdev
+          libx11
+          libxfixes
           python
           gtk4
           libadwaita

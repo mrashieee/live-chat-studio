@@ -3,9 +3,9 @@ Section: sound
 Priority: optional
 Maintainer: Muhammad Rashid K (Rashocean) <mrashieee@users.noreply.github.com>
 Build-Depends: debhelper-compat (= 13), meson, ninja-build, pkgconf, libwayland-bin,
- libwayland-dev, wayland-protocols, libcairo2-dev, libpango1.0-dev, libglib2.0-dev,
- libevdev-dev, libgdk-pixbuf-2.0-dev, libgtk-4-dev, libadwaita-1-dev,
- gsettings-desktop-schemas-dev, libobs-dev
+ libwayland-dev, wayland-protocols, libx11-dev, libxfixes-dev, libcairo2-dev,
+ libpango1.0-dev, libglib2.0-dev, libevdev-dev, libgdk-pixbuf-2.0-dev,
+ libgtk-4-dev, libadwaita-1-dev, gsettings-desktop-schemas-dev, libobs-dev
 Standards-Version: 4.7.0
 Rules-Requires-Root: no
 
@@ -14,9 +14,10 @@ Architecture: linux-any
 Depends: ${shlibs:Depends}, ${misc:Depends}, python3, python3-requests, python3-websockets
 Recommends: curl, pipewire-bin | pulseaudio-utils | mpv, speech-dispatcher
 Suggests: niri, obs-studio
-Description: Wayland live chat, alerts, statistics and widget overlays
- A native Wayland layer-shell overlay suite for streaming: combined YouTube
- Live, Twitch and Kick chat, one-at-a-time animated alerts, per-platform
- statistics with goals, and a placeable widget builder. Includes Live Chat
- Studio, a GTK4/libadwaita control room, and an optional native OBS source
- plugin for camera-only scenes without screen capture.
+Description: Wayland and X11 live chat, alerts, statistics and widget overlays
+ A native Linux overlay suite for streaming: combined YouTube Live, Twitch and
+ Kick chat, one-at-a-time animated alerts, per-platform statistics with goals,
+ and a placeable widget builder. Uses Wayland layer-shell on compositors that
+ support it, or a native X11 ARGB override-redirect window on X11 desktops.
+ Includes Live Chat Studio, a GTK4/libadwaita control room, and an optional
+ native OBS source plugin for camera-only scenes without screen capture.

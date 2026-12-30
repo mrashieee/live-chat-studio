@@ -284,9 +284,10 @@ void open_about_window()
     adw_about_dialog_set_developer_name(about, "Muhammad Rashid K (Rashocean)");
     adw_about_dialog_set_version(about, LIVE_CHAT_OVERLAY_VERSION);
     adw_about_dialog_set_comments(about,
-        "Native Wayland live chat, alerts, statistics and widgets for YouTube Live, "
-        "Twitch and Kick. Local-first, click-through layer-shell overlays with a "
-        "shared Python chat broker. Free and open source under the MIT license.");
+        "Native Linux live chat, alerts, statistics and widgets for YouTube Live, "
+        "Twitch and Kick. Local-first, click-through Wayland layer-shell or X11 "
+        "overlays with a shared Python chat broker. Free and open source under the "
+        "MIT license.");
     adw_about_dialog_set_license_type(about, GTK_LICENSE_MIT_X11);
     adw_about_dialog_set_copyright(about, "© 2026 Muhammad Rashid K");
     adw_dialog_present(ADW_DIALOG(about), GTK_WIDGET(g_main_window));
@@ -444,7 +445,7 @@ static AdwPreferencesPage* build_surfaces_page()
 
     AdwPreferencesGroup* proc_group = ADW_PREFERENCES_GROUP(make_group("Overlay processes"));
     adw_preferences_group_set_description(proc_group,
-        "Each surface is an independent click-through Wayland layer. Toggle a process off to stop it.");
+        "Each surface is an independent click-through overlay (Wayland layer-shell or X11 window). Toggle a process off to stop it.");
     auto add_proc = [&](const char* title, const char* subtitle, const char* wrapper,
                         GtkSwitch** out_switch, GtkWidget** out_pill) {
         AdwActionRow* row = ADW_ACTION_ROW(adw_action_row_new());
@@ -561,7 +562,7 @@ static AdwPreferencesPage* build_channels_page(const std::map<std::string, std::
     adw_preferences_page_add(page, g_tw_group);
     adw_preferences_page_add(page, g_kk_group);
 
-    AdwPreferencesGroup* output_group = ADW_PREFERENCES_GROUP(make_group("Wayland output"));
+    AdwPreferencesGroup* output_group = ADW_PREFERENCES_GROUP(make_group("Display output"));
     g_output_names = fetch_output_names();
     std::vector<std::string> storage;
     storage.push_back("First available output (automatic)");
@@ -580,7 +581,7 @@ static AdwPreferencesPage* build_channels_page(const std::map<std::string, std::
     AdwActionRow* output_row = ADW_ACTION_ROW(adw_action_row_new());
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(output_row), "Target output / monitor");
     adw_action_row_set_subtitle(output_row,
-        "Overlay target and HiDPI scale follow this output. Restart overlays after changing it.");
+        "On Wayland, target output and HiDPI scale follow this output. On X11 overlays use the full X screen. Restart overlays after changing it.");
     adw_action_row_set_subtitle_lines(output_row, 2);
     GtkWidget* dd = gtk_drop_down_new_from_strings(items.data());
     gtk_drop_down_set_selected(GTK_DROP_DOWN(dd), selected);
@@ -1360,7 +1361,7 @@ void build_main_window(GApplication* app)
              "Start or stop each overlay process, place overlays on screen and manage visibility.",
              build_surfaces_page());
     add_page("channels", "Channels",
-             "Connect YouTube Live, Twitch and Kick, and choose the Wayland output for overlays.",
+             "Connect YouTube Live, Twitch and Kick, and choose the display output for overlays.",
              build_channels_page(kv));
     add_page("chat", "Chat style",
              "Tune the unified chat overlay for readability on stream.", build_chat_page());

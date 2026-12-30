@@ -19,8 +19,9 @@
 ```
 
 Each overlay is its own process from the same `live-chat-overlay` binary, selected
-by mode (`--alerts`, `--stats`, `--media`, `--widget ID`). Each owns a Wayland
-layer-shell surface, an IPC socket and a geometry file. Media and widget
+by mode (`--alerts`, `--stats`, `--media`, `--widget ID`). Each owns a display
+surface (Wayland layer-shell surface or X11 override-redirect ARGB window), an
+IPC socket and a geometry file. Media and widget
 overlays do not connect to the broker (goal/ticker widgets read files written by
 the broker/stats overlay).
 
@@ -62,8 +63,9 @@ History files use a timestamp column followed by the same five base64 fields.
 | `config.cpp` | XDG paths, geometry load/save/reset, config parsing/writing, mode style, edit control geometry |
 | `storage.cpp` | Base64 codec, all-time counters, stream sessions and archive |
 | `broker.cpp` | IPC sockets, CLI forwarding, broker spawning/reconnect, incoming event routing, socket command handling |
-| `wayland.cpp` | Layer-shell setup, output selection/HiDPI scale, pointer handling/drag, edit mode, event loop |
-| `render.cpp` | SHM buffers, feathered panel, edit controls, frame composition, OBS mirror publish |
+| `wayland.cpp` | Wayland layer-shell setup, output selection/HiDPI scale, pointer handling/drag, edit mode, event loop |
+| `x11.cpp` | X11 ARGB override-redirect window, XFixes input shaping, pointer/drag handling, hide/show, X11 poll loop |
+| `render.cpp` | Frame composition, feathered panel, edit controls, Wayland SHM buffers / X11 image presentation, OBS mirror publish |
 | `obs_mirror.cpp` | Per-surface shared-memory frame mirror (`live-chat-obs-*.shm`) for the OBS plugin |
 | `chat.cpp` | Pango markup/layout for messages, emote shapes, chat scrolling renderer, message card art |
 | `emojis.cpp` | Emote cache loading and GIF frame timing |
@@ -73,18 +75,34 @@ History files use a timestamp column followed by the same five base64 fields.
 | `widgets.cpp` | Widget config/state, counters/stopwatches/countdowns, text/image/clock/goal/ticker renderers |
 
 The modules share the state declared inline in `overlay.hpp`. No module starts
-threads; all rendering and IPC handling happens on the single Wayland poll loop.
+threads; all rendering and IPC handling happens on the single active backend
+poll loop (Wayland or X11).
 Slow work (platform networking) is isolated in the Python broker, and media
 downloads happen in a short-lived `curl` child before decode.
 
+### Backend selection
+
+`LIVE_CHAT_OVERLAY_BACKEND` selects `auto` (default), `wayland`, or `x11`.
+Auto prefers Wayland when a Wayland session is present, otherwise X11 when
+`DISPLAY` is set; if Wayland setup fails it falls back to X11 when available.
+Wayland requires `wlr-layer-shell`; X11 requires the XFixes extension and a
+32-bit TrueColor ARGB visual (transparency needs a compositing manager).
+
 ### Rendering pipeline
 
-1. Event loop receives events from Wayland, overlay IPC or broker socket.
+1. The active event loop receives display events (Wayland protocol events or
+   X11 events on the X connection), overlay IPC and broker socket data.
 2. `request_render()` sets a flag; rendering is rate-limited to ~80 fps.
-3. `render()` allocates a `wl_shm` buffer scaled by the output scale, draws in
-   logical coordinates with Cairo, and commits the layer surface.
-4. Hidden overlays commit a fully transparent frame once. Click-through
-   overlays set an empty input region; edit mode clears it.
+3. `render()` draws the frame with Cairo at the active backend's scale. Wayland
+   allocates a `wl_shm` buffer scaled by the output scale and commits the
+   layer surface. X11 renders into an image buffer and presents it to the
+   override-redirect 32-bit window with `XPutImage`.
+4. Both paths publish the same ARGB frame to the OBS shared-memory mirror
+   before presenting or hiding.
+5. Hidden Wayland overlays commit a fully transparent frame once; hidden X11
+   windows are unmapped. Click-through sets an empty input region (Wayland
+   `wl_region` or XFixes `ShapeInput`); edit mode clears it and enables pointer
+   input so drag/resize/controls work.
 
 ### IPC commands
 
@@ -165,8 +183,9 @@ plus locale data). It registers the `live-chat-overlay-obs-source` input source
 with overlay/widget properties and copies the latest stable frame into a
 `GS_BGRA` texture, drawing it with `obs_source_draw`/`gs_draw_sprite` as a
 transparent OBS source. Hidden overlays still publish mirror frames while
-committing a transparent Wayland surface, so Studio's Hide/Show controls the
-desktop without cutting off OBS.
+presenting a transparent Wayland surface or an unmapped X11 window, so Studio's
+Hide/Show controls the desktop without cutting off OBS. The mirror is
+display-server agnostic and works identically with both Linux backends.
 
 No extra platform connection is opened by the plugin: it reads the same mirror
 produced by the normal overlay processes, so alerts/statistics/sounds remain

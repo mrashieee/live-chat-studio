@@ -2,10 +2,11 @@
 
 Source: https://github.com/mrashieee/live-chat-studio
 
-A native Wayland overlay suite for streamers: unified live chat from **YouTube
+A native Linux overlay suite for streamers: unified live chat from **YouTube
 Live, Twitch and Kick**, animated event alerts, per-platform statistics, and a
-placeable widget builder — all drawn directly on your Wayland output as
-click-through layer-shell surfaces. Optional native OBS source plugin for
+placeable widget builder — drawn directly on your desktop as click-through
+surfaces. Uses Wayland layer-shell on compositors that support it, and a native
+X11 ARGB window on X11 desktops. Optional native OBS source plugin for
 camera-only scenes, no browser source, no account login.
 
 **Live Chat Studio** is the companion GTK4/libadwaita control room. It is a
@@ -16,6 +17,20 @@ turns the whole overlay service on or off from one header switch.
 
 Built for NixOS and developed in a reproducible Nix dev shell. Free and open
 source under the MIT license.
+
+## Watch the promo
+
+| 16:9 master — 30 s | 9:16 vertical cut — 30 s |
+| --- | --- |
+| [![Play the 16:9 Live Chat Studio promo](media/promo/poster-16x9.png)](media/promo/live-chat-studio-promo-16x9.mp4) | [![Play the 9:16 Live Chat Studio promo](media/promo/poster-9x16.png)](media/promo/live-chat-studio-promo-9x16.mp4) |
+
+[Watch / download 16:9 MP4](media/promo/live-chat-studio-promo-16x9.mp4) ·
+[Watch / download 9:16 MP4](media/promo/live-chat-studio-promo-9x16.mp4) ·
+[Looping preview GIF](media/promo/preview.gif)
+
+Platform-support ad (Wayland + X11 + OBS):
+[16:9 poster](media/promo/platforms-16x9.png) ·
+[9:16 poster](media/promo/platforms-9x16.png)
 
 ## What it does
 
@@ -52,18 +67,20 @@ source under the MIT license.
   statistics never open duplicate connections.
 - **Privacy-minded by default**: public chat endpoints only, no accounts, no
   telemetry, local-only IPC over Unix sockets. State stays in XDG directories.
-- **Wayland-native placement**: click-through by default. Edit mode supports
-  left-drag move, right-drag resize, opacity +/-, and a close button; multi-
-  output selection and HiDPI scaling are supported.
+- **Native desktop placement**: click-through by default on both Wayland and
+  X11. Edit mode supports left-drag move, right-drag resize, opacity +/- and a
+  close button. Wayland supports multi-output selection and HiDPI scaling; X11
+  uses a 32-bit ARGB override-redirect window on the X screen.
 - **Readable over anything**: a small black glyph outline on overlay text keeps
   white/colored text legible on white or busy backgrounds at low opacity.
 
 ### What it is not
 
 - It is **read-only** — it shows chat and events; it does not send messages.
-- It is **not an OBS/browser overlay** — it uses `wlr-layer-shell` directly.
-  Use it on a compositor that implements layer-shell (Niri, Hyprland, Sway,
-  River and similar). GNOME/Mutter and KDE Plasma are not supported directly.
+- It is **not** an OBS/browser overlay — it uses `wlr-layer-shell` directly
+  on Wayland, or an override-redirect ARGB window on X11. On Wayland use a
+  compositor that implements layer-shell (Niri, Hyprland, Sway, River and
+  similar). On X11 a compositing manager is required for transparent alpha.
 - It is **not a cloud service** — Studio makes no network requests; only the
   local Python broker talks to public platform endpoints.
 
@@ -75,10 +92,15 @@ source under the MIT license.
 
 ## Requirements
 
-- Linux Wayland session on a compositor with `wlr-layer-shell`.
+- Linux desktop: Wayland on a compositor with `wlr-layer-shell`, or X11 with a
+  compositing manager. The backend is picked automatically; override with
+  `LIVE_CHAT_OVERLAY_BACKEND=wayland` or `x11` if needed.
 - Build tools and libraries for your distribution, or [Nix](https://nixos.org/)
   with flakes enabled. Distro package lists and install steps are in
-  [docs/INSTALL.md](docs/INSTALL.md).
+  [docs/INSTALL.md](docs/INSTALL.md). X11 support additionally needs
+  `libX11` and `libXfixes`; Meson builds the X11 backend when they are found.
+- Windows is not supported in this release; see the
+  [Windows feasibility roadmap](research/2026-12-30-platform-support-windows-x11.md).
 - Python 3 with `requests` and `websockets` for the broker (bundled/wrapped by
   the Nix package and dev shell).
 - Optional runtime tools, used only when the related feature is enabled:
@@ -209,7 +231,7 @@ guarded on close.
 | --- | --- |
 | **Overview** | Live service/broker status, configured channel rows, quick actions (edit all, hide/show, test Super Chat alert, history), recent chat and shortcut hints |
 | **Surfaces** | Start/stop chat, alerts and stats processes; placement/edit mode; hide/show; reset positions; broker state and worker reload |
-| **Channels** | YouTube, Twitch, Kick links with live linked/not-linked descriptions; target Wayland output |
+| **Channels** | YouTube, Twitch, Kick links with live linked/not-linked descriptions; target display output (Wayland output selection; X11 uses the X screen) |
 | **Chat style** | Font size, UI scale and background opacity for the chat overlay |
 | **Alerts** | Queue skip/clear and test alerts; duration and style; platform accent colors; event filters; per-event images and sounds in expanders; TTS |
 | **Statistics** | Style and counter scope; per-platform metric show switches and goals (groups appear only when that platform's link is set); stream session start/end/reset and counter reset |
@@ -218,8 +240,9 @@ guarded on close.
 
 **Apply changes** writes `config.conf` and `widgets.conf`, then reloads styles
 live without reconnecting chat unless a stream link changed. Widget fields save
-immediately and reload only that widget. Changing the target output requires
-restarting overlays so their layer surfaces can be recreated on the new output.
+immediately and reload only that widget. On Wayland, changing the target
+output requires restarting overlays so their layer surfaces can be recreated on
+the new output; the X11 backend targets the full X screen.
 
 Useful Studio options:
 
@@ -284,7 +307,7 @@ Kick realtime┘         │                                                    
                        └─► shared by all overlays                             goal/ticker widgets
 ```
 
-Each overlay is a small Wayland client process from the same
+Each overlay is a small native client process from the same
 `live-chat-overlay` binary, selected by mode. They connect to one local Unix
 socket exposed by the broker. Control commands also travel over Unix sockets,
 which keeps the CLI and Studio simple and scriptable. Studio itself performs no
@@ -359,7 +382,7 @@ Source layout:
 
 ```text
 backend/live_chat_backend/   broker, config, protocol, history, emotes, platforms
-src/overlay/                 Wayland overlay executable modules
+src/overlay/                 overlay executable modules (Wayland + X11 backends)
 src/studio/                  Adwaita Studio modules
 src/obs/                     native OBS source plugin and shared frame-mirror header
 bin/                         source-checkout wrappers and helper scripts
@@ -399,15 +422,23 @@ See [CHANGELOG.md](CHANGELOG.md) for release history and
   module responsibilities.
 - Background on comparable tools and the Studio redesign:
   [research/2026-12-29-multiplatform-chat-overlay-ux.md](research/2026-12-29-multiplatform-chat-overlay-ux.md).
+- X11 port notes and Windows feasibility roadmap:
+  [research/2026-12-30-platform-support-windows-x11.md](research/2026-12-30-platform-support-windows-x11.md).
 
 ## Known limitations
 
-- `wlr-layer-shell` is required. GNOME/Mutter and KDE Plasma do not implement it
-  directly; use a compatible compositor or nested session.
+- On Wayland, `wlr-layer-shell` is required. GNOME/Mutter and KDE Plasma do not
+  implement it directly; use a compatible compositor, nested session, or an X11
+  session/XWayland with the X11 backend.
+- On X11, transparent overlays require a compositing manager, output scale is
+  1 and the overlay spans the full X screen; Wayland output selection and HiDPI
+  scaling do not apply. The OBS source plugin works with either backend because
+  it reads the shared-memory mirror, not the display server.
 - Platform chat access uses public/undocumented web endpoints (YouTube
   InnerTube, Twitch IRC, Kick web realtime). They can change without notice.
 - Studio shows the configured output list from `niri msg outputs`; on other
-  compositors the automatic first-output option is still available.
+  Wayland compositors the automatic first-output option is still available, and
+  X11 targets the full X screen.
 - Changing the target output requires restarting overlays to recreate their
   layer surfaces.
 - Studio defaults to GTK's Cairo renderer (`GSK_RENDERER=cairo`) to avoid tiny

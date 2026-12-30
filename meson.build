@@ -47,12 +47,23 @@ overlay_sources = [
   'src/overlay/media.cpp',
   'src/overlay/widgets.cpp',
   'src/overlay/obs_mirror.cpp',
+  'src/overlay/x11.cpp',
 ]
+
+x11 = dependency('x11', required : false)
+xfixes = dependency('xfixes', required : false)
+overlay_deps = [wayland_client, cairo, pangocairo, glib, evdev, gdk_pixbuf]
+overlay_cpp_args = []
+if x11.found() and xfixes.found()
+  overlay_deps += [x11, xfixes]
+  overlay_cpp_args += ['-DHAVE_X11']
+endif
 
 executable('live-chat-overlay-bin',
   overlay_sources + [layer_shell_header, layer_shell_code, xdg_shell_header, xdg_shell_code],
   include_directories : include_directories('src/overlay', '.'),
-  dependencies : [wayland_client, cairo, pangocairo, glib, evdev, gdk_pixbuf],
+  dependencies : overlay_deps,
+  cpp_args : overlay_cpp_args,
   install : true,
   install_dir : join_paths(get_option('libexecdir'), 'live-chat-overlay'))
 

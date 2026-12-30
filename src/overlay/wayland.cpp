@@ -57,6 +57,7 @@ void update_interactive()
     if (interactive == want)
         return;
     interactive = want;
+    x11_update_input_region();
     std::fprintf(stderr, "[%s] mode: %s\n", mode_tag(),
                  interactive ? "INTERACTIVE" : "CLICK-THROUGH");
     if (!interactive) {

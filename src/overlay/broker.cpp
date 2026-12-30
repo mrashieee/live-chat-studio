@@ -334,6 +334,7 @@ void request_style_reload(bool include_media, bool include_widget)
             geom.h = need_h;
             if (layer_surface)
                 zwlr_layer_surface_v1_set_size(layer_surface, geom.w, geom.h);
+            x11_apply_geometry();
             save_geometry();
         }
     }

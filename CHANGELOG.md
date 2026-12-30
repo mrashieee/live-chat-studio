@@ -6,6 +6,27 @@ use [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- X11 display backend for the overlay binary: 32-bit ARGB override-redirect
+  window, XFixes click-through input shaping, edit-mode move/resize/opacity and
+  widget controls, hide/show via window mapping, and the same OBS frame mirror.
+  Selected automatically on X11 sessions or with
+  `LIVE_CHAT_OVERLAY_BACKEND=x11`; Wayland layer-shell remains the default on
+  Wayland sessions. Meson enables X11 when `x11`/`xfixes` pkg-config modules
+  are found.
+- Promo film (30 s 16:9 and 9:16 cuts, original soundbed, posters and loop GIF)
+  embedded in the README from `media/promo/`.
+- Platform-support research note covering Windows feasibility and the X11 port
+  (`research/2026-12-30-platform-support-windows-x11.md`).
+
+### Changed
+
+- Studio and overlay help text refer to the display backend generically
+  (Wayland layer-shell or X11 window); X11 uses the full X screen and scale 1.
+- Packaging recipes and Nix flake now include `libX11` and `libXfixes`
+  dependencies.
+
 ## [0.4.0] - 2026-12-29
 
 ### Added

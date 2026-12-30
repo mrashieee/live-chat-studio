@@ -16,7 +16,9 @@ Location: `$XDG_CONFIG_HOME/live-chat-overlay/config.conf` (default
 | `youtube_url` | empty | YouTube video URL, `/live` channel URL, handle or channel name |
 | `twitch_url` | empty | Twitch channel URL or channel name |
 | `kick_url` | empty | Kick channel URL or channel slug |
-| `output_name` | empty | Wayland output name (e.g. `eDP-1`); empty = first available |
+| `output_name` | empty | Wayland output name (e.g. `eDP-1`); empty = first available. Ignored by the X11 backend, which uses the full X screen |
+
+Environment override: `LIVE_CHAT_OVERLAY_BACKEND=auto|wayland|x11` selects the overlay display backend (default `auto`). It is not written to `config.conf`.
 
 ### Chat overlay
 

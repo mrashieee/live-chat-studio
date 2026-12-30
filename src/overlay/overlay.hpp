@@ -269,6 +269,7 @@ inline constexpr size_t kAlertQueueMax = 24;
 inline int broker_fd = -1;
 inline std::string broker_buffer;
 inline bool broker_spawn_attempted = false;
+inline bool x11_backend = false;
 
 // Wayland state.
 inline wl_display* display = nullptr;
@@ -539,6 +540,19 @@ int draw_plain_text(cairo_t* cr, const std::string& text, int x, int y, int widt
 void draw_plain_text_right(cairo_t* cr, const std::string& text, int x, int y,
                            int width, const char* font, double r, double g,
                            double b, double a, bool bold = false);
+
+// ---------------------------------------------------------------------------
+// x11.cpp
+// ---------------------------------------------------------------------------
+bool x11_backend_supported();
+bool setup_x11();
+void teardown_x11();
+void run_event_loop_x11();
+void x11_handle_events();
+void x11_update_input_region();
+void x11_apply_geometry();
+void x11_present(const unsigned char* pixels, int width, int height, int stride, bool hidden);
+int x11_fd();
 
 // ---------------------------------------------------------------------------
 // wayland.cpp

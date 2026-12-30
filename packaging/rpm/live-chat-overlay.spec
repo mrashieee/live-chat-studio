@@ -1,7 +1,7 @@
 Name:           live-chat-overlay
 Version:        0.4.0
 Release:        1%{?dist}
-Summary:        Wayland live chat, alerts, statistics and widget overlays
+Summary:        Wayland and X11 live chat, alerts, statistics and widget overlays
 
 License:        MIT AND GPL-2.0-or-later
 Source0:        %{name}-%{version}.tar.gz
@@ -12,6 +12,8 @@ BuildRequires:  gcc-c++
 BuildRequires:  pkgconfig
 BuildRequires:  wayland-devel
 BuildRequires:  wayland-protocols-devel
+BuildRequires:  libX11-devel
+BuildRequires:  libXfixes-devel
 BuildRequires:  cairo-devel
 BuildRequires:  pango-devel
 BuildRequires:  glib2-devel
@@ -31,9 +33,10 @@ Suggests:       niri
 Suggests:       obs-studio
 
 %description
-A native Wayland layer-shell overlay suite for streaming: combined YouTube
-Live, Twitch and Kick chat, one-at-a-time animated alerts, per-platform
-statistics with goals, and a placeable widget builder. Includes Live Chat
+A native Linux overlay suite for streaming: combined YouTube Live, Twitch and
+Kick chat, one-at-a-time animated alerts, per-platform statistics with goals,
+and a placeable widget builder. Uses Wayland layer-shell on compatible
+compositors or a native X11 ARGB window on X11 desktops. Includes Live Chat
 Studio, a GTK4/libadwaita control room, and an optional native OBS source
 plugin for camera-only scenes without screen capture.
 

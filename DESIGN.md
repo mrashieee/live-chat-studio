@@ -2,7 +2,7 @@
 
 ## Brief
 
-- **Reader:** a streamer or open-source contributor on a Linux Wayland desktop,
+- **Reader:** a streamer or open-source contributor on a Linux desktop (Wayland or X11),
   often mid-stream, checking whether overlays are live and adjusting style fast.
 - **Environment:** desktop window 900–1300 px wide, keyboard and mouse, system
   light/dark Adwaita theme.
@@ -65,7 +65,7 @@ Use libadwaita named colors and classes instead of hardcoded hex values:
   no bearing on a streamer's control task.
 - Tabs across the top for 8 pages: cramped labels and no grouping of live vs
   configuration areas; sidebar scales better.
-- Web/OBS-style browser UI: this is a native Wayland tool, libadwaita patterns
+- Web/OBS-style browser UI: this is a native Linux tool, libadwaita patterns
   keep it installable without a web runtime.
 
 ## Checklist
