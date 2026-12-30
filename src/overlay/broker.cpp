@@ -1,11 +1,93 @@
 #include "overlay.hpp"
+#include "../common/winproc.hpp"
+
+#ifdef _WIN32
+#ifndef ssize_t
+using ssize_t = SSIZE_T;
+#endif
+
+static bool g_winsock_ready = false;
+
+static void ensure_winsock()
+{
+    if (!g_winsock_ready) {
+        WSADATA wsa{};
+        WSAStartup(MAKEWORD(2, 2), &wsa);
+        g_winsock_ready = true;
+    }
+}
+
+// Keep in sync with backend/live_chat_backend/broker.py ipc_port().
+static std::uint16_t ipc_port_for_key(const std::string& key)
+{
+    std::uint32_t h = 2166136261u;
+    for (unsigned char c : key) {
+        h ^= c;
+        h *= 16777619u;
+    }
+    return static_cast<std::uint16_t>(23000u + (h % 12000u));
+}
+
+static SOCKET ipc_tcp_socket()
+{
+    ensure_winsock();
+    return socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+}
+
+static bool ipc_set_nonblocking(SOCKET s, bool nonblocking)
+{
+    u_long mode = nonblocking ? 1 : 0;
+    return ioctlsocket(s, FIONBIO, &mode) == 0;
+}
+
+static SOCKET ipc_connect_key(const std::string& key, bool nonblocking)
+{
+    SOCKET s = ipc_tcp_socket();
+    if (s == INVALID_SOCKET)
+        return INVALID_SOCKET;
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(ipc_port_for_key(key));
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    if (connect(s, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0) {
+        closesocket(s);
+        return INVALID_SOCKET;
+    }
+    if (nonblocking)
+        ipc_set_nonblocking(s, true);
+    return s;
+}
+
+static SOCKET ipc_listen_key(const std::string& key)
+{
+    SOCKET s = ipc_tcp_socket();
+    if (s == INVALID_SOCKET)
+        return INVALID_SOCKET;
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(ipc_port_for_key(key));
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    if (bind(s, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0 || listen(s, 8) != 0) {
+        closesocket(s);
+        return INVALID_SOCKET;
+    }
+    ipc_set_nonblocking(s, true);
+    return s;
+}
+#endif
 
 std::string runtime_socket_path(const std::string& name)
 {
+#ifdef _WIN32
+    // Windows uses deterministic loopback TCP ports; the returned key is
+    // hashed to the port by ipc_port_for_key(). Matches broker.py.
+    return name;
+#else
     const char* rtd = std::getenv("XDG_RUNTIME_DIR");
     if (rtd && *rtd)
         return std::string(rtd) + "/" + name + ".sock";
     return std::string("/tmp/") + name + "-" + std::to_string(getuid()) + ".sock";
+#endif
 }
 
 std::string socket_path_for_kind(int kind)
@@ -32,6 +114,17 @@ std::string socket_path()
 
 int send_ipc_to(const std::string& path, const char* command, bool quiet)
 {
+#ifdef _WIN32
+    SOCKET s = ipc_connect_key(path, false);
+    if (s == INVALID_SOCKET) {
+        if (!quiet)
+            std::fprintf(stderr, "[overlay] no running overlay at %s (connection failed)\n", path.c_str());
+        return 1;
+    }
+    int written = send(s, command, static_cast<int>(std::strlen(command)), 0);
+    closesocket(s);
+    return written >= 0 ? 0 : 1;
+#else
     int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (fd < 0) {
         if (!quiet)
@@ -58,6 +151,19 @@ int send_ipc_to(const std::string& path, const char* command, bool quiet)
     (void)written;
     close(fd);
     return 0;
+#endif
+}
+
+void ipc_close_handle(std::intptr_t& fd)
+{
+    if (fd < 0)
+        return;
+#ifdef _WIN32
+    closesocket(static_cast<SOCKET>(fd));
+#else
+    close(static_cast<int>(fd));
+#endif
+    fd = -1;
 }
 
 int send_ipc_command(const char* command)
@@ -84,6 +190,15 @@ int send_to_all_overlays(const char* command, bool quiet_if_none)
 bool setup_socket()
 {
     std::string p = socket_path();
+#ifdef _WIN32
+    SOCKET s = ipc_listen_key(p);
+    if (s == INVALID_SOCKET)
+        return false;
+    listen_fd = static_cast<std::intptr_t>(s);
+    std::fprintf(stderr, "[%s] IPC socket 127.0.0.1:%u (%s)\n",
+                 mode_tag(), static_cast<unsigned>(ipc_port_for_key(p)), p.c_str());
+    return true;
+#else
     ::unlink(p.c_str());
     int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
     if (fd < 0)
@@ -103,6 +218,7 @@ bool setup_socket()
     listen_fd = fd;
     std::fprintf(stderr, "[%s] IPC socket %s\n", mode_tag(), p.c_str());
     return true;
+#endif
 }
 
 // ---------------------------------------------------------------------------
@@ -110,6 +226,61 @@ bool setup_socket()
 // ---------------------------------------------------------------------------
 
 static std::chrono::steady_clock::time_point g_broker_last_try{};
+
+#ifdef _WIN32
+static std::string find_backend_dir()
+{
+    std::vector<fs::path> candidates;
+    if (const char* env = std::getenv("LIVE_CHAT_OVERLAY_BACKEND_DIR"); env && *env)
+        candidates.emplace_back(env);
+    fs::path root = project_root();
+    candidates.push_back(root / "backend");
+    candidates.push_back(root / "share" / "live-chat-overlay" / "backend");
+    candidates.push_back(root.parent_path() / "share" / "live-chat-overlay" / "backend");
+    candidates.push_back(root / ".." / "backend");
+    candidates.push_back(root / ".." / "share" / "live-chat-overlay" / "backend");
+    candidates.push_back(fs::current_path() / "backend");
+    candidates.push_back(fs::current_path() / "share" / "live-chat-overlay" / "backend");
+    for (const auto& c : candidates) {
+        std::error_code ec;
+        if (fs::exists(c / "live_chat_backend" / "broker.py", ec)) {
+            fs::path canon = fs::weakly_canonical(c, ec);
+            return ec ? c.string() : canon.string();
+        }
+    }
+    return "";
+}
+
+static void spawn_broker_windows()
+{
+    std::string backend = find_backend_dir();
+    if (backend.empty()) {
+        std::fprintf(stderr,
+                     "[overlay] warning: Python backend not found; set LIVE_CHAT_OVERLAY_BACKEND_DIR\n");
+        return;
+    }
+    const char* py_env = std::getenv("LIVE_CHAT_OVERLAY_PYTHON");
+    std::string python = (py_env && *py_env) ? py_env : "";
+    if (python.empty()) {
+        std::error_code ec;
+        fs::path bundled = project_root() / "python" / "python.exe";
+        if (fs::exists(bundled, ec))
+            python = bundled.string();
+    }
+    if (python.empty())
+        python = "python";
+    std::wstring wbackend = win_utf8_to_wide(backend);
+    SetEnvironmentVariableW(L"PYTHONPATH", wbackend.c_str());
+    std::error_code ec;
+    fs::create_directories(state_dir(), ec);
+    std::string log_path = (state_dir() / "broker.log").string();
+    std::vector<std::string> args = {python, "-m", "live_chat_backend.broker"};
+    if (!win_spawn_detached(args, log_path)) {
+        std::fprintf(stderr, "[overlay] failed to start broker: %s\n",
+                     python.c_str());
+    }
+}
+#endif
 
 int ensure_broker_connected()
 {
@@ -121,6 +292,20 @@ int ensure_broker_connected()
     g_broker_last_try = now;
 
     std::string path = runtime_socket_path("live-chat-broker");
+#ifdef _WIN32
+    SOCKET s = ipc_connect_key(path, true);
+    if (s != INVALID_SOCKET) {
+        broker_fd = static_cast<std::intptr_t>(s);
+        broker_buffer.clear();
+        std::fprintf(stderr, "[%s] connected to shared chat broker\n", mode_tag());
+        return 0;
+    }
+    if (!broker_spawn_attempted) {
+        broker_spawn_attempted = true;
+        spawn_broker_windows();
+    }
+    return 1;
+#else
     int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (fd >= 0) {
         sockaddr_un addr{};
@@ -161,6 +346,7 @@ int ensure_broker_connected()
         }
     }
     return 1;
+#endif
 }
 
 void handle_broker_data()
@@ -168,9 +354,30 @@ void handle_broker_data()
     if (broker_fd < 0)
         return;
     bool closed = false;
+#ifdef _WIN32
+    SOCKET s = static_cast<SOCKET>(broker_fd);
     for (;;) {
         char buf[8192];
-        ssize_t n = read(broker_fd, buf, sizeof(buf));
+        int n = recv(s, buf, sizeof(buf), 0);
+        if (n > 0) {
+            broker_buffer.append(buf, static_cast<size_t>(n));
+        } else if (n == 0) {
+            closed = true;
+            break;
+        } else {
+            int err = WSAGetLastError();
+            if (err == WSAEINTR)
+                continue;
+            if (err == WSAEWOULDBLOCK)
+                break;
+            closed = true;
+            break;
+        }
+    }
+#else
+    for (;;) {
+        char buf[8192];
+        ssize_t n = read(static_cast<int>(broker_fd), buf, sizeof(buf));
         if (n > 0) {
             broker_buffer.append(buf, static_cast<size_t>(n));
         } else if (n == 0) {
@@ -185,6 +392,7 @@ void handle_broker_data()
             break;
         }
     }
+#endif
     size_t nl;
     while ((nl = broker_buffer.find('\n')) != std::string::npos) {
         std::string line = broker_buffer.substr(0, nl);
@@ -193,8 +401,7 @@ void handle_broker_data()
             parse_chat_line(line);
     }
     if (closed) {
-        close(broker_fd);
-        broker_fd = -1;
+        ipc_close_handle(broker_fd);
         broker_buffer.clear();
         broker_spawn_attempted = false;
         std::fprintf(stderr, "[%s] broker disconnected; will reconnect\n", mode_tag());
@@ -332,46 +539,98 @@ void request_style_reload(bool include_media, bool include_widget)
         int need_h = std::min(min_geom_h(), std::max(min_geom_h(), output_h - geom.y));
         if (geom.h < need_h) {
             geom.h = need_h;
+#ifndef _WIN32
             if (layer_surface)
                 zwlr_layer_surface_v1_set_size(layer_surface, geom.w, geom.h);
+#endif
+#ifdef _WIN32
+            win32_apply_geometry();
+#else
             x11_apply_geometry();
+#endif
             save_geometry();
         }
     }
     request_render();
 }
 
+static std::intptr_t accept_client_socket()
+{
+#ifdef _WIN32
+    SOCKET c = accept(static_cast<SOCKET>(listen_fd), nullptr, nullptr);
+    if (c == INVALID_SOCKET)
+        return -1;
+    ipc_set_nonblocking(c, true);
+    return static_cast<std::intptr_t>(c);
+#else
+    for (;;) {
+        int c = accept4(static_cast<int>(listen_fd), nullptr, nullptr,
+                        SOCK_NONBLOCK | SOCK_CLOEXEC);
+        if (c >= 0)
+            return c;
+        if (errno == EINTR)
+            continue;
+        return -1;
+    }
+#endif
+}
+
+static void read_client_command(std::intptr_t cfd, std::string& cmd)
+{
+    char buf[256];
+#ifdef _WIN32
+    SOCKET s = static_cast<SOCKET>(cfd);
+    for (;;) {
+        int n = recv(s, buf, sizeof(buf) - 1, 0);
+        if (n > 0) {
+            cmd.append(buf, static_cast<size_t>(n));
+            break;
+        }
+        if (n == 0)
+            break;
+        int err = WSAGetLastError();
+        if (err == WSAEINTR)
+            continue;
+        if (err == WSAEWOULDBLOCK) {
+            fd_set rd;
+            FD_ZERO(&rd);
+            FD_SET(s, &rd);
+            timeval tv{0, 200000};
+            if (select(0, &rd, nullptr, nullptr, &tv) > 0)
+                continue;
+        }
+        break;
+    }
+#else
+    for (;;) {
+        ssize_t n = read(static_cast<int>(cfd), buf, sizeof(buf) - 1);
+        if (n > 0) {
+            cmd.append(buf, static_cast<size_t>(n));
+            break;
+        }
+        if (n == 0)
+            break;
+        if (errno == EINTR)
+            continue;
+        if (errno == EAGAIN || errno == EWOULDBLOCK) {
+            pollfd pfd{static_cast<int>(cfd), POLLIN, 0};
+            if (poll(&pfd, 1, 200) > 0)
+                continue;
+        }
+        break;
+    }
+#endif
+}
+
 void handle_socket_event()
 {
     for (;;) {
-        int cfd = accept4(listen_fd, nullptr, nullptr, SOCK_NONBLOCK | SOCK_CLOEXEC);
-        if (cfd < 0) {
-            if (errno == EAGAIN || errno == EWOULDBLOCK)
-                return;
-            if (errno == EINTR)
-                continue;
+        std::intptr_t cfd = accept_client_socket();
+        if (cfd < 0)
             return;
-        }
         std::string cmd;
-        char buf[256];
-        for (;;) {
-            ssize_t n = read(cfd, buf, sizeof(buf) - 1);
-            if (n > 0) {
-                cmd.append(buf, static_cast<size_t>(n));
-                break;
-            }
-            if (n == 0)
-                break;
-            if (errno == EINTR)
-                continue;
-            if (errno == EAGAIN || errno == EWOULDBLOCK) {
-                pollfd pfd{cfd, POLLIN, 0};
-                if (poll(&pfd, 1, 200) > 0)
-                    continue;
-            }
-            break;
-        }
-        close(cfd);
+        read_client_command(cfd, cmd);
+        ipc_close_handle(cfd);
         std::string c = trim_copy(cmd);
         if (c.rfind("quit", 0) == 0) {
             std::fprintf(stderr, "[overlay] quit requested\n");

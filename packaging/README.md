@@ -10,6 +10,7 @@ all package the same `meson install` tree described in `docs/INSTALL.md`.
 | Arch Linux | `packaging/arch/PKGBUILD` | Copy into an AUR-style directory with the release tarball as `live-chat-overlay-0.4.0.tar.gz`, then `makepkg -si` |
 | Flatpak | `packaging/flatpak/dev.rashix.LiveChatStudio.yml` | `flatpak-builder --user --install-deps-from=flathub --repo=repo build-dir packaging/flatpak/dev.rashix.LiveChatStudio.yml` |
 | AppImage | `packaging/appimage/build-appimage.sh` | Run on Ubuntu 24.04 / Debian trixie with build deps + `appimagetool`; script creates `dist/AppDir` and the AppImage |
+| Windows portable ZIP | `packaging/windows/` | Build with MSYS2/MinGW-w64 (or cross-build) then run `packaging/windows/assemble.sh`; see `packaging/windows/README.md` |
 
 Notes:
 
@@ -31,8 +32,11 @@ Notes:
   `libX11-devel`/`libXfixes-devel`/`libXrandr-devel`,
   `libx11`/`libxfixes`/`libxrandr`). X11 transparency requires a
   compositing manager; Wayland layer-shell and HiDPI output selection are
-  unchanged. Windows is not packaged; see
-  `research/2026-12-30-platform-support-windows-x11.md`.
+  unchanged.
+- Windows ships as a portable, self-contained ZIP/folder assembled by
+  `packaging/windows/assemble.sh` (DLL closure, schemas, icons, GdkPixbuf
+  loaders, embedded Python with requests/websockets, OBS plugin DLL and docs).
+  It needs no installer or admin rights; see `packaging/windows/README.md`.
 - Release source: https://github.com/mrashieee/live-chat-studio
 - Before uploading packages to a distro archive, adjust maintainer details and
   source tarball URLs for that archive's conventions.

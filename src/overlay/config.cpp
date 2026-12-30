@@ -76,12 +76,31 @@ int min_geom_h()
     return 140;
 }
 
+fs::path home_dir()
+{
+    const char* home = std::getenv("HOME");
+    if (home && *home)
+        return fs::path(home);
+#ifdef _WIN32
+    const char* profile = std::getenv("USERPROFILE");
+    if (profile && *profile)
+        return fs::path(profile);
+    const char* drive = std::getenv("HOMEDRIVE");
+    const char* path = std::getenv("HOMEPATH");
+    if (drive && path && *drive && *path)
+        return fs::path(std::string(drive) + path);
+#endif
+    std::error_code ec;
+    fs::path tmp = fs::temp_directory_path(ec);
+    if (!ec)
+        return tmp;
+    return fs::path(".");
+}
+
 fs::path config_dir()
 {
     const char* xdg = std::getenv("XDG_CONFIG_HOME");
-    const char* home = std::getenv("HOME");
-    fs::path base = (xdg && *xdg) ? fs::path(xdg)
-                                 : fs::path(home && *home ? home : "/tmp") / ".config";
+    fs::path base = (xdg && *xdg) ? fs::path(xdg) : home_dir() / ".config";
     return base / "live-chat-overlay";
 }
 
@@ -91,18 +110,14 @@ fs::path widgets_file() { return config_dir() / "widgets.conf"; }
 fs::path state_dir()
 {
     const char* xdg = std::getenv("XDG_STATE_HOME");
-    const char* home = std::getenv("HOME");
-    fs::path base = (xdg && *xdg) ? fs::path(xdg)
-                                 : fs::path(home && *home ? home : "/tmp") / ".local" / "state";
+    fs::path base = (xdg && *xdg) ? fs::path(xdg) : home_dir() / ".local" / "state";
     return base / "live-chat-overlay";
 }
 
 fs::path cache_dir()
 {
     const char* xdg = std::getenv("XDG_CACHE_HOME");
-    const char* home = std::getenv("HOME");
-    fs::path base = (xdg && *xdg) ? fs::path(xdg)
-                                 : fs::path(home && *home ? home : "/tmp") / ".cache";
+    fs::path base = (xdg && *xdg) ? fs::path(xdg) : home_dir() / ".cache";
     return base / "live-chat-overlay";
 }
 
@@ -231,11 +246,17 @@ void reset_geometry()
     fs::remove(config_dir() / geometry_filename(), ec);
     default_geometry();
     save_geometry();
+#ifndef _WIN32
     if (layer_surface) {
         zwlr_layer_surface_v1_set_size(layer_surface, geom.w, geom.h);
         zwlr_layer_surface_v1_set_margin(layer_surface, geom.y, 0, 0, geom.x);
     }
+#endif
+#ifdef _WIN32
+    win32_apply_geometry();
+#else
     x11_apply_geometry();
+#endif
     std::fprintf(stderr, "[%s] geometry reset to %d,%d %dx%d\n", mode_tag(),
                  geom.x, geom.y, geom.w, geom.h);
     request_render();
@@ -625,10 +646,18 @@ void request_render()
 
 fs::path project_root()
 {
+#ifdef _WIN32
+    char buf[MAX_PATH];
+    DWORD n = GetModuleFileNameA(nullptr, buf, sizeof(buf));
+    if (n == 0 || n >= sizeof(buf))
+        return ".";
+    return fs::path(std::string(buf, n)).parent_path().string();
+#else
     char buf[PATH_MAX];
     ssize_t n = readlink("/proc/self/exe", buf, sizeof(buf) - 1);
     if (n <= 0)
         return ".";
     buf[n] = '\0';
     return fs::path(buf).parent_path().parent_path().string();
+#endif
 }

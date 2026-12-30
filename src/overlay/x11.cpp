@@ -571,11 +571,11 @@ void run_event_loop_x11()
         int listen_idx = -1, broker_idx = -1;
         if (listen_fd >= 0) {
             listen_idx = static_cast<int>(fds.size());
-            fds.push_back({listen_fd, POLLIN, 0});
+            fds.push_back({static_cast<int>(listen_fd), POLLIN, 0});
         }
         if (broker_fd >= 0) {
             broker_idx = static_cast<int>(fds.size());
-            fds.push_back({broker_fd, POLLIN, 0});
+            fds.push_back({static_cast<int>(broker_fd), POLLIN, 0});
         }
 
         int timeout_ms = -1;

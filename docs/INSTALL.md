@@ -1,21 +1,81 @@
 # Installing Live Chat Overlay
 
-Live Chat Overlay targets Linux desktops: Wayland compositors implementing
-`wlr-layer-shell` (Niri, Hyprland, Sway, River and similar), or X11 desktops
-with a compositing manager. The backend is selected automatically; set
-`LIVE_CHAT_OVERLAY_BACKEND=wayland` or `LIVE_CHAT_OVERLAY_BACKEND=x11` to
-force one.
+Live Chat Overlay runs on Windows 10/11 (64-bit) and Linux desktops: Wayland
+compositors implementing `wlr-layer-shell` (Niri, Hyprland, Sway, River and
+similar), or X11 desktops with a compositing manager. On Linux the backend is
+selected automatically; set `LIVE_CHAT_OVERLAY_BACKEND=wayland` or
+`LIVE_CHAT_OVERLAY_BACKEND=x11` to force one. Windows uses its native layered
+window backend.
 
 The app has three independent parts:
 
 1. `live-chat-overlay` — the C++ overlay binary (chat, alerts, stats, widgets,
-   media modes) with Wayland layer-shell and X11 ARGB window backends.
+   media modes) with Win32 layered-window, Wayland layer-shell and X11 ARGB
+   window backends.
 2. `live-chat-studio` — the GTK4/libadwaita control room.
 3. `live-chat-broker` — the Python backend that talks to YouTube, Twitch and
-   Kick and fans messages out over a local Unix socket.
+   Kick and fans messages out over local IPC (Unix socket on Linux, loopback
+   TCP on Windows).
 
 All three are installed by the same Meson build. The OBS plugin is optional and
-is built only when `libobs` development headers are found.
+is built when `libobs` development headers/import libraries are found; the
+Windows portable package includes a prebuilt DLL.
+
+## Windows 10/11 x64
+
+The supported Windows distribution is a portable folder, not an installer.
+
+1. Get `live-chat-studio-0.4.0-windows-x64.zip` from the GitHub Releases
+   page (or build it below) and extract `LiveChatStudio\` somewhere permanent.
+2. Run `live-chat-studio.exe`. The folder already contains GTK4, libadwaita,
+   Cairo/Pango, GdkPixbuf, the Python broker runtime with requests/websockets,
+   font and icon data and the OBS plugin DLL.
+3. Paste channel links in **Channels**, press **Apply changes**, then flip the
+   header switch on. Overlays are click-through layered windows; **Edit all**
+   enables placement, drag/resize, opacity +/- and the close button.
+4. Optional OBS: copy `obs-plugins\64bit\live-chat-overlay.dll` to
+   `<OBS install>\obs-plugins\64bit\` and `data\obs-plugins\live-chat-overlay\`
+   to `<OBS install>\data\obs-plugins\live-chat-overlay\`, restart OBS, then
+   add source **Live Chat Overlay** (one source per surface).
+
+Windows runtime details:
+
+- `LIVE_CHAT_OVERLAY_WIN_SCALE=1..4` overrides the per-monitor DPI scale.
+- `output_name` selects a monitor device name such as `\\.\DISPLAY1`; Studio
+  lists them in Channels/Surfaces using `EnumDisplayMonitors`.
+- Config, state and cache live under `%USERPROFILE%\.config\live-chat-overlay`,
+  `%USERPROFILE%\.local\state\live-chat-overlay` and
+  `%USERPROFILE%\.cache\live-chat-overlay`.
+- IPC uses deterministic loopback TCP ports `23000 + FNV1a(key) % 12000`.
+- Alert sounds and TTS use Windows PowerShell (`MediaPlayer` and
+  `System.Speech`); URL media downloads use `curl.exe`.
+- The Windows OBS mirror is the named mapping `Local\live-chat-obs-<surface>`.
+
+### Windows build (MSYS2/MinGW-w64)
+
+From an MSYS2 **MINGW64** shell:
+
+```bash
+pacman -S --needed git meson ninja pkgconf \
+  mingw-w64-x86_64-gcc mingw-w64-x86_64-cairo mingw-w64-x86_64-pango \
+  mingw-w64-x86_64-glib2 mingw-w64-x86_64-gdk-pixbuf2 \
+  mingw-w64-x86_64-gtk4 mingw-w64-x86_64-libadwaita \
+  mingw-w64-x86_64-gsettings-desktop-schemas \
+  mingw-w64-x86_64-python python
+
+meson setup build --prefix=/c/live-chat-build -Dbuildtype=release
+meson compile -C build
+```
+
+Then prepare an embeddable Python runtime and assemble the portable folder with
+`packaging/windows/assemble.sh build /mingw64 <python-runtime> dist/windows/LiveChatStudio`.
+Full steps (including the OBS plugin import library) are in
+[packaging/windows/README.md](../packaging/windows/README.md).
+
+The Windows build also works as a Linux cross-build with an MSYS2 MinGW64
+prefix and the Nix `x86_64-w64-mingw32` compiler; the same
+`packaging/windows/assemble.sh` script accepts any MinGW64 prefix containing
+the DLLs, loaders, schemas and icon themes.
 
 ## NixOS / Nix (recommended for Nix users)
 
@@ -168,6 +228,13 @@ This installs `live-chat-overlay.so` and its locale file under
 Restart OBS, then add source **Live Chat Overlay**. Flatpak OBS cannot see host
 plugins unless the plugin is added inside the Flatpak environment.
 
+On Windows, copy `obs-plugins\64bit\live-chat-overlay.dll` from the portable
+package to `<OBS install>\obs-plugins\64bit\` and
+`data\obs-plugins\live-chat-overlay\` to
+`<OBS install>\data\obs-plugins\live-chat-overlay\`, restart OBS and add
+source **Live Chat Overlay**. The plugin reads the named mapping
+`Local\live-chat-obs-<surface>`; hidden overlays keep updating it.
+
 ### Non-Nix source checkout
 
 For source checkouts on other distributions, the `bin/` wrappers use
@@ -193,14 +260,15 @@ clean package build with your package manager).
 
 These are only invoked when the related feature is enabled:
 
-- `curl` — download URL alert images and Media widget media
-- `pw-play`, `paplay` or `mpv` — alert sounds
-- `spd-say` — spoken alert TTS
+- `curl` / `curl.exe` — download URL alert images and Media widget media
+- `pw-play`, `paplay` or `mpv` (Linux), PowerShell `MediaPlayer` (Windows)
+  — alert sounds
+- `spd-say` (Linux), PowerShell `System.Speech` (Windows) — spoken alert TTS
 - `niri` — Wayland output discovery dropdown in Studio (automatic first output
   works elsewhere)
 - `xrandr` — optional X11 output discovery and selection in Studio/overlays
-  (falls back to the full X screen)
-- `tar` — Studio config export/import
+  (falls back to the full X screen); Windows enumerates monitors natively
+- `tar` / `tar.exe` — Studio config export/import
 
 On Wayland, use a compositor with `wlr-layer-shell`; GNOME/Mutter and KDE
 Plasma do not expose it directly. On X11, a compositing manager is needed for

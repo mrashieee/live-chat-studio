@@ -1,4 +1,5 @@
 #include "overlay.hpp"
+#include "../common/winproc.hpp"
 
 std::string alert_kind_for(const ChatMessage& msg)
 {
@@ -72,6 +73,10 @@ static void spawn_program(const std::vector<std::string>& args)
 {
     if (args.empty())
         return;
+#ifdef _WIN32
+    if (!win_spawn_detached(args))
+        std::fprintf(stderr, "[alerts] failed to launch %s\n", args[0].c_str());
+#else
     std::vector<gchar*> argv;
     argv.reserve(args.size() + 1);
     for (const auto& a : args)
@@ -85,6 +90,7 @@ static void spawn_program(const std::vector<std::string>& args)
                      args[0].c_str(), err->message);
         g_error_free(err);
     }
+#endif
 }
 
 static const std::string& alert_sound_for_kind(const std::string& kind)
@@ -98,6 +104,21 @@ static const std::string& alert_sound_for_kind(const std::string& kind)
     return empty;
 }
 
+#ifdef _WIN32
+static std::string ps_escape(const std::string& value)
+{
+    std::string out;
+    out.reserve(value.size() + 8);
+    for (char c : value) {
+        if (c == '\'')
+            out += "''";
+        else
+            out += c;
+    }
+    return out;
+}
+#endif
+
 void play_alert_feedback(const ChatMessage& msg)
 {
     if (alert_sound_enabled) {
@@ -106,6 +127,13 @@ void play_alert_feedback(const ChatMessage& msg)
             chosen = alert_sound_file;
         std::string sound = expand_home_path(trim_copy(chosen));
         if (!sound.empty() && fs::exists(sound)) {
+#ifdef _WIN32
+            std::string cmd =
+                "Add-Type -AssemblyName presentationCore; "
+                "$p = New-Object System.Windows.Media.MediaPlayer; "
+                "$p.Open([Uri]'" + ps_escape(sound) + "'); $p.Play(); Start-Sleep -Milliseconds 1600";
+            spawn_program({"powershell.exe", "-NoProfile", "-Sta", "-WindowStyle", "Hidden", "-Command", cmd});
+#else
             std::vector<std::string> args;
             if (g_find_program_in_path("pw-play"))
                 args = {"pw-play", sound};
@@ -114,9 +142,14 @@ void play_alert_feedback(const ChatMessage& msg)
             else if (g_find_program_in_path("mpv"))
                 args = {"mpv", "--no-video", "--really-quiet", sound};
             spawn_program(args);
+#endif
         }
     }
+#ifdef _WIN32
+    if (alert_tts_enabled) {
+#else
     if (alert_tts_enabled && g_find_program_in_path("spd-say")) {
+#endif
         std::string text = alert_tts_template;
         text = replace_all(text, "{platform}", platform_label(msg.platform));
         text = replace_all(text, "{badge}", msg.badge);
@@ -125,8 +158,17 @@ void play_alert_feedback(const ChatMessage& msg)
         text = replace_all(text, "\x01", "");
         text = replace_all(text, "\x02", "");
         text = trim_copy(text);
-        if (!text.empty())
+        if (!text.empty()) {
+#ifdef _WIN32
+            std::string cmd =
+                "Add-Type -AssemblyName System.Speech; "
+                "(New-Object System.Speech.Synthesis.SpeechSynthesizer).Speak('" +
+                ps_escape(text) + "')";
+            spawn_program({"powershell.exe", "-NoProfile", "-WindowStyle", "Hidden", "-Command", cmd});
+#else
             spawn_program({"spd-say", "-w", text});
+#endif
+        }
     }
 }
 

@@ -1,9 +1,13 @@
 from __future__ import annotations
 
 import argparse
-import fcntl
 import os
 import signal
+
+try:
+    import fcntl
+except ImportError:  # Windows
+    fcntl = None  # type: ignore[assignment]
 import socket
 import sys
 import threading
@@ -18,7 +22,22 @@ from .twitch import twitch_worker
 from .youtube import youtube_global_subs_worker, youtube_worker
 
 
+def _use_tcp() -> bool:
+    return os.name == "nt" or os.environ.get("LIVE_CHAT_OVERLAY_IPC") == "tcp"
+
+
+def _ipc_port(name: str) -> int:
+    # FNV-1a; keep in sync with src/overlay/broker.cpp.
+    h = 2166136261
+    for b in name.encode("utf-8"):
+        h ^= b
+        h = (h * 16777619) & 0xFFFFFFFF
+    return 23000 + (h % 12000)
+
+
 def broker_socket_path() -> Path:
+    if os.name == "nt":
+        return Path("live-chat-broker.tcp")
     runtime = os.environ.get("XDG_RUNTIME_DIR")
     name = "live-chat-broker.sock"
     if runtime:
@@ -230,17 +249,31 @@ class Broker:
                 pass
 
     def serve(self, sock_path: Path) -> None:
-        try:
-            sock_path.unlink()
-        except OSError:
-            pass
-        sock_path.parent.mkdir(parents=True, exist_ok=True)
-        server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        server.bind(str(sock_path))
-        os.chmod(sock_path, 0o600)
-        server.listen(16)
-        server.settimeout(0.5)
-        print(f"[broker] listening on {sock_path}", file=sys.stderr, flush=True)
+        tcp = _use_tcp()
+        if tcp:
+            port = _ipc_port("live-chat-broker")
+            server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            server.bind(("127.0.0.1", port))
+            server.listen(16)
+            server.settimeout(0.5)
+            print(
+                f"[broker] listening on 127.0.0.1:{port} (tcp)",
+                file=sys.stderr,
+                flush=True,
+            )
+        else:
+            try:
+                sock_path.unlink()
+            except OSError:
+                pass
+            sock_path.parent.mkdir(parents=True, exist_ok=True)
+            server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            server.bind(str(sock_path))
+            os.chmod(sock_path, 0o600)
+            server.listen(16)
+            server.settimeout(0.5)
+            print(f"[broker] listening on {sock_path}", file=sys.stderr, flush=True)
         threading.Thread(target=self.watch_config, daemon=True).start()
         self.start_workers()
         while self.running:
@@ -257,10 +290,11 @@ class Broker:
             server.close()
         except OSError:
             pass
-        try:
-            sock_path.unlink()
-        except OSError:
-            pass
+        if not tcp:
+            try:
+                sock_path.unlink()
+            except OSError:
+                pass
 
 
 def main() -> int:
@@ -272,14 +306,24 @@ def main() -> int:
 
     sock_path = broker_socket_path()
     if args.quit:
-        return 0 if _send_simple(sock_path, "quit\n") == 0 else 1
+        return 0 if _send_simple("quit\n") == 0 else 1
     if args.reload:
-        return 0 if _send_simple(sock_path, "reload\n") == 0 else 1
+        return 0 if _send_simple("reload\n") == 0 else 1
 
     state_dir().mkdir(parents=True, exist_ok=True)
-    lock_fd = open(state_dir() / "broker.lock", "w")
+    lock_fd = open(state_dir() / "broker.lock", "a+b")
+    lock_fd.seek(0, os.SEEK_END)
+    if lock_fd.tell() == 0:
+        lock_fd.write(b"1")
+        lock_fd.flush()
+    lock_fd.seek(0)
     try:
-        fcntl.flock(lock_fd.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if fcntl is not None:
+            fcntl.flock(lock_fd.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        else:
+            import msvcrt
+
+            msvcrt.locking(lock_fd.fileno(), msvcrt.LK_NBLCK, 1)
     except OSError:
         print("[broker] another broker is already running", file=sys.stderr)
         lock_fd.close()
@@ -290,8 +334,13 @@ def main() -> int:
     def stop(*_args):
         broker.running = False
 
-    signal.signal(signal.SIGINT, stop)
-    signal.signal(signal.SIGTERM, stop)
+    for sig_name in ("SIGINT", "SIGTERM"):
+        sig = getattr(signal, sig_name, None)
+        if sig is not None:
+            try:
+                signal.signal(sig, stop)
+            except (ValueError, OSError):
+                pass
     broker.serve(sock_path)
     try:
         lock_fd.close()
@@ -300,10 +349,18 @@ def main() -> int:
     return 0
 
 
-def _send_simple(path: Path, command: str) -> int:
-    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+def _send_simple(command: str) -> int:
     try:
-        s.connect(str(path))
+        if _use_tcp():
+            s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            s.connect(("127.0.0.1", _ipc_port("live-chat-broker")))
+        else:
+            s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            s.connect(str(broker_socket_path()))
+    except OSError as exc:
+        print(f"[broker] {exc}", file=sys.stderr)
+        return 1
+    try:
         s.sendall(command.encode("utf-8"))
         return 0
     except OSError as exc:

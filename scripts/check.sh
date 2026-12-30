@@ -2,8 +2,9 @@
 set -euo pipefail
 dir="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 cd "$dir"
-python3 -m py_compile backend/chat_backend.py backend/live_chat_backend/*.py tests/test_backend.py
-for f in bin/* scripts/*.sh; do bash -n "$f"; done
+python3 -m py_compile backend/chat_backend.py backend/live_chat_backend/*.py \
+    tests/test_backend.py packaging/windows/dll_closure.py
+for f in bin/* scripts/*.sh packaging/windows/assemble.sh; do bash -n "$f"; done
 if python3 -c 'import requests, websockets' >/dev/null 2>&1; then
     python3 tests/test_backend.py
 elif command -v nix >/dev/null 2>&1; then

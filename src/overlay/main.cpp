@@ -1,4 +1,5 @@
 #include "overlay.hpp"
+#include "../common/winenv.hpp"
 
 static void on_signal(int) { g_running = 0; }
 
@@ -183,8 +184,43 @@ static int handle_cli(int argc, char** argv)
     return 2;
 }
 
+#ifdef _WIN32
+static void apply_windows_launcher_mode(int& argc, char**& argv)
+{
+    if (argc <= 0 || !argv || !argv[0])
+        return;
+    std::string base = argv[0];
+    size_t slash = base.find_last_of("\\/");
+    if (slash != std::string::npos)
+        base = base.substr(slash + 1);
+    std::transform(base.begin(), base.end(), base.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (base.size() > 4 && base.compare(base.size() - 4, 4, ".exe") == 0)
+        base.resize(base.size() - 4);
+    if (base == "live-chat-alerts") {
+        alerts_mode = true;
+    } else if (base == "live-chat-stats") {
+        stats_mode = true;
+    } else if (base == "live-chat-media") {
+        media_mode = true;
+    } else if (base == "live-chat-widget" && argc > 1) {
+        widget_mode = true;
+        widget_id = argv[1];
+        --argc;
+        ++argv;
+    }
+}
+#endif
+
 int main(int argc, char** argv)
 {
+#ifdef _WIN32
+    // Use Pango's FreeType/fontconfig Cairo backend on Windows too. It works
+    // consistently with the bundled MinGW libraries and discovers the
+    // installed Windows fonts through fontconfig.
+    setup_windows_runtime_env();
+    apply_windows_launcher_mode(argc, argv);
+#endif
     if (argc > 1 && std::strcmp(argv[1], "--alerts") == 0) {
         alerts_mode = true; --argc; ++argv;
     } else if (argc > 1 && std::strcmp(argv[1], "--stats") == 0) {
@@ -204,12 +240,17 @@ int main(int argc, char** argv)
             return rc;
     }
 
+#ifdef _WIN32
+    signal(SIGINT, on_signal);
+    signal(SIGTERM, on_signal);
+#else
     struct sigaction sa{};
     sa.sa_handler = on_signal;
     sigemptyset(&sa.sa_mask);
     sa.sa_flags = 0;
     sigaction(SIGINT, &sa, nullptr);
     sigaction(SIGTERM, &sa, nullptr);
+#endif
 
     ensure_config_exists();
     load_overlay_config();
@@ -227,6 +268,9 @@ int main(int argc, char** argv)
 
     if (!setup_socket())
         std::fprintf(stderr, "[overlay] warning: could not create IPC socket\n");
+#ifdef _WIN32
+    bool started = setup_win32();
+#else
     std::string backend_env = std::getenv("LIVE_CHAT_OVERLAY_BACKEND")
                                   ? std::getenv("LIVE_CHAT_OVERLAY_BACKEND")
                                   : "auto";
@@ -267,27 +311,30 @@ int main(int argc, char** argv)
         std::fprintf(stderr, "[overlay] unknown LIVE_CHAT_OVERLAY_BACKEND '%s' (use auto, wayland or x11)\n",
                      backend_env.c_str());
     }
+#endif
     if (!started) {
-        if (listen_fd >= 0) {
-            close(listen_fd);
-            ::unlink(socket_path().c_str());
-            listen_fd = -1;
-        }
+        ipc_close_handle(listen_fd);
+#ifndef _WIN32
+        ::unlink(socket_path().c_str());
         teardown_wayland();
         teardown_x11();
+#else
+        teardown_win32();
+#endif
         teardown_obs_mirror();
         return 1;
     }
 
+#ifdef _WIN32
+    run_event_loop_win32();
+#else
     if (x11_backend)
         run_event_loop_x11();
     else
         run_event_loop();
+#endif
 
-    if (broker_fd >= 0) {
-        close(broker_fd);
-        broker_fd = -1;
-    }
+    ipc_close_handle(broker_fd);
     if (stats_mode)
         save_counters();
     if (media_mode)
@@ -297,14 +344,15 @@ int main(int argc, char** argv)
     clear_alert_images();
     clear_emote_cache();
     teardown_obs_mirror();
-    if (listen_fd >= 0) {
-        close(listen_fd);
-        ::unlink(socket_path().c_str());
-        listen_fd = -1;
-    }
+    ipc_close_handle(listen_fd);
+#ifndef _WIN32
+    ::unlink(socket_path().c_str());
     if (x11_backend)
         teardown_x11();
     else
         teardown_wayland();
+#else
+    teardown_win32();
+#endif
     return 0;
 }

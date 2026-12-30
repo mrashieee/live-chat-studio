@@ -1,4 +1,5 @@
 #include "studio.hpp"
+#include "../common/winenv.hpp"
 
 static void on_activate(GApplication* app, gpointer)
 {
@@ -37,6 +38,24 @@ static void setup_gsettings_env()
 {
     // The studio runs directly from the project build directory, so add the
     // project-local GTK/libadwaita schema and data directories explicitly.
+#ifdef _WIN32
+    std::string root = project_root();
+    std::string share = (fs::path(root) / "share").string();
+    std::string data_dirs = share;
+    if (const char* existing = g_getenv("XDG_DATA_DIRS"); existing && *existing) {
+        data_dirs += G_SEARCHPATH_SEPARATOR_S;
+        data_dirs += existing;
+    }
+    g_setenv("XDG_DATA_DIRS", data_dirs.c_str(), TRUE);
+    std::string schemas = (fs::path(share) / "glib-2.0" / "schemas").string();
+    g_setenv("GSETTINGS_SCHEMA_DIR", schemas.c_str(), TRUE);
+    std::string loaders = (fs::path(root) / "lib" / "gdk-pixbuf-2.0" / "2.10.0" / "loaders.cache").string();
+    if (fs::exists(loaders))
+        g_setenv("GDK_PIXBUF_MODULE_FILE", loaders.c_str(), TRUE);
+    std::string fonts = (fs::path(root) / "etc" / "fonts" / "fonts.conf").string();
+    if (fs::exists(fonts) && !g_getenv("FONTCONFIG_FILE"))
+        g_setenv("FONTCONFIG_FILE", fonts.c_str(), TRUE);
+#else
     const char* existing = g_getenv("XDG_DATA_DIRS");
     std::string data_dirs = std::string(GTK4_PREFIX "/share:") + ADW_PREFIX "/share:" +
                             GSETTINGS_PREFIX "/share";
@@ -49,10 +68,14 @@ static void setup_gsettings_env()
                           GSETTINGS_PREFIX "/share/gsettings-schemas/gsettings-desktop-schemas-" GSETTINGS_VERSION
                           "/glib-2.0/schemas";
     g_setenv("GSETTINGS_SCHEMA_DIR", schemas.c_str(), TRUE);
+#endif
 }
 
 int main(int argc, char** argv)
 {
+#ifdef _WIN32
+    setup_windows_runtime_env();
+#endif
     // The default GTK GL/NGL renderer leaves tiny white speckle artifacts when
     // switching pages inside the preferences stack on some Wayland/Mesa
     // setups. Studio is a light settings UI, so prefer the Cairo renderer

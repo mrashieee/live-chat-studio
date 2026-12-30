@@ -108,7 +108,7 @@ void add_action_button(AdwActionRow* row, const char* label, const char* cli_arg
     g_object_set_data_full(G_OBJECT(btn), "ok-status", g_strdup(ok_status), g_free);
     g_signal_connect(btn, "clicked", G_CALLBACK(+[](GtkButton* button, gpointer) {
         const char* cli = static_cast<const char*>(g_object_get_data(G_OBJECT(button), "cli-arg"));
-        std::vector<std::string> args = {project_root() + "/bin/live-chat-overlay"};
+        std::vector<std::string> args = {tool_path("live-chat-overlay")};
         std::string cli_s = cli ? cli : "";
         auto split_rest = [&](size_t offset) {
             std::string rest = trim_copy(cli_s.substr(offset));
@@ -180,7 +180,7 @@ void add_process_switch(AdwActionRow* row, const char* wrapper, GtkSwitch** out_
             set_status("Starting " + pretty_overlay_name(wrapper) + "...");
         } else {
             std::string out;
-            int rc = run_cmd({project_root() + "/bin/" + wrapper, "quit"}, &out);
+            int rc = run_cmd(tool_args(wrapper, {"quit"}), &out);
             if (rc == 0)
                 set_status("Stopped " + pretty_overlay_name(wrapper));
             else

@@ -8,13 +8,15 @@ Scope: making Live Chat Overlay / Studio work beyond Wayland layer-shell.
 | Platform | Status in this tree | Notes |
 | --- | --- | --- |
 | Linux Wayland (wlr-layer-shell) | Supported, existing backend | Native layer-shell surface; multi-output + HiDPI scale; requires Niri/Hyprland/Sway/River-style compositor |
-| Linux X11 | **Implemented and smoke-tested** | 32-bit ARGB override-redirect window, XFixes click-through, XRandR output selection, Xft.dpi/GDK_SCALE scaling, compositor warning, edit mode pointer controls, hide/show, shared OBS mirror |
-| Windows | **Not shipped; feasible as a separate port milestone** | No Windows binary or CI runner yet; claiming support now would be untested. Roadmap below |
+| Linux X11 | **Implemented and verified under Xvfb** | 32-bit ARGB override-redirect window, XFixes click-through, XRandR output selection, Xft.dpi/GDK_SCALE scaling, compositor warning, edit mode pointer controls, hide/show, shared OBS mirror |
+| Windows 10/11 x64 | **Implemented; exercised under Wine + Xvfb, real-hardware QA pending** | Win32 layered-window backend, loopback-TCP IPC, bundled GTK4/Python portable package, named-mapping OBS mirror and OBS 33.1 plugin DLL; see the implementation and verification sections below |
 
-The X11 backend is implemented in `src/overlay/x11.cpp` and shares the Cairo
-renderer, configuration, broker protocol and OBS frame mirror with the Wayland
-backend. Windows is a larger platform abstraction job, not a small compile fix;
-details and a staged implementation plan follow.
+The X11 backend is implemented in `src/overlay/x11.cpp`; the Windows backend
+is implemented in `src/overlay/win32.cpp` with platform branches across the
+overlay, broker, Studio and OBS plugin. Both share the Cairo renderer,
+configuration, broker protocol and OBS frame mirror with the Wayland backend.
+The original porting research and blocker map are retained below for history;
+the sections after them record the completed implementation.
 
 ## Linux X11 implementation (shipped in this tree)
 
@@ -178,6 +180,77 @@ dishonest, so the current ad/copy only claims Linux Wayland + X11 support.
 - Which OBS Windows plugin build route is sustainable in CI (MSYS2 toolchain +
   OBS headers/libs vs OBS's own plugin templates)?
 
+## Windows implementation completed in this tree
+
+### Code changes
+
+- **Win32 overlay backend** (`src/overlay/win32.cpp`): creates a layered tool
+  window with `WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW |
+  WS_EX_NOACTIVATE`, adding `WS_EX_TRANSPARENT` while click-through. Frames
+  are rendered into a 32-bit top-down DIB and presented with
+  `UpdateLayeredWindow(..., ULW_ALPHA)` as premultiplied ARGB. Per-monitor DPI
+  awareness v2, `EnumDisplayMonitors`, `output_name` selection,
+  `LIVE_CHAT_OVERLAY_WIN_SCALE` / `GDK_SCALE` / DPI scale, `WM_*` input
+  handling for edit drag/resize/opacity/close/widget buttons/wheel scroll,
+  `ShowWindow(SW_HIDE/SW_SHOWNOACTIVATE)` hide/show, and `WSAPoll` + message
+  pump event loop.
+- **Overlay platform layer**: `overlay.hpp` includes Win32/Winsock headers and
+  POSIX shims on Windows; `broker.cpp` uses deterministic loopback TCP ports
+  and bundled Python broker spawning; `render.cpp` adds the DIB present path;
+  `obs_mirror.cpp` uses `CreateFileMappingW` / `MapViewOfFile` named
+  `Local\live-chat-obs-<surface>`; `config.cpp` uses `USERPROFILE`/home
+  paths and `GetModuleFileNameW`; `media.cpp` uses `g_spawn_sync`;
+  `alerts.cpp` uses PowerShell `MediaPlayer` / `System.Speech`.
+- **Broker**: `backend/live_chat_backend/broker.py` detects Windows or
+  `LIVE_CHAT_OVERLAY_IPC=tcp`, listens on `127.0.0.1:<hashed port>`, uses
+  `msvcrt.locking` for `broker.lock`, and keeps the same newline/base64 wire
+  protocol.
+- **Studio**: Win32 `project_root`, `tool_path`/`tool_args`, native process
+  spawn, IP-port state detection, `EnumDisplayMonitors` output names,
+  `localtime_s`, GUI subsystem and embedded icon resource
+  (`data/windows/studio.rc`), Windows GSettings/icon/pixbuf/font setup.
+- **OBS plugin**: `obs_shm.h` / `live-chat-overlay.cpp` support named mappings
+  and `OpenProcess` liveness. The Windows DLL is compiled against OBS Studio
+  33.1 headers with a minimal `obs.dll` import table; build steps are in
+  `packaging/windows/README.md`.
+- **Packaging**: `packaging/windows/assemble.sh`, `dll_closure.py`,
+  `fonts.conf`, `obs-plugin.def`, `README.md`, `README-WINDOWS.txt` create the
+  portable `LiveChatStudio` folder with the embedded CPython 3.14 runtime and
+  `requests`/`websockets`.
+
+### Verification performed (Wine 11 + Xvfb, Linux host)
+
+- Cross-built `live-chat-studio-bin.exe` and `live-chat-overlay-bin.exe`
+  with MinGW-w64 GCC 16.2 + MSYS2 GTK 4.24 / libadwaita 1.10 / glib 2.90 /
+  cairo 1.18 / pango 1.59 / gdk-pixbuf 2.44.
+- Overlay modes: chat rendered feed messages from a test broker; alerts
+  rendered the demo queue; media loaded a PNG; widget rendered and accepted
+  increment/quit IPC; hide/show hid the X11-mapped window and restored it.
+- Win32 styles inspected from a helper: `LAYERED=1 TRANSPARENT=1 TOPMOST=1
+  TOOLWINDOW=1 NOACTIVATE=1` in click-through mode and `TRANSPARENT=0` after
+  `toggle-edit`.
+- OBS mirror helper read `magic=4c434f42 version=1` with 420×560 frame,
+  increasing sequence and timestamp while the overlay was hidden on screen.
+- Studio: header switch started all three overlays + bundled Python broker
+  (all four TCP ports listening; three overlay windows created), showed
+  `3 processes running · shared broker connected` and LIVE; switching off
+  stopped every overlay and the broker exited after the idle timeout.
+- Windows OBS plugin DLL: linked for `obs.dll`; loaded against OBS 33.1 API
+  stubs, registered `live-chat-overlay-obs-source` (size 424), resolved the
+  `Local\live-chat-obs-alerts` mapping from a running alerts overlay, read a
+  500×300 frame and drove texture create/update/draw.
+
+### Remaining risk / next QA
+
+- The development environment has no Windows 10/11 desktop with a real OBS
+  Studio GUI. Interactive DPI/multi-monitor behavior, PowerShell audio/TTS,
+  Windows font fallback edge cases and loading inside the real OBS GUI should be
+  verified on hardware before treating the Windows build as fully hardened.
+- The portable folder is not code-signed and has no installer; SmartScreen may
+  warn on first launch.
+- Optional tools that remain external on Windows: `curl.exe` (present in
+  Windows 10/11) and `tar.exe` (present in Windows 10/11).
+
 ## References
 
 - GTK Windows installation: <https://www.gtk.org/docs/installations/windows/>
@@ -190,6 +263,9 @@ dishonest, so the current ad/copy only claims Linux Wayland + X11 support.
 
 ## Decision
 
-Ship and advertise Linux **Wayland + X11** now. Keep Windows as a scoped port
-milestone with the phases above; do not put "Windows supported" in the app, README
-or ads until a Windows build and OBS plugin have been tested on real Windows.
+Ship Windows 10/11 x64 alongside Linux **Wayland + X11** now, with the honest
+verification boundary recorded above: the Windows package, overlays, broker IPC,
+Studio start/stop flow, hidden-overlay mirror and OBS plugin API path are
+verified under Wine/Xvfb; real Windows hardware and the OBS GUI remain the final
+manual QA step. Ads and README copy now include Windows and the final
+all-platform advertisement; no fake metrics or testimonials are used.

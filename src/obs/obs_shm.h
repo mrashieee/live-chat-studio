@@ -2,7 +2,18 @@
 
 #include <stddef.h>
 #include <stdint.h>
+
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#else
 #include <unistd.h>
+#endif
 
 #ifdef __cplusplus
 #include <cstdlib>
@@ -28,7 +39,25 @@ struct LiveChatObsShmHeader {
     uint32_t reserved[6];
 };
 
+static inline size_t live_chat_obs_shm_size(void)
+{
+    return sizeof(struct LiveChatObsShmHeader) +
+           (size_t)LIVE_CHAT_OBS_MAX_DIM * LIVE_CHAT_OBS_MAX_DIM * 4;
+}
+
 #ifdef __cplusplus
+#ifdef _WIN32
+inline std::wstring live_chat_obs_shm_name(const std::string& surface)
+{
+    int n = MultiByteToWideChar(CP_UTF8, 0, surface.c_str(), -1, nullptr, 0);
+    std::wstring w;
+    if (n > 1) {
+        w.resize(static_cast<size_t>(n - 1));
+        MultiByteToWideChar(CP_UTF8, 0, surface.c_str(), -1, w.data(), n);
+    }
+    return L"Local\\live-chat-obs-" + w;
+}
+#else
 inline std::string live_chat_obs_shm_path(const std::string& surface)
 {
     const char* rtd = std::getenv("XDG_RUNTIME_DIR");
@@ -36,10 +65,5 @@ inline std::string live_chat_obs_shm_path(const std::string& surface)
         return std::string(rtd) + "/live-chat-obs-" + surface + ".shm";
     return "/tmp/live-chat-obs-" + surface + "-" + std::to_string(getuid()) + ".shm";
 }
-
-inline size_t live_chat_obs_shm_size()
-{
-    return sizeof(LiveChatObsShmHeader) +
-           static_cast<size_t>(LIVE_CHAT_OBS_MAX_DIM) * LIVE_CHAT_OBS_MAX_DIM * 4;
-}
+#endif
 #endif

@@ -2,7 +2,9 @@
 
 #include <adwaita.h>
 #include <gtk/gtk.h>
+#ifndef _WIN32
 #include <unistd.h>
+#endif
 
 #include <algorithm>
 #include <cerrno>
@@ -192,6 +194,13 @@ inline GtkDropDown* g_new_widget_type = nullptr;
 // config.cpp
 // ---------------------------------------------------------------------------
 std::string project_root();
+// Path to a bundled tool (live-chat-overlay, live-chat-alerts, ...), with the
+// platform-appropriate directory and .exe suffix.
+std::string tool_path(const std::string& name);
+// Command vector for a bundled tool, adding the mode flags on Windows where
+// every launcher is handled by live-chat-overlay.exe.
+std::vector<std::string> tool_args(const std::string& name,
+                                   std::vector<std::string> extra = {});
 fs::path config_path();
 fs::path widgets_file_path();
 fs::path history_state_dir();

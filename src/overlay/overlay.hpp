@@ -1,26 +1,43 @@
 #pragma once
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#include <windows.h>
+#include <io.h>
+#include <process.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#else
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
 #include <wayland-client.h>
 #include <wlr-layer-shell-unstable-v1-client-protocol.h>
-
-#include <cairo/cairo.h>
-#include <pango/pangocairo.h>
-#include <gdk-pixbuf/gdk-pixbuf.h>
-
 #include <linux/input-event-codes.h>
-
 #include <poll.h>
-#include <fcntl.h>
 #include <unistd.h>
 #include <sys/mman.h>
 #include <sys/wait.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <sys/stat.h>
+#endif
+#include <fcntl.h>
 #include <signal.h>
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
+
+#include <cairo/cairo.h>
+#include <pango/pangocairo.h>
+#include <gdk-pixbuf/gdk-pixbuf.h>
 #include <cstdlib>
 #include <cctype>
 #include <cerrno>
@@ -105,6 +122,7 @@ struct StreamCounters {
     std::string superchat_currency = "$";
 };
 
+#ifndef _WIN32
 struct OutputInfo {
     wl_output* output = nullptr;
     std::string name;
@@ -120,6 +138,7 @@ struct Buffer {
     void* data = nullptr;
     size_t size = 0;
 };
+#endif
 
 enum class DragMode { None, Move, Resize };
 
@@ -266,11 +285,15 @@ inline constexpr size_t kChatMessagesMax = 1000;
 inline constexpr size_t kAlertQueueMax = 24;
 
 // Shared backend broker connection.
-inline int broker_fd = -1;
+inline std::intptr_t broker_fd = -1;
 inline std::string broker_buffer;
 inline bool broker_spawn_attempted = false;
 inline bool x11_backend = false;
+#ifdef _WIN32
+inline bool win32_backend = false;
+#endif
 
+#ifndef _WIN32
 // Wayland state.
 inline wl_display* display = nullptr;
 inline wl_registry* registry = nullptr;
@@ -283,6 +306,7 @@ inline zwlr_layer_shell_v1* layer_shell = nullptr;
 inline zwlr_layer_surface_v1* layer_surface = nullptr;
 inline wl_surface* surface = nullptr;
 inline std::vector<std::unique_ptr<OutputInfo>> outputs;
+#endif
 inline int output_w = 1920;
 inline int output_h = 1080;
 inline int output_scale = 1;
@@ -294,7 +318,7 @@ inline bool edit_toggled = false;
 inline bool render_requested = false;
 inline std::chrono::steady_clock::time_point last_render_time{};
 inline constexpr auto kFrameInterval = std::chrono::milliseconds(12);
-inline int listen_fd = -1;
+inline std::intptr_t listen_fd = -1;
 inline int pointer_x = 0;
 inline int pointer_y = 0;
 inline double scroll_offset = 0.0;
@@ -327,6 +351,7 @@ const char* mode_tag();
 std::string geometry_filename();
 int min_geom_w();
 int min_geom_h();
+fs::path home_dir();
 fs::path config_dir();
 fs::path config_file();
 fs::path widgets_file();
@@ -555,6 +580,23 @@ void x11_present(const unsigned char* pixels, int width, int height, int stride,
 int x11_fd();
 
 // ---------------------------------------------------------------------------
+// broker.cpp helpers
+// ---------------------------------------------------------------------------
+void ipc_close_handle(std::intptr_t& fd);
+
+// ---------------------------------------------------------------------------
+// win32.cpp (Windows display backend)
+// ---------------------------------------------------------------------------
+#ifdef _WIN32
+bool setup_win32();
+void teardown_win32();
+void run_event_loop_win32();
+void win32_apply_geometry();
+void win32_present(const unsigned char* pixels, int width, int height, int stride, bool hidden);
+#endif
+
+#ifndef _WIN32
+// ---------------------------------------------------------------------------
 // wayland.cpp
 // ---------------------------------------------------------------------------
 bool setup_wayland();
@@ -563,3 +605,4 @@ void run_event_loop();
 void layer_configure(void*, zwlr_layer_surface_v1* layer, uint32_t serial,
                      uint32_t width, uint32_t height);
 void layer_closed(void*, zwlr_layer_surface_v1*);
+#endif

@@ -1,13 +1,71 @@
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
+
 #include "studio.hpp"
+#include "../common/winproc.hpp"
 
 std::string project_root()
 {
+#ifdef _WIN32
+    wchar_t buf[MAX_PATH];
+    DWORD n = GetModuleFileNameW(nullptr, buf, MAX_PATH);
+    if (n == 0 || n >= MAX_PATH)
+        return ".";
+    return fs::path(std::wstring(buf, n)).parent_path().string();
+#else
     char buf[4096];
     ssize_t n = readlink("/proc/self/exe", buf, sizeof(buf) - 1);
     if (n <= 0)
         return ".";
     buf[n] = '\0';
     return fs::path(buf).parent_path().parent_path().string();
+#endif
+}
+
+std::string tool_path(const std::string& name)
+{
+#ifdef _WIN32
+    std::error_code ec;
+    fs::path root = project_root();
+    fs::path root_exe = root / (name + ".exe");
+    if (fs::exists(root_exe, ec))
+        return root_exe.string();
+    return (root / "bin" / (name + ".exe")).string();
+#else
+    return project_root() + "/bin/" + name;
+#endif
+}
+
+std::vector<std::string> tool_args(const std::string& name,
+                                   std::vector<std::string> extra)
+{
+#ifdef _WIN32
+    std::vector<std::string> args{tool_path("live-chat-overlay")};
+    if (name == "live-chat-alerts") {
+        args.push_back("--alerts");
+    } else if (name == "live-chat-stats") {
+        args.push_back("--stats");
+    } else if (name == "live-chat-media") {
+        args.push_back("--media");
+    } else if (name == "live-chat-widget" && !extra.empty()) {
+        args.push_back("--widget");
+        args.push_back(extra.front());
+        extra.erase(extra.begin());
+    }
+    args.insert(args.end(), extra.begin(), extra.end());
+    return args;
+#else
+    std::vector<std::string> args{project_root() + "/bin/" + name};
+    args.insert(args.end(), extra.begin(), extra.end());
+    return args;
+#endif
 }
 
 fs::path config_path()
@@ -172,6 +230,13 @@ std::string fmt_num(double v, int digits)
 
 int run_cmd(const std::vector<std::string>& args, std::string* output)
 {
+#ifdef _WIN32
+    std::string raw;
+    int rc = win_run_command(args, &raw);
+    if (output)
+        *output = trim_copy(raw);
+    return rc;
+#else
     std::vector<gchar*> argv;
     argv.reserve(args.size() + 1);
     for (const auto& a : args)
@@ -209,13 +274,19 @@ int run_cmd(const std::vector<std::string>& args, std::string* output)
     if (error)
         g_error_free(error);
     return g_spawn_check_wait_status(wait_status, nullptr) ? 0 : 1;
+#endif
 }
 
 void spawn_overlay(const std::string& wrapper)
 {
-    std::string path = project_root() + "/bin/" + wrapper;
+    std::vector<std::string> args = tool_args(wrapper);
+    std::string path = args.front();
     if (!fs::exists(path))
         return;
+#ifdef _WIN32
+    if (!win_spawn_detached(args))
+        g_printerr("[studio] could not start %s\n", path.c_str());
+#else
     gchar* argv[] = {
         const_cast<gchar*>("setsid"),
         const_cast<gchar*>("-f"),
@@ -227,12 +298,13 @@ void spawn_overlay(const std::string& wrapper)
                                            G_SPAWN_STDOUT_TO_DEV_NULL |
                                            G_SPAWN_STDERR_TO_DEV_NULL),
                   nullptr, nullptr, nullptr, nullptr);
+#endif
 }
 
 std::string overlay_cli(const std::string& args)
 {
     std::string out;
-    run_cmd({project_root() + "/bin/live-chat-overlay", args}, &out);
+    run_cmd(tool_args("live-chat-overlay", {args}), &out);
     return out;
 }
 
@@ -482,6 +554,23 @@ bool clean_legacy_config_keys()
 
 std::vector<std::string> fetch_output_names()
 {
+#ifdef _WIN32
+    std::vector<std::string> names;
+    EnumDisplayMonitors(nullptr, nullptr,
+        [](HMONITOR monitor, HDC, LPRECT, LPARAM lparam) -> BOOL {
+            auto* out = reinterpret_cast<std::vector<std::string>*>(lparam);
+            MONITORINFOEXA info{};
+            info.cbSize = sizeof(info);
+            if (GetMonitorInfoA(monitor, &info)) {
+                std::string name = info.szDevice;
+                if (!name.empty() && std::find(out->begin(), out->end(), name) == out->end())
+                    out->push_back(name);
+            }
+            return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&names));
+    return names;
+#else
     std::string out;
     run_cmd({"niri", "msg", "outputs"}, &out);
     std::vector<std::string> names;
@@ -528,6 +617,7 @@ std::vector<std::string> fetch_output_names()
         }
     }
     return names;
+#endif
 }
 
 void cleanup_widget_files(const std::string& id)
@@ -539,9 +629,14 @@ void cleanup_widget_files(const std::string& id)
 
 void spawn_widget_process(const std::string& id)
 {
-    std::string path = project_root() + "/bin/live-chat-widget";
+    std::vector<std::string> args = tool_args("live-chat-widget", {id});
+    std::string path = args.front();
     if (!fs::exists(path))
         return;
+#ifdef _WIN32
+    if (!win_spawn_detached(args))
+        g_printerr("[studio] could not start %s\n", path.c_str());
+#else
     gchar* argv[] = {
         const_cast<gchar*>("setsid"),
         const_cast<gchar*>("-f"),
@@ -554,6 +649,7 @@ void spawn_widget_process(const std::string& id)
                                            G_SPAWN_STDOUT_TO_DEV_NULL |
                                            G_SPAWN_STDERR_TO_DEV_NULL),
                   nullptr, nullptr, nullptr, nullptr);
+#endif
 }
 
 void start_all_overlays()
@@ -569,14 +665,58 @@ void stop_all_overlays()
 {
     // stop-broker quits every overlay/widget socket and the shared broker.
     std::string out;
-    run_cmd({project_root() + "/bin/live-chat-overlay", "stop-broker"}, &out);
+    run_cmd(tool_args("live-chat-overlay", {"stop-broker"}), &out);
 }
+
+#ifdef _WIN32
+static std::uint32_t ipc_port_for_name(const std::string& key)
+{
+    std::uint32_t h = 2166136261u;
+    for (unsigned char c : key) {
+        h ^= c;
+        h *= 16777619u;
+    }
+    return 23000u + (h % 12000u);
+}
+
+static bool ipc_port_open(const std::string& key)
+{
+    GSocket* sock = g_socket_new(G_SOCKET_FAMILY_IPV4, G_SOCKET_TYPE_STREAM,
+                                 G_SOCKET_PROTOCOL_TCP, nullptr);
+    if (!sock)
+        return false;
+    GInetAddress* addr = g_inet_address_new_from_string("127.0.0.1");
+    GSocketAddress* sa = g_inet_socket_address_new(addr, static_cast<guint16>(ipc_port_for_name(key)));
+    GError* err = nullptr;
+    gboolean ok = g_socket_connect(sock, sa, nullptr, &err);
+    if (err)
+        g_error_free(err);
+    g_object_unref(sa);
+    g_object_unref(addr);
+    g_object_unref(sock);
+    return ok;
+}
+#endif
 
 void refresh_states()
 {
+    bool chat_running = false;
+    bool alerts_running = false;
+    bool stats_running = false;
+    bool media_running = false;
+    bool broker_running = false;
+    int overlay_count = 0;
+#ifdef _WIN32
+    chat_running = ipc_port_open("live-chat-overlay");
+    alerts_running = ipc_port_open("live-chat-alerts");
+    stats_running = ipc_port_open("live-chat-stats");
+    media_running = ipc_port_open("live-chat-media");
+    broker_running = ipc_port_open("live-chat-broker");
+    overlay_count = (chat_running ? 1 : 0) + (alerts_running ? 1 : 0) +
+                    (stats_running ? 1 : 0) + (media_running ? 1 : 0);
+#else
     std::string out;
     run_cmd({"pgrep", "-af", "/build/live-chat-overlay"}, &out);
-    int overlay_count = 0;
     size_t scan = 0;
     while (scan < out.size()) {
         size_t nl = out.find('\n', scan);
@@ -591,7 +731,6 @@ void refresh_states()
     }
     std::string broker_out;
     run_cmd({"pgrep", "-af", "live_chat_backend.broker"}, &broker_out);
-    bool broker_running = false;
     scan = 0;
     while (scan < broker_out.size()) {
         size_t nl = broker_out.find('\n', scan);
@@ -606,10 +745,11 @@ void refresh_states()
             break;
         scan = nl + 1;
     }
-
-    bool chat_running = process_running(out, 0);
-    bool alerts_running = process_running(out, 1);
-    bool stats_running = process_running(out, 2);
+    chat_running = process_running(out, 0);
+    alerts_running = process_running(out, 1);
+    stats_running = process_running(out, 2);
+    media_running = process_running(out, 3);
+#endif
     if (g_chat_state_label)
         set_status_pill(g_chat_state_label, chat_running ? "Running" : "Stopped", chat_running);
     if (g_alerts_state_label)
@@ -620,7 +760,7 @@ void refresh_states()
         set_status_pill(g_broker_state_label, broker_running ? "Running" : "Stopped", broker_running);
 
     bool service_live = chat_running || alerts_running || stats_running ||
-                       process_running(out, 3) || overlay_count > 0;
+                       media_running || overlay_count > 0;
     if (g_ov_service_pill)
         set_status_pill(g_ov_service_pill, service_live ? "LIVE" : "OFFLINE", service_live);
     if (g_ov_detail_row) {
@@ -677,12 +817,11 @@ void refresh_states()
         gtk_switch_set_active(sw, running);
     };
     g_updating_process_switches = true;
-    bool any_running = process_running(out, 0) || process_running(out, 1) ||
-                       process_running(out, 2) || process_running(out, 3);
+    bool any_running = chat_running || alerts_running || stats_running || media_running;
     sync_switch(g_sw_all, any_running);
-    sync_switch(g_sw_chat, process_running(out, 0));
-    sync_switch(g_sw_alerts, process_running(out, 1));
-    sync_switch(g_sw_stats, process_running(out, 2));
+    sync_switch(g_sw_chat, chat_running);
+    sync_switch(g_sw_alerts, alerts_running);
+    sync_switch(g_sw_stats, stats_running);
     g_updating_process_switches = false;
     for (WidgetUi* ui : g_widget_uis) {
         if (!ui || ui->removed || !ui->expander)

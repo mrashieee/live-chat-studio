@@ -8,6 +8,30 @@ use [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Windows 10/11 x64 support: native Win32 layered-window overlay backend
+  (`src/overlay/win32.cpp`) with `WS_EX_LAYERED | WS_EX_TRANSPARENT |
+  WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE`, `UpdateLayeredWindow`
+  premultiplied ARGB presentation, per-monitor DPI scale and monitor selection
+  (`LIVE_CHAT_OVERLAY_WIN_SCALE`, `output_name`), edit-mode drag/resize/opacity/
+  close controls, hide/show, and Win32 named-mapping OBS mirror
+  (`Local\live-chat-obs-<surface>`).
+- Windows IPC transport: deterministic loopback TCP ports for broker and
+  overlay control sockets in both `src/overlay/broker.cpp` and
+  `backend/live_chat_backend/broker.py`, plus Windows file locking
+  (`msvcrt.locking`), Windows path/home handling, bundled Python broker
+  spawning and PowerShell alert sounds/TTS.
+- Windows Studio port: GTK4/libadwaita Studio builds and runs with Win32 monitor
+  enumeration, native tool command construction (`tool_args`), TCP-port
+  process detection, GUI subsystem and embedded app icon resource, bundled
+  runtime environment (fontconfig/FreeType Pango backend, GSettings schemas,
+  GdkPixbuf loaders, icons and fonts).
+- Windows portable packaging: `packaging/windows/assemble.sh`,
+  `dll_closure.py`, `fonts.conf`, `README.md`, `README-WINDOWS.txt`,
+  `obs-plugin.def`; `packaging/windows/README.md` documents native MSYS2 and
+  cross-build steps plus the Windows OBS plugin DLL build.
+- Windows OBS plugin build: `src/obs/` has Win32 named-mapping support and the
+  Windows DLL was verified against OBS 33.1 API stubs (source registration,
+  alerts mirror frame read, texture upload and draw).
 - X11 display backend for the overlay binary: 32-bit ARGB override-redirect
   window, XFixes click-through input shaping, edit-mode move/resize/opacity and
   widget controls, hide/show via window mapping, and the same OBS frame mirror.
@@ -21,15 +45,25 @@ use [Semantic Versioning](https://semver.org/).
 - Promo film (30 s 16:9 and 9:16 cuts, original soundbed, posters and loop GIF)
   embedded in the README from `media/promo/`.
 - Platform-support research note covering Windows feasibility and the X11 port
-  (`research/2026-12-30-platform-support-windows-x11.md`).
+  (`research/2026-12-30-platform-support-windows-x11.md`), updated with the
+  implemented Windows architecture and Wine/Xvfb verification results.
+- Final all-platform advertisement (`media/promo/final-16x9.png` and
+  `media/promo/final-9x16.png`) and updated 30-second promo video wording for
+  Windows + Linux.
 
 ### Changed
 
 - Studio output selection reads X11 XRandR outputs via `xrandr --query` when
-  `niri msg outputs` is unavailable; help/UI text refers to the display backend
-  generically (Wayland layer-shell or X11 window).
+  `niri msg outputs` is unavailable and enumerates Windows monitors via
+  `EnumDisplayMonitors`; help/UI text refers to display backends generically
+  (Windows layered window, Wayland layer-shell or X11 window).
+- Studio uses cross-platform icon names for the Alerts/Statistics sidebar rows
+  and a unified `tool_args()` launcher layer for Linux and Windows.
+- README, install, CLI, configuration and architecture docs now cover Windows,
+  all platforms, the final promo/ad assets and the actual verification matrix.
 - Packaging recipes and Nix flake now include `libX11`, `libXfixes` and
-  `libXrandr` dependencies.
+  `libXrandr` dependencies; Windows packaging is documented under
+  `packaging/windows/`.
 
 ## [0.4.0] - 2026-12-29
 

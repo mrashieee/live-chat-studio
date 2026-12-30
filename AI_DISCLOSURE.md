@@ -1,6 +1,6 @@
 # AI Disclosure
 
-Last updated: 2026-12-29
+Last updated: 2026-12-30
 
 Live Chat Overlay is a human-directed project. Substantial portions of the
 source code, tests, documentation, design notes and packaging recipes in this
@@ -11,16 +11,18 @@ models) and reviewed, tested and edited by the maintainer, Muhammad Rashid K
 ## What AI assistance was used for
 
 - Drafting and refactoring C++ overlay, GTK4/libadwaita Studio, native OBS
-  plugin and Python broker code.
-- Writing tests, documentation, changelog entries and packaging recipes.
-- Iterating on the Studio redesign and shared-memory frame mirror with live
-  screenshot verification.
+  plugin and Python broker code, including the X11 and Windows platform ports.
+- Writing tests, documentation, changelog entries and packaging recipes
+  (including the portable Windows package assembler).
+- Iterating on the Studio redesign, shared-memory frame mirror and Windows
+  build with headless screenshot/Wine verification.
 
 ## Human responsibilities
 
 - Requirements, feature decisions, final code review and release decisions.
 - Live testing of overlays, OBS source rendering, Studio workflows and the
-  configured channels.
+  configured channels; Windows support was exercised under Wine/Xvfb during
+  development and still benefits from hardware QA on Windows 10/11 + OBS.
 - Configuration, credentials/secrets handling and license decisions.
 
 AI-generated code can contain mistakes. Treat this repository like any other

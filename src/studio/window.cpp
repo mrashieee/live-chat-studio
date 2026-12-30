@@ -12,7 +12,7 @@ static void on_alert_test_clicked(GtkButton*, gpointer)
     guint idx = gtk_drop_down_get_selected(g_alert_test_kind);
     std::string kind = kinds[idx <= 8 ? idx : 8];
     std::string out;
-    int rc = run_cmd({project_root() + "/bin/live-chat-alerts", "alert-test", kind}, &out);
+    int rc = run_cmd(tool_args("live-chat-alerts", {"alert-test", kind}), &out);
     if (rc == 0)
         set_status("Queued test alert: " + kind);
     else
@@ -112,7 +112,7 @@ void on_apply(GtkButton*, gpointer)
     clean_legacy_config_keys();
 
     std::string out;
-    int rc = run_cmd({project_root() + "/bin/live-chat-overlay", "reload-style-all"}, &out);
+    int rc = run_cmd(tool_args("live-chat-overlay", {"reload-style-all"}), &out);
     if (rc == 0) {
         if (new_output != old_output)
             set_status("Saved and applied live; output changed - restart overlays to move them");
@@ -152,7 +152,7 @@ static void on_all_overlays_toggled(GObject* obj, GParamSpec*, gpointer)
 void on_edit_both(GtkButton*, gpointer)
 {
     std::string out;
-    int rc = run_cmd({project_root() + "/bin/live-chat-overlay", "toggle-edit-all"}, &out);
+    int rc = run_cmd(tool_args("live-chat-overlay", {"toggle-edit-all"}), &out);
     if (rc == 0)
         set_status("Toggled edit mode on all overlays and widgets");
     else
@@ -222,7 +222,7 @@ static void on_import_done(GObject* source, GAsyncResult* result, gpointer)
     int rc = run_cmd({"tar", "-xzf", source_path, "-C", cfg_dir.string()}, &out);
     if (rc == 0) {
         clean_legacy_config_keys();
-        run_cmd({project_root() + "/bin/live-chat-overlay", "reload-style-all"}, &out);
+        run_cmd(tool_args("live-chat-overlay", {"reload-style-all"}), &out);
         set_status("Imported config bundle; restart Studio to refresh fields");
         mark_config_dirty(false);
     } else {
@@ -1319,8 +1319,8 @@ void build_main_window(GApplication* app)
     add_nav_row(nav_list, "channels", "Channels", "network-transmit-receive-symbolic");
     add_nav_section(nav_list, "CONFIGURE");
     add_nav_row(nav_list, "chat", "Chat style", "user-available-symbolic");
-    add_nav_row(nav_list, "alerts", "Alerts", "notification-symbolic");
-    add_nav_row(nav_list, "stats", "Statistics", "utilities-system-monitor-symbolic");
+    add_nav_row(nav_list, "alerts", "Alerts", "preferences-system-notifications-symbolic");
+    add_nav_row(nav_list, "stats", "Statistics", "power-profile-performance-symbolic");
     add_nav_row(nav_list, "widgets", "Widgets", "applications-graphics-symbolic");
     add_nav_section(nav_list, "DATA");
     add_nav_row(nav_list, "data", "History & files", "folder-saved-search-symbolic");

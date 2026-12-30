@@ -2,12 +2,12 @@
 
 Source: https://github.com/mrashieee/live-chat-studio
 
-A native Linux overlay suite for streamers: unified live chat from **YouTube
-Live, Twitch and Kick**, animated event alerts, per-platform statistics, and a
-placeable widget builder — drawn directly on your desktop as click-through
-surfaces. Uses Wayland layer-shell on compositors that support it, and a native
-X11 ARGB window on X11 desktops. Optional native OBS source plugin for
-camera-only scenes, no browser source, no account login.
+A native cross-platform overlay suite for streamers: unified live chat from
+**YouTube Live, Twitch and Kick**, animated event alerts, per-platform
+statistics, and a placeable widget builder — drawn directly on your desktop as
+click-through surfaces. Runs on **Windows 10/11**, **Linux Wayland**
+(wlr-layer-shell) and **Linux X11** (ARGB window), with an optional native OBS
+source plugin for camera-only scenes, no browser source and no account login.
 
 **Live Chat Studio** is the companion GTK4/libadwaita control room. It is a
 local desktop app that connects the channels, edits styles and widgets, and
@@ -15,8 +15,23 @@ turns the whole overlay service on or off from one header switch.
 
 ![Live Chat Studio control room](docs/screenshots/control-room.png)
 
-Built for NixOS and developed in a reproducible Nix dev shell. Free and open
-source under the MIT license.
+Free and open source under the MIT license. Developed on NixOS with a
+reproducible Nix dev shell; the Windows build is a portable x64 folder with
+the overlay, Studio, broker runtime and DLLs included.
+
+## Platform support
+
+| Platform | Overlay backend | Status |
+| --- | --- | --- |
+| **Windows 10/11 x64** | Native Win32 layered window: `WS_EX_LAYERED`, always-on-top, click-through, per-monitor DPI scale, monitor selection, edit-mode drag/resize/opacity/close, OBS shared-memory mirror | Supported — Studio, overlays, broker IPC, hidden-overlay mirror and OBS plugin API exercised under Wine/Xvfb in development |
+| **Linux Wayland** | `wlr-layer-shell` layer surfaces, click-through input region, multi-output and HiDPI scale | Supported (Niri, Hyprland, Sway, River and compatible compositors) |
+| **Linux X11** | 32-bit ARGB override-redirect window, XFixes click-through, XRandR output selection, integer DPI scale, compositor warning | Supported |
+| **OBS Studio** | Native source plugin reading the shared-memory frame mirror on Linux and Windows | Included; works on Windows, Wayland and X11 without screen capture |
+
+The Windows portable package is built by `packaging/windows/assemble.sh` and
+is laid out under `dist/github/windows-package/` when produced locally. See
+[docs/INSTALL.md](docs/INSTALL.md#windows-1011-x64) and
+[packaging/windows/README-WINDOWS.txt](packaging/windows/README-WINDOWS.txt).
 
 ## Watch the promo
 
@@ -28,9 +43,12 @@ source under the MIT license.
 [Watch / download 9:16 MP4](media/promo/live-chat-studio-promo-9x16.mp4) ·
 [Looping preview GIF](media/promo/preview.gif)
 
-Platform-support ad (Wayland + X11 + OBS):
-[16:9 poster](media/promo/platforms-16x9.png) ·
-[9:16 poster](media/promo/platforms-9x16.png)
+**Final all-platform ad** — Windows 10/11, Linux Wayland, Linux X11 and OBS:
+[16:9 poster](media/promo/final-16x9.png) ·
+[9:16 poster](media/promo/final-9x16.png)
+
+Platform-support posters ([Wayland + X11 + OBS](media/promo/platforms-16x9.png) ·
+[9:16](media/promo/platforms-9x16.png)) remain alongside the final artwork.
 
 ## What it does
 
@@ -54,34 +72,41 @@ Platform-support ad (Wayland + X11 + OBS):
   session.
 - **Overlay Maker widgets**: counter, stopwatch, static text, image/GIF
   (Media), countdown, clock, goal progress and recent-event ticker. Every
-  widget is its own independent layer surface with saved position and state.
+  widget is its own independent native surface with saved position and state.
 - **Live Chat Studio**: a sidebar control room with an Overview dashboard,
   Surfaces, Channels, Chat style, Alerts, Statistics, Widgets and History &
   files pages. Apply styles live without reconnecting chat; the header master
   switch starts or stops every overlay, widget and the shared broker.
 - **Native OBS Studio source plugin** (optional): render chat, alerts,
   statistics and widgets directly inside OBS scenes without screen capture.
-  Built from `src/obs/` and installed with `./scripts/install-obs-plugin.sh`.
+  Built from `src/obs/`, installed on Linux with
+  `./scripts/install-obs-plugin.sh` and included as a Windows DLL in the
+  portable package.
 - **Shared Python broker**: one local process connects to each configured
   platform and fans messages out to every overlay, so chat, alerts and
-  statistics never open duplicate connections.
+  statistics never open duplicate connections. On Windows the portable package
+  bundles the Python runtime and its `requests`/`websockets` dependencies.
 - **Privacy-minded by default**: public chat endpoints only, no accounts, no
-  telemetry, local-only IPC over Unix sockets. State stays in XDG directories.
-- **Native desktop placement**: click-through by default on both Wayland and
-  X11. Edit mode supports left-drag move, right-drag resize, opacity +/- and a
-  close button. Wayland uses layer-shell for multi-output and HiDPI scaling;
-  X11 uses a 32-bit ARGB override-redirect window with XRandR output selection
-  and Xft.dpi / GDK_SCALE-aware rendering.
+  telemetry, local-only IPC (Unix sockets on Linux, deterministic loopback TCP
+  ports on Windows). State stays in local config/state/cache directories.
+- **Native desktop placement**: click-through by default on Windows, Wayland
+  and X11. Edit mode supports left-drag move, right-drag resize, opacity +/- and
+  a close button. Windows uses a native Win32 layered window
+  (`WS_EX_LAYERED`, always-on-top, tool window, no activation) with
+  per-monitor DPI scale and monitor selection; Wayland uses layer-shell for
+  multi-output and HiDPI scaling; X11 uses a 32-bit ARGB override-redirect
+  window with XRandR output selection and Xft.dpi / GDK_SCALE-aware rendering.
 - **Readable over anything**: a small black glyph outline on overlay text keeps
   white/colored text legible on white or busy backgrounds at low opacity.
 
 ### What it is not
 
 - It is **read-only** — it shows chat and events; it does not send messages.
-- It is **not** an OBS/browser overlay — it uses `wlr-layer-shell` directly
-  on Wayland, or an override-redirect ARGB window on X11. On Wayland use a
-  compositor that implements layer-shell (Niri, Hyprland, Sway, River and
-  similar). On X11 a compositing manager is required for transparent alpha.
+- It is **not** a browser-source overlay — it uses a native Win32 layered
+  window on Windows, `wlr-layer-shell` directly on Wayland, or an
+  override-redirect ARGB window on X11. On Wayland use a compositor that
+  implements layer-shell (Niri, Hyprland, Sway, River and similar). On X11 a
+  compositing manager is required for transparent alpha.
 - It is **not a cloud service** — Studio makes no network requests; only the
   local Python broker talks to public platform endpoints.
 
@@ -93,8 +118,26 @@ Platform-support ad (Wayland + X11 + OBS):
 
 ## Requirements
 
-- Linux desktop: Wayland on a compositor with `wlr-layer-shell`, or X11 with a
-  compositing manager. The backend is picked automatically; override with
+**Windows 10/11 (64-bit), portable package**
+
+- Extract the `LiveChatStudio` folder and run `live-chat-studio.exe`. No
+  separate install, admin rights or Python installation is required: GTK4,
+  libadwaita, Cairo/Pango, GdkPixbuf, the Python broker runtime with
+  `requests`/`websockets`, and the Windows OBS plugin DLL are bundled.
+- Optional: OBS Studio 33+ for the native OBS source — copy
+  `obs-plugins\64bit\live-chat-overlay.dll` and
+  `data\obs-plugins\live-chat-overlay\` into the OBS install folder, then add
+  the **Live Chat Overlay** source.
+- Windows uses PowerShell (built into Windows) for alert sounds and spoken
+  alerts, and `curl.exe` (built into Windows 10/11) for URL media.
+- Build-from-source requirements (MSYS2/MinGW-w64 or the cross-build recipe)
+  are in [docs/INSTALL.md](docs/INSTALL.md#windows-1011-x64) and
+  [packaging/windows/](packaging/windows/).
+
+**Linux desktop**
+
+- Wayland on a compositor with `wlr-layer-shell`, or X11 with a compositing
+  manager. The backend is picked automatically; override with
   `LIVE_CHAT_OVERLAY_BACKEND=wayland` or `x11` if needed.
 - Build tools and libraries for your distribution, or [Nix](https://nixos.org/)
   with flakes enabled. Distro package lists and install steps are in
@@ -102,8 +145,6 @@ Platform-support ad (Wayland + X11 + OBS):
   `libXfixes`, plus `libXrandr` for multi-monitor output selection; Meson
   builds the X11 backend when X11 + XFixes are found and enables XRandR when
   available.
-- Windows is not supported in this release; see the
-  [Windows feasibility roadmap](research/2026-12-30-platform-support-windows-x11.md).
 - Python 3 with `requests` and `websockets` for the broker (bundled/wrapped by
   the Nix package and dev shell).
 - Optional runtime tools, used only when the related feature is enabled:
@@ -113,15 +154,48 @@ Platform-support ad (Wayland + X11 + OBS):
   - `spd-say` — spoken alerts (TTS)
   - `niri` — output discovery in Studio's output selector (other compositors
     can still use the automatic first-output option)
+  - `xrandr` — optional X11 output discovery and selection
   - `tar` — config export/import bundles
 
 The overlays and Studio are standalone processes; a NixOS/Home Manager setup
-is optional. See [docs/INSTALL.md](docs/INSTALL.md) for Fedora, Debian/Ubuntu,
-Arch, openSUSE and generic Meson instructions.
+is optional. See [docs/INSTALL.md](docs/INSTALL.md) for Windows, Fedora,
+Debian/Ubuntu, Arch, openSUSE and generic Meson instructions.
 
 ## Quick start
 
-### Nix (recommended)
+### Windows 10/11 (portable)
+
+1. Download the Windows x64 ZIP from the
+   [GitHub Releases page](https://github.com/mrashieee/live-chat-studio/releases)
+   (or build it with `packaging/windows/assemble.sh` — see
+   [Windows build](#windows-build)).
+2. Extract `LiveChatStudio` somewhere permanent and run
+   `live-chat-studio.exe`.
+3. Open **Channels**, paste your YouTube / Twitch / Kick links, press **Apply
+   changes**.
+4. Flip the switch at the top-left of the header. Overlays appear as
+   click-through, always-on-top layered windows; **Edit all** enables moving,
+   resizing, opacity +/- and the close button.
+5. Optional OBS: copy `obs-plugins\64bit\live-chat-overlay.dll` and
+   `data\obs-plugins\live-chat-overlay\` into your OBS Studio install, restart
+   OBS, and add **Live Chat Overlay** as a source.
+
+The Windows overlay binary also exposes the same CLI through
+`live-chat-overlay.exe`:
+
+```powershell
+.\live-chat-overlay.exe --alerts alert-test superchat
+.\live-chat-overlay.exe --stats session-start
+.\live-chat-overlay.exe toggle-edit-all
+.\live-chat-overlay.exe stop-broker
+.\live-chat-overlay.exe broker-status
+```
+
+`LIVE_CHAT_OVERLAY_WIN_SCALE=1..4` overrides the per-monitor DPI scale, and
+`output_name=\\.\DISPLAY1` (or another monitor device name) selects the
+display target.
+
+### Nix (recommended on Linux)
 
 ```bash
 # Run Studio straight from the flake
@@ -188,6 +262,34 @@ You can also launch overlays directly:
 Any overlay automatically starts the shared broker if one is not already
 running. The broker exits shortly after the last overlay disconnects.
 
+## Windows build
+
+Native MSYS2/MinGW-w64 (recommended on Windows; all commands in an MSYS2
+**MINGW64** shell):
+
+```bash
+pacman -S --needed git meson ninja pkgconf \
+  mingw-w64-x86_64-gcc mingw-w64-x86_64-cairo mingw-w64-x86_64-pango \
+  mingw-w64-x86_64-glib2 mingw-w64-x86_64-gdk-pixbuf2 \
+  mingw-w64-x86_64-gtk4 mingw-w64-x86_64-libadwaita \
+  mingw-w64-x86_64-gsettings-desktop-schemas \
+  mingw-w64-x86_64-python python
+
+meson setup build --prefix=/c/live-chat-build -Dbuildtype=release
+meson compile -C build
+```
+
+`packaging/windows/assemble.sh` then bundles the compiled exes with the
+MinGW runtime DLLs (computed by import-table closure), GSettings schemas,
+Adwaita icons, GdkPixbuf loaders, font configuration and a Windows embeddable
+Python runtime (download the CPython embeddable zip for the same version and
+`pip install --target ... requests websockets`; see
+[packaging/windows/README.md](packaging/windows/README.md)). The same script
+works with a cross-build directory from Linux. Optional Windows OBS plugin:
+compile `src/obs/live-chat-overlay.cpp` against OBS Studio 33.1 headers and an
+import library for `obs.dll`, then pass the DLL as `OBS_PLUGIN_DLL` to
+`assemble.sh`.
+
 ## OBS Studio source plugin (no screen capture)
 
 For a camera-only or mixed OBS scene you do not need display capture: add the
@@ -207,9 +309,14 @@ show.
 How it works:
 
 - Every overlay process continuously mirrors its rendered frame into a
-  per-surface shared-memory file under `$XDG_RUNTIME_DIR/live-chat-obs-*.shm`.
+  per-surface shared memory: `$XDG_RUNTIME_DIR/live-chat-obs-*.shm` on Linux,
+  and a Win32 named file mapping `Local\live-chat-obs-<surface>` on Windows.
 - The OBS source plugin reads that frame and draws it as a transparent source
   using libobs — no screen capture, no browser source, no extra connection.
+  On Windows, copy `obs-plugins\64bit\live-chat-overlay.dll` from the
+  portable package to `<OBS install>\obs-plugins\64bit\` and
+  `data\obs-plugins\live-chat-overlay\` to
+  `<OBS install>\data\obs-plugins\live-chat-overlay\`, then restart OBS.
 - Start the overlays from **Live Chat Studio** as usual (header switch or
   individual Surfaces switches). Keep Studio's service running while OBS uses
   the source.
@@ -234,7 +341,7 @@ guarded on close.
 | --- | --- |
 | **Overview** | Live service/broker status, configured channel rows, quick actions (edit all, hide/show, test Super Chat alert, history), recent chat and shortcut hints |
 | **Surfaces** | Start/stop chat, alerts and stats processes; placement/edit mode; hide/show; reset positions; broker state and worker reload |
-| **Channels** | YouTube, Twitch, Kick links with live linked/not-linked descriptions; target display output (Wayland output selection; X11 uses the X screen) |
+| **Channels** | YouTube, Twitch, Kick links with live linked/not-linked descriptions; target display output (Wayland output selection, X11 XRandR outputs, Windows monitor device names such as `\\.\DISPLAY1`) |
 | **Chat style** | Font size, UI scale and background opacity for the chat overlay |
 | **Alerts** | Queue skip/clear and test alerts; duration and style; platform accent colors; event filters; per-event images and sounds in expanders; TTS |
 | **Statistics** | Style and counter scope; per-platform metric show switches and goals (groups appear only when that platform's link is set); stream session start/end/reset and counter reset |
@@ -245,7 +352,8 @@ guarded on close.
 live without reconnecting chat unless a stream link changed. Widget fields save
 immediately and reload only that widget. On Wayland, changing the target
 output requires restarting overlays so their layer surfaces can be recreated on
-the new output; the X11 backend targets the full X screen.
+the new output. On X11 and Windows the overlay is recreated on the selected
+monitor (or the full X screen when XRandR is unavailable).
 
 Useful Studio options:
 
@@ -273,14 +381,18 @@ Valid `--page` names: `overview`, `surfaces`, `channels`, `chat`, `alerts`,
 Every widget has its own `title`, `show_title`, `title_pos` (`above`, `below`,
 `before` or `after` the value/text), `title_align` (aligns title and value for
 above/below; disabled for before/after), `opacity`, `font_size` and `scale`.
-Each is a separate layer-shell surface with its own geometry file and runtime
-state. In edit mode, counters show `-`/`+`, timers show play/pause and reset.
-Media is added here as a widget rather than as a separate overlay process.
+Each is a separate native surface (Wayland layer-shell, X11 ARGB window or
+Windows layered window) with its own geometry file and runtime state. In edit
+mode, counters show `-`/`+`, timers show play/pause and reset. Media is added
+here as a widget rather than as a separate overlay process.
 
 ## Configuration and files
 
-All XDG environment variables (`XDG_CONFIG_HOME`, `XDG_STATE_HOME`,
-`XDG_CACHE_HOME`, `XDG_RUNTIME_DIR`) are respected.
+On Linux all XDG environment variables (`XDG_CONFIG_HOME`, `XDG_STATE_HOME`,
+`XDG_CACHE_HOME`, `XDG_RUNTIME_DIR`) are respected. On Windows the same
+folder layout lives under `%USERPROFILE%\.config`,
+`%USERPROFILE%\.local\state` and `%USERPROFILE%\.cache`; the runtime
+directory is replaced by deterministic loopback TCP ports.
 
 | Path | Purpose |
 | --- | --- |
@@ -311,18 +423,22 @@ Kick realtime┘         │                                                    
 ```
 
 Each overlay is a small native client process from the same
-`live-chat-overlay` binary, selected by mode. They connect to one local Unix
-socket exposed by the broker. Control commands also travel over Unix sockets,
-which keeps the CLI and Studio simple and scriptable. Studio itself performs no
-network access; it launches overlays and sends CLI commands through `bin/`.
+`live-chat-overlay` binary, selected by mode. They connect to one local broker
+socket: Unix-domain sockets on Linux and deterministic loopback TCP ports on
+Windows (FNV-1a of the surface name, shared by `broker.cpp` and `broker.py`).
+Control commands travel over the same local IPC, which keeps the CLI and
+Studio simple and scriptable. Studio itself performs no network access; it
+launches overlays and sends commands through the bundled launcher binaries.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for module boundaries, IPC
 commands, broker lifecycle and protocol details.
 
 ## CLI cheat sheet
 
-Every command is available through wrapper scripts. Run
-`./bin/live-chat-overlay --help` for the full list.
+Every command is available through the wrapper scripts on Linux
+(`./bin/live-chat-overlay`) or through `live-chat-overlay.exe` flags on
+Windows (`--alerts`, `--stats`, `--media`, `--widget ID`). Run
+`live-chat-overlay --help` for the full list.
 
 ```bash
 # Placement and visibility
@@ -385,17 +501,19 @@ Source layout:
 
 ```text
 backend/live_chat_backend/   broker, config, protocol, history, emotes, platforms
-src/overlay/                 overlay executable modules (Wayland + X11 backends)
+src/overlay/                 overlay executable modules (Wayland, X11 and Win32 backends)
+src/overlay/win32.cpp        Windows layered window, edit-mode input, DPI/monitor selection
+src/common/winenv.hpp        runtime environment setup for the Windows package
 src/studio/                  Adwaita Studio modules
 src/obs/                     native OBS source plugin and shared frame-mirror header
 bin/                         source-checkout wrappers and helper scripts
-data/                        desktop entry, AppStream metadata and app icon
-packaging/                   installed launcher template
+data/                        desktop entry, AppStream metadata, app icon and Windows RC
+packaging/                   installed launcher template and Windows packaging scripts
 scripts/                     checks and OBS plugin installer
 tests/                       offline backend regression tests
 docs/                        architecture, install, CLI, configuration, screenshots
 protocols/                   wlr-layer-shell and xdg-shell XML protocols
-research/                    dated competitor/UX research notes
+research/                    dated research and platform-support verification notes
 DESIGN.md                    Studio design contract and review checklist
 CHANGELOG.md                 release history
 NOTICE.md                    third-party / OBS license notice
@@ -437,21 +555,35 @@ See [CHANGELOG.md](CHANGELOG.md) for release history and
   a warning when none is detected. Output selection uses XRandR when available
   (falling back to the full X screen), and scale is read from
   `LIVE_CHAT_OVERLAY_X11_SCALE`, `GDK_SCALE` or `Xft.dpi` (integer 1–4,
-  default 1). The OBS source plugin works with either backend because it reads
+  default 1). The OBS source plugin works with every backend because it reads
   the shared-memory mirror, not the display server.
+- Windows support is implemented as a native Win32 layered-window backend
+  (`src/overlay/win32.cpp`) with loopback-TCP IPC, Win32 named file mappings
+  for OBS and a bundled Python/GTK runtime. The complete Windows package was
+  exercised under Wine + Xvfb (Studio, all overlay modes, edit-mode style
+  toggling, hide/show, shared broker startup, fake-chat rendering, OBS mirror
+  and the Windows OBS plugin DLL against OBS 33.1 API stubs); test on your
+  Windows hardware and report anything that differs.
 - Platform chat access uses public/undocumented web endpoints (YouTube
   InnerTube, Twitch IRC, Kick web realtime). They can change without notice.
 - Studio shows the configured output list from `niri msg outputs` on Wayland;
   other Wayland compositors fall back to the automatic first output. On X11 it
   reads connected outputs from `xrandr --query` when available, otherwise the
-  full X screen is used.
+  full X screen is used. On Windows it enumerates monitors with
+  `EnumDisplayMonitors` and lists device names such as `\\.\DISPLAY1`.
 - Changing the target output requires restarting overlays to recreate their
-  layer surfaces.
+  surfaces (layer-shell surfaces on Wayland; layered windows on Windows).
 - Studio defaults to GTK's Cairo renderer (`GSK_RENDERER=cairo`) to avoid tiny
   white speckle artifacts from the GL renderer on some Wayland/Mesa setups.
   Export a different `GSK_RENDERER` before launching Studio to override it.
-- Alert TTS uses `spd-say`; alert sounds use `pw-play`, `paplay` or `mpv` when
-  available.
+  On Windows it also uses Pango's fontconfig/FreeType Cairo backend for
+  consistent text rendering.
+- Alert TTS uses `spd-say` on Linux and PowerShell `System.Speech` on
+  Windows; alert sounds use `pw-play`, `paplay` or `mpv` on Linux and
+  PowerShell `MediaPlayer` on Windows.
+- On Windows, overlay edit mode and placement use the native layered window
+  mouse events; global keyboard shortcuts are not installed (they remain in the
+  separate `rashix` NixOS configuration for Niri).
 - Clipboard privacy and KDE/Noctalia integration live in the separate
   `rashix` NixOS configuration, not in this repository.
 

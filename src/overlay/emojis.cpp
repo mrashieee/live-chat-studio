@@ -51,7 +51,12 @@ EmoteImage* load_emote_image(const std::string& id)
     fs::path path = emote_cache_dir() / (id + ".png");
     if (fs::exists(path)) {
         GError* err = nullptr;
+#ifdef _WIN32
+        std::string utf8_path = path.string();
+        GdkPixbufAnimation* anim = gdk_pixbuf_animation_new_from_file(utf8_path.c_str(), &err);
+#else
         GdkPixbufAnimation* anim = gdk_pixbuf_animation_new_from_file(path.c_str(), &err);
+#endif
         if (anim) {
             image.anim = anim;
             g_get_current_time(&image.anim_time);
@@ -72,7 +77,11 @@ EmoteImage* load_emote_image(const std::string& id)
         } else {
             if (err)
                 g_error_free(err);
+#ifdef _WIN32
+            cairo_surface_t* surf = cairo_image_surface_create_from_png(utf8_path.c_str());
+#else
             cairo_surface_t* surf = cairo_image_surface_create_from_png(path.c_str());
+#endif
             if (cairo_surface_status(surf) == CAIRO_STATUS_SUCCESS) {
                 image.surface = surf;
                 image.width = cairo_image_surface_get_width(surf);

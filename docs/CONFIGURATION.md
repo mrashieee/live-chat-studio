@@ -6,8 +6,10 @@ writes the full set on the next save.
 
 ## config.conf
 
-Location: `$XDG_CONFIG_HOME/live-chat-overlay/config.conf` (default
-`~/.config/live-chat-overlay/config.conf`).
+Location on Linux: `$XDG_CONFIG_HOME/live-chat-overlay/config.conf` (default
+`~/.config/live-chat-overlay/config.conf`). On Windows:
+`%USERPROFILE%\.config\live-chat-overlay\config.conf`. The same layout applies
+to `widgets.conf` and `*-geometry.conf`.
 
 ### Stream links
 
@@ -16,12 +18,16 @@ Location: `$XDG_CONFIG_HOME/live-chat-overlay/config.conf` (default
 | `youtube_url` | empty | YouTube video URL, `/live` channel URL, handle or channel name |
 | `twitch_url` | empty | Twitch channel URL or channel name |
 | `kick_url` | empty | Kick channel URL or channel slug |
-| `output_name` | empty | Wayland output name (e.g. `eDP-1`) or X11 XRandR output name; empty = primary/first available output. X11 falls back to the full X screen when XRandR or the name is unavailable |
+| `output_name` | empty | Wayland output name (e.g. `eDP-1`), X11 XRandR output name, or Windows monitor device name (e.g. `\\.\DISPLAY1`); empty = primary/first available output. X11 falls back to the full X screen when XRandR or the name is unavailable; Windows falls back to the primary monitor |
 
 Environment overrides (not written to `config.conf`):
 
-- `LIVE_CHAT_OVERLAY_BACKEND=auto|wayland|x11` selects the overlay display backend (default `auto`).
+- `LIVE_CHAT_OVERLAY_BACKEND=auto|wayland|x11` selects the Linux overlay display backend (default `auto`); ignored on Windows, which always uses the Win32 backend.
 - `LIVE_CHAT_OVERLAY_X11_SCALE=1..4` overrides X11 render scale. Otherwise scale comes from `GDK_SCALE`, then `Xft.dpi` (rounded to an integer 1–4), then 1.
+- `LIVE_CHAT_OVERLAY_WIN_SCALE=1..4` overrides Windows render scale. Otherwise scale comes from `GDK_SCALE`, then the monitor DPI rounded to an integer 1–4.
+- `LIVE_CHAT_OVERLAY_PYTHON` overrides the Python executable used for the broker (Windows portable package prefers its bundled `python\python.exe` first).
+- `LIVE_CHAT_OVERLAY_BACKEND_DIR` points Windows at a different `backend/` folder containing `live_chat_backend/broker.py`.
+- `PANGOCAIRO_BACKEND=fc`, `FONTCONFIG_FILE`, `GDK_PIXBUF_MODULE_FILE` and `GSETTINGS_SCHEMA_DIR` are set automatically by the Windows launchers to bundled resources when present.
 
 ### Chat overlay
 
@@ -194,7 +200,10 @@ output pixels. Studio's **Reset positions** removes them and computes defaults.
 
 ## State files
 
-- `counters.conf`: aggregate legacy keys plus per-platform keys prefixed with
+State lives in `$XDG_STATE_HOME/live-chat-overlay` on Linux and
+`%USERPROFILE%\.local\state\live-chat-overlay` on Windows.
+
+- `counters.conf`:  aggregate legacy keys plus per-platform keys prefixed with
   `yt_`, `tw_`, `kk_` (`yt_subs`, `tw_gifts`, `kk_comments`, `yt_likes`, ...).
   Session snapshots use the same prefixed keys in `session.conf`.
 - `session.conf`: `active` plus the same counter keys for the current session.

@@ -2,43 +2,18 @@ project('live-chat-overlay', ['cpp', 'c'],
   version : '0.4.0',
   default_options : ['cpp_std=c++20', 'warning_level=2'])
 
-wayland_client = dependency('wayland-client')
 cairo = dependency('cairo')
 pangocairo = dependency('pangocairo')
 glib = dependency('glib-2.0')
-evdev = dependency('libevdev')
 gdk_pixbuf = dependency('gdk-pixbuf-2.0')
 
-wayland_scanner = find_program('wayland-scanner')
-
-protocol_xml = files('protocols/wlr-layer-shell-unstable-v1.xml')
-layer_shell_header = custom_target('wlr-layer-shell-client-header',
-  input : protocol_xml,
-  output : 'wlr-layer-shell-unstable-v1-client-protocol.h',
-  command : [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'])
-
-layer_shell_code = custom_target('wlr-layer-shell-protocol-code',
-  input : protocol_xml,
-  output : 'wlr-layer-shell-unstable-v1-protocol.c',
-  command : [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
-
-xdg_shell_xml = files('protocols/xdg-shell.xml')
-xdg_shell_header = custom_target('xdg-shell-client-header',
-  input : xdg_shell_xml,
-  output : 'xdg-shell-client-protocol.h',
-  command : [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'])
-
-xdg_shell_code = custom_target('xdg-shell-protocol-code',
-  input : xdg_shell_xml,
-  output : 'xdg-shell-protocol.c',
-  command : [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
+is_windows = host_machine.system() == 'windows'
 
 overlay_sources = [
   'src/overlay/main.cpp',
   'src/overlay/config.cpp',
   'src/overlay/storage.cpp',
   'src/overlay/broker.cpp',
-  'src/overlay/wayland.cpp',
   'src/overlay/render.cpp',
   'src/overlay/chat.cpp',
   'src/overlay/emojis.cpp',
@@ -47,25 +22,61 @@ overlay_sources = [
   'src/overlay/media.cpp',
   'src/overlay/widgets.cpp',
   'src/overlay/obs_mirror.cpp',
-  'src/overlay/x11.cpp',
 ]
 
-x11 = dependency('x11', required : false)
-xfixes = dependency('xfixes', required : false)
-xrandr = dependency('xrandr', required : false)
-overlay_deps = [wayland_client, cairo, pangocairo, glib, evdev, gdk_pixbuf]
-overlay_cpp_args = []
-if x11.found() and xfixes.found()
-  overlay_deps += [x11, xfixes]
-  overlay_cpp_args += ['-DHAVE_X11']
-  if xrandr.found()
-    overlay_deps += xrandr
-    overlay_cpp_args += ['-DHAVE_XRANDR']
+if is_windows
+  overlay_sources += ['src/overlay/win32.cpp']
+  overlay_deps = [cairo, pangocairo, glib, gdk_pixbuf]
+  overlay_cpp_args = ['-DWIN32_LEAN_AND_MEAN', '-DNOMINMAX']
+  overlay_deps += declare_dependency(link_args : ['-lws2_32', '-lgdi32', '-luser32'])
+  overlay_extra_sources = []
+else
+  wayland_client = dependency('wayland-client')
+  evdev = dependency('libevdev')
+  wayland_scanner = find_program('wayland-scanner')
+
+  protocol_xml = files('protocols/wlr-layer-shell-unstable-v1.xml')
+  layer_shell_header = custom_target('wlr-layer-shell-client-header',
+    input : protocol_xml,
+    output : 'wlr-layer-shell-unstable-v1-client-protocol.h',
+    command : [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'])
+
+  layer_shell_code = custom_target('wlr-layer-shell-protocol-code',
+    input : protocol_xml,
+    output : 'wlr-layer-shell-unstable-v1-protocol.c',
+    command : [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
+
+  xdg_shell_xml = files('protocols/xdg-shell.xml')
+  xdg_shell_header = custom_target('xdg-shell-client-header',
+    input : xdg_shell_xml,
+    output : 'xdg-shell-client-protocol.h',
+    command : [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'])
+
+  xdg_shell_code = custom_target('xdg-shell-protocol-code',
+    input : xdg_shell_xml,
+    output : 'xdg-shell-protocol.c',
+    command : [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
+
+  overlay_sources += ['src/overlay/wayland.cpp', 'src/overlay/x11.cpp']
+
+  x11 = dependency('x11', required : false)
+  xfixes = dependency('xfixes', required : false)
+  xrandr = dependency('xrandr', required : false)
+  overlay_deps = [wayland_client, cairo, pangocairo, glib, evdev, gdk_pixbuf]
+  overlay_cpp_args = []
+  if x11.found() and xfixes.found()
+    overlay_deps += [x11, xfixes]
+    overlay_cpp_args += ['-DHAVE_X11']
+    if xrandr.found()
+      overlay_deps += xrandr
+      overlay_cpp_args += ['-DHAVE_XRANDR']
+    endif
   endif
+  overlay_extra_sources = [layer_shell_header, layer_shell_code, xdg_shell_header, xdg_shell_code]
 endif
 
 executable('live-chat-overlay-bin',
-  overlay_sources + [layer_shell_header, layer_shell_code, xdg_shell_header, xdg_shell_code],
+  overlay_sources + overlay_extra_sources,
   include_directories : include_directories('src/overlay', '.'),
   dependencies : overlay_deps,
   cpp_args : overlay_cpp_args,
@@ -93,6 +104,11 @@ studio_sources = [
   'src/studio/widgets.cpp',
   'src/studio/window.cpp',
 ]
+if is_windows
+  studio_sources += import('windows').compile_resources(
+    'data/windows/studio.rc',
+    include_directories : include_directories('.'))
+endif
 
 executable('live-chat-studio-bin',
   studio_sources,
@@ -100,6 +116,7 @@ executable('live-chat-studio-bin',
   dependencies : [gtk4, libadwaita, gsettings_desktop, glib],
   c_args : studio_c_args,
   cpp_args : studio_c_args,
+  win_subsystem : is_windows ? 'windows' : 'console',
   install : true,
   install_dir : join_paths(get_option('libexecdir'), 'live-chat-overlay'))
 

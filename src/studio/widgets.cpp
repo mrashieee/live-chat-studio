@@ -144,7 +144,7 @@ void persist_widget_defs()
 static void reload_widget_process(const std::string& id)
 {
     std::string out;
-    run_cmd({project_root() + "/bin/live-chat-widget", id, "reload-widget"}, &out);
+    run_cmd(tool_args("live-chat-widget", {id, "reload-widget"}), &out);
 }
 
 // Title alignment only applies to Above/Below positions. For Before/After the
@@ -213,7 +213,7 @@ static void connect_widget_signals(WidgetUi* ui)
 static void on_widget_remove(WidgetUi* ui)
 {
     std::string out;
-    run_cmd({project_root() + "/bin/live-chat-widget", ui->def.id, "quit"}, &out);
+    run_cmd(tool_args("live-chat-widget", {ui->def.id, "quit"}), &out);
     ui->removed = true;
     persist_widget_defs();
     cleanup_widget_files(ui->def.id);
@@ -240,7 +240,7 @@ void on_widget_button(GtkButton* button, gpointer data)
     }
     persist_widget_defs();
     std::string out;
-    int rc = run_cmd({project_root() + "/bin/live-chat-widget", ui->def.id, action}, &out);
+    int rc = run_cmd(tool_args("live-chat-widget", {ui->def.id, action}), &out);
     if (rc == 0)
         set_status(std::string(ui->def.id) + ": " + action);
     else

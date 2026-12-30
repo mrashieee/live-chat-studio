@@ -1,6 +1,9 @@
 # CLI reference
 
-Run `./bin/live-chat-overlay --help` for the built-in summary. Wrapper scripts
+Run `./bin/live-chat-overlay --help` (Linux) or
+`live-chat-overlay.exe --help` (Windows) for the built-in summary. On Windows
+there is one `live-chat-overlay.exe`; pass the mode flags `--alerts`,
+`--stats`, `--media` or `--widget ID` before the command. Linux wrapper scripts
 select the mode for you:
 
 | Wrapper | Equivalent |
@@ -13,6 +16,19 @@ select the mode for you:
 | `bin/live-chat-studio` | Studio GUI (`--page overview\|surfaces\|channels\|chat\|alerts\|stats\|widgets\|data`, `--history alerts` opens a history window directly) |
 | `bin/live-chat-broker` | Shared broker (`--config PATH`, `--reload`, `--quit`) |
 | `bin/live-chat-widget-slot SLOT [reset|toggle|edit]` | Act on the Nth widget in `widgets.conf` |
+
+Linux IPC uses Unix-domain sockets under `$XDG_RUNTIME_DIR` (falling back to
+`/tmp`). Windows uses deterministic loopback TCP ports
+`23000 + FNV1a(name) % 12000` on `127.0.0.1`; the protocol (one short command
+per connection) and all commands below are identical. Both shells work the
+same way; in PowerShell quote arguments normally and use `.exe`:
+
+```powershell
+.\live-chat-overlay.exe --alerts alert-test superchat
+.\live-chat-overlay.exe --stats reset-counters
+.\live-chat-overlay.exe --widget counter-1 increment
+.\live-chat-overlay.exe broker-status
+```
 
 ## Overlay and geometry
 

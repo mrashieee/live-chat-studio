@@ -2,6 +2,66 @@
 
 #include "../obs/obs_shm.h"
 
+#ifdef _WIN32
+static HANDLE g_mirror_mapping = nullptr;
+static void* g_mirror_map = nullptr;
+static LiveChatObsShmHeader* g_mirror_hdr = nullptr;
+static std::wstring g_mirror_name;
+
+static std::string obs_surface_slug()
+{
+    if (widget_mode)
+        return "widget-" + widget_id;
+    if (alerts_mode)
+        return "alerts";
+    if (stats_mode)
+        return "stats";
+    if (media_mode)
+        return "media";
+    return "chat";
+}
+
+bool setup_obs_mirror()
+{
+    g_mirror_name = live_chat_obs_shm_name(obs_surface_slug());
+    size_t size = live_chat_obs_shm_size();
+    g_mirror_mapping = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE,
+                                          0, static_cast<DWORD>(size), g_mirror_name.c_str());
+    if (!g_mirror_mapping) {
+        std::fprintf(stderr, "[%s] could not create OBS shared memory mapping\n", mode_tag());
+        return false;
+    }
+    g_mirror_map = MapViewOfFile(g_mirror_mapping, FILE_MAP_ALL_ACCESS, 0, 0, size);
+    if (!g_mirror_map) {
+        std::fprintf(stderr, "[%s] could not map OBS shared memory\n", mode_tag());
+        CloseHandle(g_mirror_mapping);
+        g_mirror_mapping = nullptr;
+        return false;
+    }
+    auto* hdr = static_cast<LiveChatObsShmHeader*>(g_mirror_map);
+    std::memset(hdr, 0, sizeof(*hdr));
+    hdr->magic = LIVE_CHAT_OBS_SHM_MAGIC;
+    hdr->version = LIVE_CHAT_OBS_SHM_VERSION;
+    hdr->reserved[0] = static_cast<uint32_t>(GetCurrentProcessId());
+    __atomic_store_n(&hdr->seq, 0u, __ATOMIC_RELEASE);
+    g_mirror_hdr = hdr;
+    return true;
+}
+
+void teardown_obs_mirror()
+{
+    if (g_mirror_map) {
+        UnmapViewOfFile(g_mirror_map);
+        g_mirror_map = nullptr;
+    }
+    g_mirror_hdr = nullptr;
+    if (g_mirror_mapping) {
+        CloseHandle(g_mirror_mapping);
+        g_mirror_mapping = nullptr;
+    }
+    g_mirror_name.clear();
+}
+#else
 #include <sys/stat.h>
 
 static int g_mirror_fd = -1;
@@ -63,6 +123,24 @@ bool setup_obs_mirror()
     return true;
 }
 
+void teardown_obs_mirror()
+{
+    if (g_mirror_map) {
+        ::munmap(g_mirror_map, live_chat_obs_shm_size());
+        g_mirror_map = nullptr;
+    }
+    g_mirror_hdr = nullptr;
+    if (g_mirror_fd >= 0) {
+        ::close(g_mirror_fd);
+        g_mirror_fd = -1;
+    }
+    if (!g_mirror_path.empty()) {
+        ::unlink(g_mirror_path.c_str());
+        g_mirror_path.clear();
+    }
+}
+#endif
+
 void publish_obs_mirror(const void* pixels, int width, int height, int stride)
 {
     if (!g_mirror_hdr || !pixels || width <= 0 || height <= 0 || stride <= 0)
@@ -89,21 +167,4 @@ void publish_obs_mirror(const void* pixels, int width, int height, int stride)
     hdr->updated_ns = static_cast<uint64_t>(
         std::chrono::duration_cast<std::chrono::nanoseconds>(now).count());
     __atomic_store_n(&hdr->seq, seq + 2u, __ATOMIC_RELEASE);
-}
-
-void teardown_obs_mirror()
-{
-    if (g_mirror_map) {
-        ::munmap(g_mirror_map, live_chat_obs_shm_size());
-        g_mirror_map = nullptr;
-    }
-    g_mirror_hdr = nullptr;
-    if (g_mirror_fd >= 0) {
-        ::close(g_mirror_fd);
-        g_mirror_fd = -1;
-    }
-    if (!g_mirror_path.empty()) {
-        ::unlink(g_mirror_path.c_str());
-        g_mirror_path.clear();
-    }
 }

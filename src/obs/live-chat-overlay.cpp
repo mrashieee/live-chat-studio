@@ -5,12 +5,14 @@
 
 #include "obs_shm.h"
 
+#ifndef _WIN32
 #include <sys/stat.h>
 #include <sys/mman.h>
 #include <fcntl.h>
 #include <signal.h>
 #include <unistd.h>
 #include <cerrno>
+#endif
 
 #include <chrono>
 #include <cstdint>
@@ -27,12 +29,16 @@ struct LiveChatObsSource {
 
     std::string mode = "chat";
     std::string widget_id = "counter-1";
+#ifdef _WIN32
+    std::wstring wpath;
+    HANDLE mapping = nullptr;
+#else
     std::string path;
-
     int fd = -1;
-    void* map = nullptr;
     dev_t dev = 0;
     ino_t ino = 0;
+#endif
+    void* map = nullptr;
     uint32_t last_seq = 0;
 
     uint32_t width = 400;
@@ -59,6 +65,15 @@ struct LiveChatObsSource {
         close_mapping_locked();
     }
 
+#ifdef _WIN32
+    static std::wstring surface_path(const std::string& m, const std::string& wid)
+    {
+        std::string surface = m.empty() ? "chat" : m;
+        if (surface == "widget")
+            surface = "widget-" + (wid.empty() ? std::string("counter-1") : wid);
+        return live_chat_obs_shm_name(surface);
+    }
+#else
     static std::string surface_path(const std::string& m, const std::string& wid)
     {
         std::string surface = m.empty() ? "chat" : m;
@@ -66,9 +81,20 @@ struct LiveChatObsSource {
             surface = "widget-" + (wid.empty() ? std::string("counter-1") : wid);
         return live_chat_obs_shm_path(surface);
     }
+#endif
 
     void close_mapping_locked()
     {
+#ifdef _WIN32
+        if (map) {
+            UnmapViewOfFile(map);
+            map = nullptr;
+        }
+        if (mapping) {
+            CloseHandle(mapping);
+            mapping = nullptr;
+        }
+#else
         if (map) {
             munmap(map, live_chat_obs_shm_size());
             map = nullptr;
@@ -79,6 +105,7 @@ struct LiveChatObsSource {
         }
         dev = 0;
         ino = 0;
+#endif
         last_seq = 0;
         frame_pending = false;
         needs_texture_reset = true;
@@ -90,9 +117,19 @@ struct LiveChatObsSource {
         const char* wid_v = obs_data_get_string(settings, "widget_id");
         std::string new_mode = (mode_v && *mode_v) ? mode_v : "chat";
         std::string new_wid = (wid_v && *wid_v) ? wid_v : "counter-1";
+#ifdef _WIN32
+        std::wstring new_path = surface_path(new_mode, new_wid);
+        bool changed = new_path != wpath;
+#else
         std::string new_path = surface_path(new_mode, new_wid);
-        if (new_path != path || new_mode != mode || new_wid != widget_id) {
+        bool changed = new_path != path;
+#endif
+        if (changed || new_mode != mode || new_wid != widget_id) {
+#ifdef _WIN32
+            wpath = new_path;
+#else
             path = new_path;
+#endif
             mode = new_mode;
             widget_id = new_wid;
             close_mapping_locked();
@@ -110,6 +147,40 @@ struct LiveChatObsSource {
             return;
         last_stat = now;
 
+#ifdef _WIN32
+        if (map) {
+            if (overlay_process_alive_locked())
+                return;
+            close_mapping_locked();
+        }
+        HANDLE h = OpenFileMappingW(FILE_MAP_READ, FALSE, wpath.c_str());
+        if (!h) {
+            if (!logged_waiting) {
+                blog(LOG_INFO,
+                     "[live-chat-overlay] waiting for overlay mirror %ls "
+                     "(start the overlays in Live Chat Studio)",
+                     wpath.c_str());
+                logged_waiting = true;
+            }
+            return;
+        }
+        void* new_map = MapViewOfFile(h, FILE_MAP_READ, 0, 0, live_chat_obs_shm_size());
+        if (!new_map) {
+            CloseHandle(h);
+            return;
+        }
+        auto* hdr = static_cast<const LiveChatObsShmHeader*>(new_map);
+        if (hdr->magic != LIVE_CHAT_OBS_SHM_MAGIC || hdr->version != LIVE_CHAT_OBS_SHM_VERSION) {
+            UnmapViewOfFile(new_map);
+            CloseHandle(h);
+            return;
+        }
+        mapping = h;
+        map = new_map;
+        last_seq = 0;
+        logged_waiting = false;
+        blog(LOG_INFO, "[live-chat-overlay] connected to %ls", wpath.c_str());
+#else
         struct stat st {};
         if (::stat(path.c_str(), &st) != 0) {
             if (map || fd >= 0)
@@ -154,6 +225,7 @@ struct LiveChatObsSource {
         last_seq = 0;
         logged_waiting = false;
         blog(LOG_INFO, "[live-chat-overlay] connected to %s", path.c_str());
+#endif
     }
 
     bool overlay_process_alive_locked()
@@ -161,12 +233,25 @@ struct LiveChatObsSource {
         if (!map)
             return false;
         auto* hdr = static_cast<const LiveChatObsShmHeader*>(map);
+#ifdef _WIN32
+        DWORD owner = static_cast<DWORD>(hdr->reserved[0]);
+        if (owner == 0)
+            return true;
+        HANDLE proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, owner);
+        if (!proc)
+            return GetLastError() == ERROR_ACCESS_DENIED;
+        DWORD code = 0;
+        bool alive = GetExitCodeProcess(proc, &code) && code == STILL_ACTIVE;
+        CloseHandle(proc);
+        return alive;
+#else
         pid_t owner = static_cast<pid_t>(hdr->reserved[0]);
         if (owner <= 0)
             return true;
         if (::kill(owner, 0) == 0)
             return true;
         return errno == EPERM;
+#endif
     }
 
     void read_frame_locked()

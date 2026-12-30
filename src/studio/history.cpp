@@ -132,7 +132,11 @@ std::string format_history_entry(const HistoryEntry& e)
     char ts[40] = "";
     time_t t = static_cast<time_t>(e.timestamp);
     struct tm tmv{};
+#ifdef _WIN32
+    if (localtime_s(&tmv, &t) == 0)
+#else
     if (localtime_r(&t, &tmv))
+#endif
         std::strftime(ts, sizeof(ts), "%m-%d %H:%M:%S", &tmv);
     std::string platform = e.platform == "yt" ? "YouTube"
                            : e.platform == "tw" ? "Twitch"

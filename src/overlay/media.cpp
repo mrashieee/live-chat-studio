@@ -1,11 +1,10 @@
 #include "overlay.hpp"
+#include "../common/winproc.hpp"
 
 std::string expand_home_path(std::string p)
 {
     if (!p.empty() && p[0] == '~') {
-        const char* home = std::getenv("HOME");
-        if (home)
-            p = std::string(home) + p.substr(1);
+        p = home_dir().string() + p.substr(1);
     }
     return p;
 }
@@ -39,6 +38,17 @@ std::string resolve_media_spec(const std::string& spec)
             return out.string();
         fs::path tmp = out;
         tmp += ".tmp";
+#ifdef _WIN32
+        std::vector<std::string> args = {
+            "curl", "-fsSL", "--max-time", "30", "-o", tmp.string(), s};
+        if (win_run_command(args, nullptr) == 0) {
+            fs::rename(tmp, out, ec);
+            return out.string();
+        }
+        fs::remove(tmp, ec);
+        std::fprintf(stderr, "[media] failed to download %s\n", s.c_str());
+        return "";
+#else
         pid_t pid = fork();
         if (pid == 0) {
             execlp("curl", "curl", "-fsSL", "--max-time", "30", "-o",
@@ -57,6 +67,7 @@ std::string resolve_media_spec(const std::string& spec)
             return "";
         }
         return "";
+#endif
     }
     return expand_home_path(s);
 }
