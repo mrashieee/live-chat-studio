@@ -88,10 +88,14 @@ Platform-support posters ([Wayland + X11 + OBS](media/promo/platforms-16x9.png) 
   session.
 - **Overlay Maker widgets**: counter, stopwatch, static text, image/GIF
   (Media), countdown, clock, goal progress, recent-event ticker and
-  **picture-in-picture** live capture (window/region on Windows, X11 and
-  Wayland `wlr-screencopy`) with content opacity, pause/reload controls and
-  privacy. Every widget is its own independent native surface with saved
-  position, state and per-widget **layer** (overlay/top/bottom/background).
+  **picture-in-picture** media with video playback and live window/region
+  capture (Windows, X11 and Wayland `wlr-screencopy`). PiP includes content
+  opacity, cover/contain fit, optional video looping, YouTube-style edit-mode
+  controls (play/pause, −10s/+10s skip, draggable seek timeline), video
+  aspect-ratio lock and corner-aware resize. Every widget is its own
+  independent native surface with saved position, state, per-widget
+  **layer** (overlay/top/bottom/background), **privacy** and
+  **display/monitor override**.
 - **Live Chat Studio**: a sidebar control room with an Overview dashboard,
   Surfaces, Channels, Chat style, Alerts, Statistics, Widgets and History &
   files pages. Apply styles live without reconnecting chat; the header master
@@ -171,6 +175,8 @@ Platform-support posters ([Wayland + X11 + OBS](media/promo/platforms-16x9.png) 
 - Optional runtime tools, used only when the related feature is enabled:
   - OBS Studio (33+) — optional; only needed for the native OBS source plugin
   - `curl` — downloading URL media for alert images and Media widgets
+  - `ffmpeg` + `ffprobe` — video playback in picture-in-picture widgets
+    (`video:/path/or/url`); capture sources do not need them
   - `pw-play`, `paplay` or `mpv` — alert sounds
   - `spd-say` — spoken alerts (TTS)
   - Output discovery uses GDK monitor connectors on Wayland and X11; `niri
@@ -412,7 +418,7 @@ Valid `--page` names: `overview`, `surfaces`, `channels`, `chat`, `alerts`,
 | `clock` | Live local time and date | none |
 | `goal` | Dynamic progress bar (`current / target`) for Subs, Gifts, Raids, Super Chat, Likes or Chats | `counter_source`, `goal` |
 | `ticker` | Latest history lines | `counter_source` = `comments` or `alerts` |
-| `pip` | Translucent picture-in-picture video/window capture with media controls and privacy | `pip_source`, `pip_opacity`, `pip_fit` |
+| `pip` | Translucent picture-in-picture video playback or window/region capture with media controls, looping, aspect lock and privacy | `pip_source`, `pip_opacity`, `pip_fit`, `pip_loop` |
 
 Every widget has its own `title`, `show_title`, `title_pos` (`above`, `below`,
 `before` or `after` the value/text), `title_align` (aligns title and value for
@@ -421,20 +427,24 @@ above/below; disabled for before/after), `opacity`, `font_size`, `scale`,
 global Channels display). Each is a separate native surface (Wayland layer-shell,
 X11 ARGB window or Windows layered window) with its own geometry file and
 runtime state. In edit mode, counters show `-`/`+`, timers show play/pause and
-reset, and picture-in-picture widgets show pause/resume and privacy buttons.
-Media is added here as a widget rather than as a separate overlay process.
+reset, and picture-in-picture widgets show a media bar with play/pause,
+−10s/+10s skip, a draggable seek timeline and time labels plus privacy and
+aspect-locked corner resizing. Media is added here as a widget rather than as
+a separate overlay process.
 
 **Picture-in-picture (`pip`) capture sources**
 
 - `video:/path/to/video.mp4` or `video:https://...` — play a local or URL
-  video directly in the widget (requires `ffmpeg` and `ffprobe` on `PATH`;
-  local files loop by default — turn off **Loop video** in the widget settings or run `live-chat-widget ID toggle-pip-loop`; playback is video-only/silent). In edit mode the widget
-  shows a YouTube-style control bar: play/pause, skip -10s/+10s, current and
-  total time, and a draggable timeline to seek/reverse; Reload restarts from
-  the start. The widget locks to the video aspect ratio when loaded and while
-  resizing. Right-drag resize detects the corner you pull (top-left, top-right,
-  bottom-left or bottom-right) and keeps the opposite corner fixed for every
-  widget.
+  video directly in the widget (requires `ffmpeg` and `ffprobe` on `PATH`).
+  Local files loop by default; turn off **Loop video** in Studio or run
+  `live-chat-widget ID toggle-pip-loop` to stop at the end and replay on Play.
+  Playback is video-only/silent. In edit mode the widget shows a
+  YouTube-style control bar: play/pause, −10s/+10s skip, current/total time,
+  and a draggable seek timeline; Reload restarts from the start. The widget
+  locks to the video aspect ratio when loaded and while resizing. Right-drag
+  resize detects the corner you pull (top-left, top-right, bottom-left or
+  bottom-right), keeps the opposite corner fixed and preserves the video
+  aspect ratio on Wayland, X11 and Windows.
 - `window:Discord` — capture a window whose title contains `Discord`
   (Windows `PrintWindow` with screen fallback; X11 `XComposite` when available,
   otherwise window/screen capture; on Wayland this is best-effort for XWayland
@@ -597,6 +607,7 @@ Source layout:
 backend/live_chat_backend/   broker, config, protocol, history, emotes, platforms
 src/overlay/                 overlay executable modules (Wayland, X11 and Win32 backends)
 src/overlay/win32.cpp        Windows layered window, edit-mode input, DPI/monitor selection
+src/overlay/pip.cpp          picture-in-picture video/capture, media controls, aspect lock
 src/common/winenv.hpp        runtime environment setup for the Windows package
 src/studio/                  Adwaita Studio modules
 src/obs/                     native OBS source plugin and shared frame-mirror header
@@ -606,7 +617,7 @@ packaging/                   installed launcher template and Windows packaging s
 scripts/                     checks and OBS plugin installer
 tests/                       offline backend regression tests
 docs/                        architecture, install, CLI, configuration, screenshots
-protocols/                   wlr-layer-shell and xdg-shell XML protocols
+protocols/                   wlr-layer-shell, xdg-shell, wlr-screencopy and relative-pointer XML
 research/                    dated research and platform-support verification notes
 DESIGN.md                    Studio design contract and review checklist
 CHANGELOG.md                 release history
@@ -667,6 +678,16 @@ See [CHANGELOG.md](CHANGELOG.md) for release history and
   names such as `\\.\DISPLAY1`.
 - Changing the target output requires restarting overlays to recreate their
   surfaces (layer-shell surfaces on Wayland; layered windows on Windows).
+  Each widget can override the global display in **Widgets → Display**; that
+  restarts just that widget on the chosen monitor.
+- PiP `video:` playback requires `ffmpeg` and `ffprobe` on `PATH` and is
+  video-only (audio is not routed into the overlay). Wayland `region:` capture
+  reflects what is visible on the selected output with `wlr-screencopy`; it
+  cannot capture a hidden window. Window capture (`window:Title`) is native on
+  Windows and X11, and best-effort for XWayland windows on Wayland.
+- Per-widget privacy clears the widget from the OBS source mirror; Windows also
+  excludes private widgets from screen capture with `WDA_EXCLUDEFROMCAPTURE`.
+  Linux desktop screen-capture exclusion is not standardized.
 - Studio defaults to GTK's Cairo renderer (`GSK_RENDERER=cairo`) to avoid tiny
   white speckle artifacts from the GL renderer on some Wayland/Mesa setups.
   Export a different `GSK_RENDERER` before launching Studio to override it.
