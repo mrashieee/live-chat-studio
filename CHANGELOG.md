@@ -11,10 +11,13 @@ use [Semantic Versioning](https://semver.org/).
 - X11 display backend for the overlay binary: 32-bit ARGB override-redirect
   window, XFixes click-through input shaping, edit-mode move/resize/opacity and
   widget controls, hide/show via window mapping, and the same OBS frame mirror.
-  Selected automatically on X11 sessions or with
+  XRandR output selection (optional, fallback to full X screen), X11 render
+  scale from `LIVE_CHAT_OVERLAY_X11_SCALE` / `GDK_SCALE` / `Xft.dpi`
+  (integer 1–4) and a startup warning when no X compositing manager owns
+  `_NET_WM_CM_S<screen>`. Selected automatically on X11 sessions or with
   `LIVE_CHAT_OVERLAY_BACKEND=x11`; Wayland layer-shell remains the default on
   Wayland sessions. Meson enables X11 when `x11`/`xfixes` pkg-config modules
-  are found.
+  are found, and adds XRandR when `xrandr` is present.
 - Promo film (30 s 16:9 and 9:16 cuts, original soundbed, posters and loop GIF)
   embedded in the README from `media/promo/`.
 - Platform-support research note covering Windows feasibility and the X11 port
@@ -22,10 +25,11 @@ use [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- Studio and overlay help text refer to the display backend generically
-  (Wayland layer-shell or X11 window); X11 uses the full X screen and scale 1.
-- Packaging recipes and Nix flake now include `libX11` and `libXfixes`
-  dependencies.
+- Studio output selection reads X11 XRandR outputs via `xrandr --query` when
+  `niri msg outputs` is unavailable; help/UI text refers to the display backend
+  generically (Wayland layer-shell or X11 window).
+- Packaging recipes and Nix flake now include `libX11`, `libXfixes` and
+  `libXrandr` dependencies.
 
 ## [0.4.0] - 2026-12-29
 

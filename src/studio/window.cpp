@@ -581,8 +581,8 @@ static AdwPreferencesPage* build_channels_page(const std::map<std::string, std::
     AdwActionRow* output_row = ADW_ACTION_ROW(adw_action_row_new());
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(output_row), "Target output / monitor");
     adw_action_row_set_subtitle(output_row,
-        "On Wayland, target output and HiDPI scale follow this output. On X11 overlays use the full X screen. Restart overlays after changing it.");
-    adw_action_row_set_subtitle_lines(output_row, 2);
+        "Target output and scale are read at overlay start. X11 uses XRandR output geometry and scale from Xft.dpi / GDK_SCALE; Wayland uses output scale. Restart overlays after changing it.");
+    adw_action_row_set_subtitle_lines(output_row, 3);
     GtkWidget* dd = gtk_drop_down_new_from_strings(items.data());
     gtk_drop_down_set_selected(GTK_DROP_DOWN(dd), selected);
     gtk_widget_set_valign(dd, GTK_ALIGN_CENTER);

@@ -69,8 +69,9 @@ Platform-support ad (Wayland + X11 + OBS):
   telemetry, local-only IPC over Unix sockets. State stays in XDG directories.
 - **Native desktop placement**: click-through by default on both Wayland and
   X11. Edit mode supports left-drag move, right-drag resize, opacity +/- and a
-  close button. Wayland supports multi-output selection and HiDPI scaling; X11
-  uses a 32-bit ARGB override-redirect window on the X screen.
+  close button. Wayland uses layer-shell for multi-output and HiDPI scaling;
+  X11 uses a 32-bit ARGB override-redirect window with XRandR output selection
+  and Xft.dpi / GDK_SCALE-aware rendering.
 - **Readable over anything**: a small black glyph outline on overlay text keeps
   white/colored text legible on white or busy backgrounds at low opacity.
 
@@ -97,8 +98,10 @@ Platform-support ad (Wayland + X11 + OBS):
   `LIVE_CHAT_OVERLAY_BACKEND=wayland` or `x11` if needed.
 - Build tools and libraries for your distribution, or [Nix](https://nixos.org/)
   with flakes enabled. Distro package lists and install steps are in
-  [docs/INSTALL.md](docs/INSTALL.md). X11 support additionally needs
-  `libX11` and `libXfixes`; Meson builds the X11 backend when they are found.
+  [docs/INSTALL.md](docs/INSTALL.md). X11 support needs `libX11` and
+  `libXfixes`, plus `libXrandr` for multi-monitor output selection; Meson
+  builds the X11 backend when X11 + XFixes are found and enables XRandR when
+  available.
 - Windows is not supported in this release; see the
   [Windows feasibility roadmap](research/2026-12-30-platform-support-windows-x11.md).
 - Python 3 with `requests` and `websockets` for the broker (bundled/wrapped by
@@ -430,15 +433,18 @@ See [CHANGELOG.md](CHANGELOG.md) for release history and
 - On Wayland, `wlr-layer-shell` is required. GNOME/Mutter and KDE Plasma do not
   implement it directly; use a compatible compositor, nested session, or an X11
   session/XWayland with the X11 backend.
-- On X11, transparent overlays require a compositing manager, output scale is
-  1 and the overlay spans the full X screen; Wayland output selection and HiDPI
-  scaling do not apply. The OBS source plugin works with either backend because
-  it reads the shared-memory mirror, not the display server.
+- On X11, transparent overlays require a compositing manager; the overlay logs
+  a warning when none is detected. Output selection uses XRandR when available
+  (falling back to the full X screen), and scale is read from
+  `LIVE_CHAT_OVERLAY_X11_SCALE`, `GDK_SCALE` or `Xft.dpi` (integer 1–4,
+  default 1). The OBS source plugin works with either backend because it reads
+  the shared-memory mirror, not the display server.
 - Platform chat access uses public/undocumented web endpoints (YouTube
   InnerTube, Twitch IRC, Kick web realtime). They can change without notice.
-- Studio shows the configured output list from `niri msg outputs`; on other
-  Wayland compositors the automatic first-output option is still available, and
-  X11 targets the full X screen.
+- Studio shows the configured output list from `niri msg outputs` on Wayland;
+  other Wayland compositors fall back to the automatic first output. On X11 it
+  reads connected outputs from `xrandr --query` when available, otherwise the
+  full X screen is used.
 - Changing the target output requires restarting overlays to recreate their
   layer surfaces.
 - Studio defaults to GTK's Cairo renderer (`GSK_RENDERER=cairo`) to avoid tiny

@@ -2,11 +2,20 @@
 
 #ifdef HAVE_X11
 
+// <X11/Xdefs.h> declares a global typedef named "pointer", which conflicts
+// with the overlay's wl_pointer variable in overlay.hpp. Rename it while the
+// X11 headers are parsed.
+#define pointer x11_void_pointer
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 #include <X11/Xatom.h>
+#include <X11/Xresource.h>
 #include <X11/extensions/Xfixes.h>
 #include <X11/extensions/shape.h>
+#ifdef HAVE_XRANDR
+#include <X11/extensions/Xrandr.h>
+#endif
+#undef pointer
 
 // X11 headers define None as a macro; the overlay's DragMode enum already has
 // a None enumerator. Use literal 0 for Xlib's None inside this file.
@@ -29,6 +38,129 @@ int g_img_h = 0;
 XserverRegion g_empty_region = 0;
 bool g_mapped = false;
 bool g_grab = false;
+int g_out_x = 0;
+int g_out_y = 0;
+int g_scale = 1;
+
+int parse_x11_scale(Display* dpy)
+{
+    auto parse_env = [](const char* name) -> int {
+        const char* v = std::getenv(name);
+        if (!v || !*v)
+            return 0;
+        char* end = nullptr;
+        long n = std::strtol(v, &end, 10);
+        if (end == v || *end != '\0')
+            return 0;
+        return static_cast<int>(std::clamp<long>(n, 1, 4));
+    };
+    if (int s = parse_env("LIVE_CHAT_OVERLAY_X11_SCALE"))
+        return s;
+    if (int s = parse_env("GDK_SCALE"))
+        return s;
+    char* res = XResourceManagerString(dpy);
+    if (res && *res) {
+        XrmDatabase db = XrmGetStringDatabase(res);
+        if (db) {
+            char* type = nullptr;
+            XrmValue value{};
+            int scale = 0;
+            if (XrmGetResource(db, "Xft.dpi", "Xft.Dpi", &type, &value) && value.addr) {
+                double dpi = std::atof(value.addr);
+                if (dpi > 0.0)
+                    scale = static_cast<int>(std::clamp<long>(std::lround(dpi / 96.0), 1, 4));
+            }
+            XrmDestroyDatabase(db);
+            if (scale > 0)
+                return scale;
+        }
+    }
+    return 1;
+}
+
+bool has_x11_compositor(Display* dpy, int screen)
+{
+    char sel[64];
+    std::snprintf(sel, sizeof(sel), "_NET_WM_CM_S%d", screen);
+    Atom atom = XInternAtom(dpy, sel, True);
+    if (atom == 0)
+        return false;
+    return XGetSelectionOwner(dpy, atom) != 0;
+}
+
+struct OutputRect {
+    int x = 0;
+    int y = 0;
+    int w = 0;
+    int h = 0;
+    std::string name;
+};
+
+OutputRect pick_x11_output(Display* dpy, Window root, int screen)
+{
+    OutputRect rect;
+    rect.w = DisplayWidth(dpy, screen);
+    rect.h = DisplayHeight(dpy, screen);
+#ifdef HAVE_XRANDR
+    int ev_base = 0, err_base = 0;
+    if (XRRQueryExtension(dpy, &ev_base, &err_base)) {
+        XRRScreenResources* res = XRRGetScreenResourcesCurrent(dpy, root);
+        if (!res)
+            res = XRRGetScreenResources(dpy, root);
+        if (res) {
+            RROutput primary = XRRGetOutputPrimary(dpy, root);
+            RROutput matched = 0, first = 0, prim = 0;
+            for (int i = 0; i < res->noutput; ++i) {
+                RROutput o = res->outputs[i];
+                XRROutputInfo* oi = XRRGetOutputInfo(dpy, res, o);
+                if (!oi)
+                    continue;
+                bool active = oi->connection == RR_Connected && oi->crtc != 0;
+                if (active) {
+                    std::string name = oi->name ? oi->name : "";
+                    if (!first)
+                        first = o;
+                    if (o == primary)
+                        prim = o;
+                    if (!output_name_config.empty() && name == output_name_config)
+                        matched = o;
+                }
+                XRRFreeOutputInfo(oi);
+            }
+            RROutput chosen = matched ? matched : (prim ? prim : first);
+            if (chosen) {
+                XRROutputInfo* oi = XRRGetOutputInfo(dpy, res, chosen);
+                if (oi && oi->crtc) {
+                    XRRCrtcInfo* ci = XRRGetCrtcInfo(dpy, res, oi->crtc);
+                    if (ci) {
+                        int w = ci->width;
+                        int h = ci->height;
+                        if (ci->rotation == RR_Rotate_90 || ci->rotation == RR_Rotate_270)
+                            std::swap(w, h);
+                        if (w > 0 && h > 0) {
+                            rect.x = ci->x;
+                            rect.y = ci->y;
+                            rect.w = w;
+                            rect.h = h;
+                            rect.name = oi->name ? oi->name : "";
+                        }
+                        XRRFreeCrtcInfo(ci);
+                    }
+                }
+                if (oi)
+                    XRRFreeOutputInfo(oi);
+                if (!output_name_config.empty() && !matched) {
+                    std::fprintf(stderr, "[%s] configured X11 output '%s' not found; using %s\n",
+                                 mode_tag(), output_name_config.c_str(),
+                                 rect.name.empty() ? "full X screen" : rect.name.c_str());
+                }
+            }
+            XRRFreeScreenResources(res);
+        }
+    }
+#endif
+    return rect;
+}
 
 void release_image()
 {
@@ -78,7 +210,7 @@ void set_input_shape()
     XFlush(g_dpy);
 }
 
-void start_drag(DragMode mode, int x_root, int y_root)
+void start_drag(DragMode mode, double x_root, double y_root)
 {
     drag = mode;
     drag_start_geom = geom;
@@ -111,8 +243,8 @@ void handle_button_press(const XButtonEvent& ev)
 {
     if (!interactive)
         return;
-    pointer_x = ev.x;
-    pointer_y = ev.y;
+    pointer_x = ev.x / g_scale;
+    pointer_y = ev.y / g_scale;
 
     if (ev.button == Button4 || ev.button == Button5) {
         double delta = ev.button == Button4 ? 1.0 : -1.0;
@@ -153,40 +285,44 @@ void handle_button_press(const XButtonEvent& ev)
             widget_reset_countdown();
         return;
     }
+    double lx = static_cast<double>(ev.x_root - g_out_x) / g_scale;
+    double ly = static_cast<double>(ev.y_root - g_out_y) / g_scale;
     if (ev.button == Button1 && drag == DragMode::None) {
-        start_drag(DragMode::Move, ev.x_root, ev.y_root);
+        start_drag(DragMode::Move, lx, ly);
     } else if (ev.button == Button3 && drag == DragMode::None) {
-        start_drag(DragMode::Resize, ev.x_root, ev.y_root);
+        start_drag(DragMode::Resize, lx, ly);
     }
 }
 
 void handle_motion(const XMotionEvent& ev)
 {
-    pointer_x = ev.x;
-    pointer_y = ev.y;
+    pointer_x = ev.x / g_scale;
+    pointer_y = ev.y / g_scale;
     if (!interactive || drag == DragMode::None || !g_dpy || !g_win)
         return;
+    double lx = static_cast<double>(ev.x_root - g_out_x) / g_scale;
+    double ly = static_cast<double>(ev.y_root - g_out_y) / g_scale;
     if (drag == DragMode::Move) {
-        int new_x = drag_start_geom.x + static_cast<int>(std::lround(ev.x_root - drag_start_px));
-        int new_y = drag_start_geom.y + static_cast<int>(std::lround(ev.y_root - drag_start_py));
+        int new_x = drag_start_geom.x + static_cast<int>(std::lround(lx - drag_start_px));
+        int new_y = drag_start_geom.y + static_cast<int>(std::lround(ly - drag_start_py));
         new_x = std::clamp(new_x, 0, std::max(0, output_w - 60));
         new_y = std::clamp(new_y, 0, std::max(0, output_h - 40));
         if (new_x != geom.x || new_y != geom.y) {
             geom.x = new_x;
             geom.y = new_y;
-            XMoveWindow(g_dpy, g_win, geom.x, geom.y);
+            XMoveWindow(g_dpy, g_win, g_out_x + geom.x * g_scale, g_out_y + geom.y * g_scale);
             XFlush(g_dpy);
             request_render();
         }
     } else if (drag == DragMode::Resize) {
-        int new_w = drag_start_geom.w + static_cast<int>(std::lround(ev.x_root - drag_start_px));
-        int new_h = drag_start_geom.h + static_cast<int>(std::lround(ev.y_root - drag_start_py));
+        int new_w = drag_start_geom.w + static_cast<int>(std::lround(lx - drag_start_px));
+        int new_h = drag_start_geom.h + static_cast<int>(std::lround(ly - drag_start_py));
         new_w = std::clamp(new_w, min_geom_w(), std::max(min_geom_w(), output_w - geom.x));
         new_h = std::clamp(new_h, min_geom_h(), std::max(min_geom_h(), output_h - geom.y));
         if (new_w != geom.w || new_h != geom.h) {
             geom.w = new_w;
             geom.h = new_h;
-            XResizeWindow(g_dpy, g_win, geom.w, geom.h);
+            XResizeWindow(g_dpy, g_win, geom.w * g_scale, geom.h * g_scale);
             XFlush(g_dpy);
             request_render();
         }
@@ -232,10 +368,21 @@ bool setup_x11()
     g_visual = vi.visual;
     g_depth = vi.depth;
 
+    if (!has_x11_compositor(g_dpy, screen)) {
+        std::fprintf(stderr,
+                     "[overlay] warning: no X11 compositing manager (_NET_WM_CM_S%d) detected; "
+                     "transparent overlay alpha may render opaque. Enable desktop compositing "
+                     "(for example picom) or use Wayland.\n",
+                     screen);
+    }
     int root = RootWindow(g_dpy, screen);
-    output_w = DisplayWidth(g_dpy, screen);
-    output_h = DisplayHeight(g_dpy, screen);
-    output_scale = 1;
+    OutputRect out = pick_x11_output(g_dpy, root, screen);
+    g_out_x = out.x;
+    g_out_y = out.y;
+    g_scale = parse_x11_scale(g_dpy);
+    output_scale = g_scale;
+    output_w = std::max(1, out.w / g_scale);
+    output_h = std::max(1, out.h / g_scale);
     apply_geometry_defaults();
 
     g_cmap = XCreateColormap(g_dpy, root, g_visual, AllocNone);
@@ -247,7 +394,9 @@ bool setup_x11()
     attrs.event_mask = ExposureMask | StructureNotifyMask | ButtonPressMask |
                        ButtonReleaseMask | PointerMotionMask | EnterWindowMask |
                        LeaveWindowMask;
-    g_win = XCreateWindow(g_dpy, root, geom.x, geom.y, geom.w, geom.h, 0,
+    g_win = XCreateWindow(g_dpy, root,
+                          g_out_x + geom.x * g_scale, g_out_y + geom.y * g_scale,
+                          geom.w * g_scale, geom.h * g_scale, 0,
                           g_depth, InputOutput, g_visual,
                           CWColormap | CWBackPixel | CWBorderPixel |
                           CWOverrideRedirect | CWEventMask, &attrs);
@@ -276,8 +425,10 @@ bool setup_x11()
     configured = true;
     hidden_committed = false;
     x11_backend = true;
-    std::fprintf(stderr, "[%s] started X11 backend: geometry x=%d y=%d %dx%d, click-through\n",
-                 mode_tag(), geom.x, geom.y, geom.w, geom.h);
+    std::fprintf(stderr,
+                 "[%s] started X11 backend: output=%s geometry x=%d y=%d %dx%d scale=%d, click-through\n",
+                 mode_tag(), out.name.empty() ? "X11-screen" : out.name.c_str(),
+                 geom.x, geom.y, geom.w, geom.h, g_scale);
     return true;
 }
 
@@ -302,6 +453,8 @@ void teardown_x11()
     g_visual = nullptr;
     g_depth = 0;
     g_mapped = false;
+    g_out_x = g_out_y = 0;
+    g_scale = 1;
     x11_backend = false;
 }
 
@@ -309,7 +462,8 @@ void x11_apply_geometry()
 {
     if (!g_dpy || !g_win || !x11_backend)
         return;
-    XMoveResizeWindow(g_dpy, g_win, geom.x, geom.y, geom.w, geom.h);
+    XMoveResizeWindow(g_dpy, g_win, g_out_x + geom.x * g_scale, g_out_y + geom.y * g_scale,
+                      geom.w * g_scale, geom.h * g_scale);
     XFlush(g_dpy);
 }
 

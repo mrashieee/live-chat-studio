@@ -323,8 +323,9 @@ void render()
         return;
 
     if (x11_backend) {
-        const int buf_w = geom.w;
-        const int buf_h = geom.h;
+        const int surface_scale = std::clamp(output_scale, 1, 4);
+        const int buf_w = geom.w * surface_scale;
+        const int buf_h = geom.h * surface_scale;
         std::vector<unsigned char> pixels(static_cast<size_t>(buf_w) * static_cast<size_t>(buf_h) * 4u, 0);
         cairo_surface_t* cs = cairo_image_surface_create_for_data(
             pixels.data(), CAIRO_FORMAT_ARGB32, buf_w, buf_h, buf_w * 4);
@@ -333,6 +334,7 @@ void render()
             return;
         }
         cairo_t* cr = cairo_create(cs);
+        cairo_scale(cr, surface_scale, surface_scale);
         paint_overlay_frame(cr);
         cairo_destroy(cr);
         cairo_surface_flush(cs);

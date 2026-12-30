@@ -64,7 +64,7 @@ History files use a timestamp column followed by the same five base64 fields.
 | `storage.cpp` | Base64 codec, all-time counters, stream sessions and archive |
 | `broker.cpp` | IPC sockets, CLI forwarding, broker spawning/reconnect, incoming event routing, socket command handling |
 | `wayland.cpp` | Wayland layer-shell setup, output selection/HiDPI scale, pointer handling/drag, edit mode, event loop |
-| `x11.cpp` | X11 ARGB override-redirect window, XFixes input shaping, pointer/drag handling, hide/show, X11 poll loop |
+| `x11.cpp` | X11 ARGB override-redirect window, XFixes input shaping, XRandR output selection, Xft.dpi/GDK_SCALE scale, compositor check, pointer/drag handling, hide/show, X11 poll loop |
 | `render.cpp` | Frame composition, feathered panel, edit controls, Wayland SHM buffers / X11 image presentation, OBS mirror publish |
 | `obs_mirror.cpp` | Per-surface shared-memory frame mirror (`live-chat-obs-*.shm`) for the OBS plugin |
 | `chat.cpp` | Pango markup/layout for messages, emote shapes, chat scrolling renderer, message card art |
@@ -86,7 +86,11 @@ downloads happen in a short-lived `curl` child before decode.
 Auto prefers Wayland when a Wayland session is present, otherwise X11 when
 `DISPLAY` is set; if Wayland setup fails it falls back to X11 when available.
 Wayland requires `wlr-layer-shell`; X11 requires the XFixes extension and a
-32-bit TrueColor ARGB visual (transparency needs a compositing manager).
+32-bit TrueColor ARGB visual (transparency needs a compositing manager; the
+backend warns when `_NET_WM_CM_S<screen>` has no owner). X11 output selection
+uses XRandR when available (falling back to the full X screen), and X11 scale
+is read from `LIVE_CHAT_OVERLAY_X11_SCALE`, `GDK_SCALE` or `Xft.dpi`
+(integer 1–4).
 
 ### Rendering pipeline
 
@@ -95,8 +99,8 @@ Wayland requires `wlr-layer-shell`; X11 requires the XFixes extension and a
 2. `request_render()` sets a flag; rendering is rate-limited to ~80 fps.
 3. `render()` draws the frame with Cairo at the active backend's scale. Wayland
    allocates a `wl_shm` buffer scaled by the output scale and commits the
-   layer surface. X11 renders into an image buffer and presents it to the
-   override-redirect 32-bit window with `XPutImage`.
+   layer surface. X11 renders into a scale-aware image buffer and presents it to
+   the override-redirect 32-bit window with `XPutImage`.
 4. Both paths publish the same ARGB frame to the OBS shared-memory mirror
    before presenting or hiding.
 5. Hidden Wayland overlays commit a fully transparent frame once; hidden X11

@@ -16,9 +16,12 @@ Location: `$XDG_CONFIG_HOME/live-chat-overlay/config.conf` (default
 | `youtube_url` | empty | YouTube video URL, `/live` channel URL, handle or channel name |
 | `twitch_url` | empty | Twitch channel URL or channel name |
 | `kick_url` | empty | Kick channel URL or channel slug |
-| `output_name` | empty | Wayland output name (e.g. `eDP-1`); empty = first available. Ignored by the X11 backend, which uses the full X screen |
+| `output_name` | empty | Wayland output name (e.g. `eDP-1`) or X11 XRandR output name; empty = primary/first available output. X11 falls back to the full X screen when XRandR or the name is unavailable |
 
-Environment override: `LIVE_CHAT_OVERLAY_BACKEND=auto|wayland|x11` selects the overlay display backend (default `auto`). It is not written to `config.conf`.
+Environment overrides (not written to `config.conf`):
+
+- `LIVE_CHAT_OVERLAY_BACKEND=auto|wayland|x11` selects the overlay display backend (default `auto`).
+- `LIVE_CHAT_OVERLAY_X11_SCALE=1..4` overrides X11 render scale. Otherwise scale comes from `GDK_SCALE`, then `Xft.dpi` (rounded to an integer 1–4), then 1.
 
 ### Chat overlay
 

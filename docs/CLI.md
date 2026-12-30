@@ -64,7 +64,7 @@ select the mode for you:
 | --- | --- |
 | `set-config KEY VALUE` | Write one config key and live-reload overlays |
 | `set-youtube URL` / `set-twitch URL` / `set-kick URL` | Update a stream link |
-| `set-output NAME` | Set target Wayland output (restart overlays to apply; X11 uses the full X screen) |
+| `set-output NAME` | Set target Wayland output or X11 XRandR output (restart overlays to apply; X11 falls back to the full X screen) |
 | `set-font-size N` / `set-scale N` / `set-opacity N` | Quick chat style updates |
 | `set-alert-duration S` | Quick alert duration update |
 | `broker-status` | Print broker running/stopped |

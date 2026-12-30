@@ -44,6 +44,7 @@
           libevdev
           libx11
           libxfixes
+          libxrandr
           python
           gtk4
           libadwaita
@@ -104,6 +105,7 @@
           libevdev
           libx11
           libxfixes
+          libxrandr
           python
           gtk4
           libadwaita

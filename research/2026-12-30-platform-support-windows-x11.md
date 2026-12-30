@@ -8,7 +8,7 @@ Scope: making Live Chat Overlay / Studio work beyond Wayland layer-shell.
 | Platform | Status in this tree | Notes |
 | --- | --- | --- |
 | Linux Wayland (wlr-layer-shell) | Supported, existing backend | Native layer-shell surface; multi-output + HiDPI scale; requires Niri/Hyprland/Sway/River-style compositor |
-| Linux X11 | **Implemented and smoke-tested** | 32-bit ARGB override-redirect window, XFixes click-through, edit mode pointer controls, hide/show, shared OBS mirror |
+| Linux X11 | **Implemented and smoke-tested** | 32-bit ARGB override-redirect window, XFixes click-through, XRandR output selection, Xft.dpi/GDK_SCALE scaling, compositor warning, edit mode pointer controls, hide/show, shared OBS mirror |
 | Windows | **Not shipped; feasible as a separate port milestone** | No Windows binary or CI runner yet; claiming support now would be untested. Roadmap below |
 
 The X11 backend is implemented in `src/overlay/x11.cpp` and shares the Cairo
@@ -23,8 +23,13 @@ details and a staged implementation plan follow.
 - `src/overlay/x11.cpp`: Xlib backend selected at runtime.
   - Finds a 32-bit TrueColor visual and creates an override-redirect window at
     the saved geometry, mapped above normal windows.
-  - Presents an ARGB Cairo buffer through `XPutImage` (32-bit ZPixmap matching
-    the visual channel masks).
+  - Presents a scale-aware ARGB Cairo buffer through `XPutImage` (32-bit ZPixmap
+    matching the visual channel masks).
+  - Uses XRandR (when built with `xrandr`) to resolve the selected/primary
+    output rectangle; falls back to the full X screen. Scale is read from
+    `LIVE_CHAT_OVERLAY_X11_SCALE`, `GDK_SCALE` or `Xft.dpi` (integer 1–4).
+  - Checks `_NET_WM_CM_S<screen>` at startup and logs a clear warning when no
+    X11 compositing manager is active.
   - Sets click-through via an empty XFixes `ShapeInput` region; interactive / edit
     mode removes the shape so the whole window receives pointer input.
   - Implements pointer edit controls: left-drag move, right-drag resize, close,
@@ -42,21 +47,26 @@ details and a staged implementation plan follow.
   - `LIVE_CHAT_OVERLAY_BACKEND=wayland|x11` forces a backend.
 - `src/overlay/config.cpp`, `broker.cpp`, `wayland.cpp`: geometry/reset and edit
   mode notify the X11 backend when active.
-- `meson.build` / `flake.nix`: optional `x11` + `xfixes` pkg-config dependencies;
-  `-DHAVE_X11` enables the real backend, otherwise stubs compile and only Wayland
-  is available.
+- `meson.build` / `flake.nix`: optional `x11`, `xfixes` and `xrandr` pkg-config
+  dependencies; `-DHAVE_X11` enables the real backend and `-DHAVE_XRANDR` adds
+  XRandR output selection, otherwise stubs compile and only Wayland is available.
 - Packaging recipes and `docs/INSTALL.md` list the X11 build dependencies.
-- Studio wording now says display output / Wayland layer-shell or X11 window;
-  GTK4 Studio itself already runs on both GDK backends.
+- Studio reads X11 output names from `xrandr --query` when `niri msg outputs`
+  is unavailable, and its wording says display output / Wayland layer-shell or
+  X11 window; GTK4 Studio itself already runs on both GDK backends.
 
 ### X11 limitations to keep visible
 
 - A compositing manager is required for transparent ARGB windows. Without one,
-  overlays display as opaque rectangles.
-- The X11 backend targets the full X screen at scale 1. Studio's Wayland output
-  selector and HiDPI scaling are ignored by X11.
+  overlays display as opaque rectangles; the overlay logs a warning naming
+  `_NET_WM_CM_S<screen>` when none is detected. The compositor intentionally is
+  not bundled with the app.
+- XRandR is used for output selection when available; without XRandR (or with
+  an unknown output name) the backend falls back to the full X screen. X11
+  scale is read from `LIVE_CHAT_OVERLAY_X11_SCALE`, `GDK_SCALE` or `Xft.dpi`
+  and clamped to integer 1–4; fractional scaling is not supported.
 - XFixes is required for click-through input shaping. If missing, setup fails
-  with a clear diagnostic.
+  with a clear diagnostic; it ships as a standard distro library dependency.
 - X11 overlay windows are override-redirect (no window manager decorations),
   which is what makes click-through streaming overlays practical.
 - XWayland may work when forced with `LIVE_CHAT_OVERLAY_BACKEND=x11`, but native
@@ -76,7 +86,14 @@ Under Xvfb (1920x1080x24, separate display, isolated XDG dirs/config):
   file saved `x=1526 y=120`.
 - `hide` unmaps the window; `show` remaps and repaints; the OBS shared-memory
   mirror file remains present throughout.
-- `meson compile` succeeds with `-DHAVE_X11`.
+- XRandR selected output: log `output=screen geometry x=1476 y=80 420x560`;
+  configuring a missing output logs `configured X11 output ... not found;
+  using screen`.
+- Scale override `LIVE_CHAT_OVERLAY_X11_SCALE=2` with clean geometry produces
+  logical geometry `420x460` and a physical window `840x920` at `+1032+160`.
+- Without a compositor owner the overlay logs the `_NET_WM_CM_S0` warning; with
+  a selection owner on `_NET_WM_CM_S0` the warning disappears.
+- `meson compile` succeeds with `-DHAVE_X11` and `-DHAVE_XRANDR`.
 
 ## Windows feasibility
 

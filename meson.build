@@ -52,11 +52,16 @@ overlay_sources = [
 
 x11 = dependency('x11', required : false)
 xfixes = dependency('xfixes', required : false)
+xrandr = dependency('xrandr', required : false)
 overlay_deps = [wayland_client, cairo, pangocairo, glib, evdev, gdk_pixbuf]
 overlay_cpp_args = []
 if x11.found() and xfixes.found()
   overlay_deps += [x11, xfixes]
   overlay_cpp_args += ['-DHAVE_X11']
+  if xrandr.found()
+    overlay_deps += xrandr
+    overlay_cpp_args += ['-DHAVE_XRANDR']
+  endif
 endif
 
 executable('live-chat-overlay-bin',

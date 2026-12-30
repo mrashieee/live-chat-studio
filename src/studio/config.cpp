@@ -502,6 +502,31 @@ std::vector<std::string> fetch_output_names()
             break;
         pos = nl + 1;
     }
+    if (names.empty()) {
+        const char* wayland = g_getenv("WAYLAND_DISPLAY");
+        const char* session = g_getenv("XDG_SESSION_TYPE");
+        bool x11_session = (!wayland || !*wayland) ||
+                           (session && std::string(session) == "x11");
+        if (x11_session) {
+            std::string xout;
+            if (run_cmd({"xrandr", "--query"}, &xout) == 0) {
+                size_t p = 0;
+                while (p < xout.size()) {
+                    size_t nl = xout.find('\n', p);
+                    std::string line = trim_copy(xout.substr(p, nl == std::string::npos ? std::string::npos : nl - p));
+                    if (line.find(" connected") != std::string::npos) {
+                        size_t sp = line.find(' ');
+                        std::string name = sp == std::string::npos ? line : line.substr(0, sp);
+                        if (!name.empty() && std::find(names.begin(), names.end(), name) == names.end())
+                            names.push_back(name);
+                    }
+                    if (nl == std::string::npos)
+                        break;
+                    p = nl + 1;
+                }
+            }
+        }
+    }
     return names;
 }
 
