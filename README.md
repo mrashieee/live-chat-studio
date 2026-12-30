@@ -207,9 +207,10 @@ click-through live chat, alerts and stats over gameplay, then a **gamer POV**
 with a translucent tutorial pinned over the game — including pause, ±10s skip,
 timeline seek and aspect-locked corner resize.
 
-**Vertical video thumbnail:** [thumbnail-9x16.png](media/promo/thumbnail-9x16.png)
-— a clean 1080×1920 cover layout with non-overlapping labels, tutorial copy and
-media controls.
+**Video thumbnails:** [thumbnail-16x9.png](media/promo/thumbnail-16x9.png)
+(1920×1080) · [thumbnail-9x16.png](media/promo/thumbnail-9x16.png) (1080×1920)
+— clean cover layouts with non-overlapping labels, tutorial copy and media
+controls.
 
 **Final scenario ad** (16:9 and 9:16):
 [16:9 poster](media/promo/final-16x9.png) ·
