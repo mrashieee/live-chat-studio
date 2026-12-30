@@ -41,6 +41,12 @@ struct WidgetDef {
     double font_size = 13.0;
     double scale = 1.0;
     double countdown_seconds = 300.0;
+    std::string pip_source;
+    double pip_opacity = 0.85;
+    std::string pip_fit = "cover";
+    bool pip_loop = true;
+    std::string layer = "overlay";
+    bool privacy = false;
 };
 
 struct WidgetUi {
@@ -56,6 +62,12 @@ struct WidgetUi {
     GtkDropDown* title_pos_dropdown = nullptr;
     GtkDropDown* title_align_dropdown = nullptr;
     AdwActionRow* title_align_row = nullptr;
+    AdwEntryRow* pip_entry = nullptr;
+    GtkDropDown* pip_fit_dropdown = nullptr;
+    GtkSpinButton* pip_opacity_spin = nullptr;
+    GtkSwitch* pip_loop_switch = nullptr;
+    GtkDropDown* layer_dropdown = nullptr;
+    GtkSwitch* privacy_switch = nullptr;
     GtkColorDialogButton* text_color_button = nullptr;
     GtkSwitch* text_shadow_switch = nullptr;
     GtkSpinButton* goal_spin = nullptr;
@@ -98,6 +110,8 @@ inline GtkSwitch* g_sw_all = nullptr;
 inline GtkSwitch* g_sw_chat = nullptr;
 inline GtkSwitch* g_sw_alerts = nullptr;
 inline GtkSwitch* g_sw_stats = nullptr;
+inline GtkSwitch* g_sw_widgets = nullptr;
+inline GtkWidget* g_widgets_state_label = nullptr;
 inline bool g_updating_process_switches = false;
 inline bool g_config_dirty = false;
 inline bool g_close_dialog_open = false;
@@ -106,6 +120,9 @@ inline std::map<GtkSwitch*, gint64> g_switch_busy_until;
 inline AdwEntryRow* g_yt_entry = nullptr;
 inline AdwEntryRow* g_tw_entry = nullptr;
 inline AdwEntryRow* g_kick_entry = nullptr;
+inline GtkSwitch* g_yt_enabled = nullptr;
+inline GtkSwitch* g_tw_enabled = nullptr;
+inline GtkSwitch* g_kick_enabled = nullptr;
 inline GtkDropDown* g_output_dropdown = nullptr;
 inline std::vector<std::string> g_output_names;
 inline GtkSpinButton* g_chat_font = nullptr;
@@ -211,6 +228,20 @@ std::vector<WidgetDef> read_widgets();
 bool write_widgets(const std::vector<WidgetDef>& defs);
 std::map<std::string, std::string> read_config();
 bool write_config_values(const std::map<std::string, std::string>& updates);
+bool config_file_exists();
+bool needs_setup();
+struct OverlaySelection {
+    bool chat = false;
+    bool alerts = false;
+    bool stats = false;
+    bool widgets = false;
+};
+OverlaySelection read_overlay_selection();
+OverlaySelection read_overlay_selection(const std::map<std::string, std::string>& kv);
+bool save_overlay_selection(const OverlaySelection& sel);
+bool any_overlay_selected(const OverlaySelection& sel);
+bool service_enabled_in_config(const std::map<std::string, std::string>& kv,
+                               const std::string& service);
 bool clean_legacy_config_keys();
 std::string cfg_str(const std::map<std::string, std::string>& kv,
                     const std::string& key, const std::string& fallback);
@@ -259,6 +290,7 @@ void add_action_button(AdwActionRow* row, const char* label, const char* cli_arg
                        bool suggested, const char* ok_status);
 std::string pretty_overlay_name(const std::string& wrapper);
 void add_process_switch(AdwActionRow* row, const char* wrapper, GtkSwitch** out_switch);
+void add_widgets_process_switch(AdwActionRow* row, GtkSwitch** out_switch);
 void add_button_to_row(AdwActionRow* row, GtkWidget* button);
 GtkWidget* make_group(const char* title);
 void attach_file_picker(AdwEntryRow* entry, const char* title, bool folder);
@@ -290,3 +322,4 @@ void on_apply(GtkButton*, gpointer);
 void on_edit_both(GtkButton*, gpointer);
 void build_main_window(GApplication* app);
 void open_about_window();
+void open_setup_dialog();

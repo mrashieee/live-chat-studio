@@ -161,6 +161,23 @@ std::string pretty_overlay_name(const std::string& wrapper)
     return "chat overlay";
 }
 
+static void save_wrapper_selection(const std::string& wrapper, bool enabled)
+{
+    auto sel = read_overlay_selection();
+    if (wrapper == "live-chat-overlay")
+        sel.chat = enabled;
+    else if (wrapper == "live-chat-alerts")
+        sel.alerts = enabled;
+    else if (wrapper == "live-chat-stats")
+        sel.stats = enabled;
+    else if (wrapper == "live-chat-widget")
+        sel.widgets = enabled;
+    else
+        return;
+    if (!save_overlay_selection(sel))
+        set_status("Failed to save overlay selection to config.conf");
+}
+
 void add_process_switch(AdwActionRow* row, const char* wrapper, GtkSwitch** out_switch)
 {
     GtkWidget* sw = gtk_switch_new();
@@ -173,6 +190,7 @@ void add_process_switch(AdwActionRow* row, const char* wrapper, GtkSwitch** out_
         const char* name = static_cast<const char*>(g_object_get_data(obj, "wrapper"));
         std::string wrapper = name ? name : "live-chat-overlay";
         bool want = gtk_switch_get_active(toggle);
+        save_wrapper_selection(wrapper, want);
         // Keep the switch in the requested state until the process actually
         // starts/stops, so the periodic refresh cannot flip it back mid-toggle.
         g_switch_busy_until[toggle] = g_get_monotonic_time() + 3500000;
@@ -186,6 +204,48 @@ void add_process_switch(AdwActionRow* row, const char* wrapper, GtkSwitch** out_
                 set_status("Stopped " + pretty_overlay_name(wrapper));
             else
                 set_status_from_error("Stop failed", out);
+        }
+        g_timeout_add(1500, [](gpointer) -> gboolean {
+            refresh_states();
+            return G_SOURCE_REMOVE;
+        }, nullptr);
+        g_timeout_add(3600, [](gpointer) -> gboolean {
+            refresh_states();
+            return G_SOURCE_REMOVE;
+        }, nullptr);
+    }), nullptr);
+    adw_action_row_add_suffix(row, sw);
+    adw_action_row_set_activatable_widget(row, sw);
+    if (out_switch)
+        *out_switch = GTK_SWITCH(sw);
+}
+
+void add_widgets_process_switch(AdwActionRow* row, GtkSwitch** out_switch)
+{
+    GtkWidget* sw = gtk_switch_new();
+    gtk_widget_set_valign(sw, GTK_ALIGN_CENTER);
+    g_signal_connect(sw, "notify::active", G_CALLBACK(+[](GObject* obj, GParamSpec*, gpointer) {
+        if (g_updating_process_switches)
+            return;
+        GtkSwitch* toggle = GTK_SWITCH(obj);
+        bool want = gtk_switch_get_active(toggle);
+        save_wrapper_selection("live-chat-widget", want);
+        g_switch_busy_until[toggle] = g_get_monotonic_time() + 3500000;
+        auto defs = read_widgets();
+        if (want) {
+            if (defs.empty()) {
+                set_status("Widgets selected; add one on the Widgets page");
+            } else {
+                for (const auto& def : defs)
+                    spawn_widget_process(def.id);
+                set_status("Starting widgets...");
+            }
+        } else {
+            for (const auto& def : defs) {
+                std::string out;
+                run_cmd(tool_args("live-chat-widget", {def.id, "quit"}), &out);
+            }
+            set_status("Stopped widgets");
         }
         g_timeout_add(1500, [](gpointer) -> gboolean {
             refresh_states();

@@ -142,6 +142,27 @@ void teardown_obs_mirror()
 }
 #endif
 
+void clear_obs_mirror(int width, int height)
+{
+    if (!g_mirror_hdr || width <= 0 || height <= 0)
+        return;
+    if (static_cast<uint32_t>(width) > LIVE_CHAT_OBS_MAX_DIM ||
+        static_cast<uint32_t>(height) > LIVE_CHAT_OBS_MAX_DIM)
+        return;
+    auto* hdr = g_mirror_hdr;
+    uint32_t seq = __atomic_load_n(&hdr->seq, __ATOMIC_RELAXED);
+    __atomic_store_n(&hdr->seq, seq + 1u, __ATOMIC_RELEASE);
+    const size_t row_bytes = static_cast<size_t>(width) * 4u;
+    hdr->width = static_cast<uint32_t>(width);
+    hdr->height = static_cast<uint32_t>(height);
+    hdr->stride = static_cast<uint32_t>(row_bytes);
+    std::memset(hdr + 1, 0, row_bytes * static_cast<size_t>(height));
+    auto now = std::chrono::steady_clock::now().time_since_epoch();
+    hdr->updated_ns = static_cast<uint64_t>(
+        std::chrono::duration_cast<std::chrono::nanoseconds>(now).count());
+    __atomic_store_n(&hdr->seq, seq + 2u, __ATOMIC_RELEASE);
+}
+
 void publish_obs_mirror(const void* pixels, int width, int height, int stride)
 {
     if (!g_mirror_hdr || !pixels || width <= 0 || height <= 0 || stride <= 0)

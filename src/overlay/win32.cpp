@@ -185,6 +185,8 @@ static void start_drag(DragMode mode)
 {
     drag = mode;
     drag_start_geom = geom;
+    if (mode == DragMode::Resize)
+        drag_resize_corner = detect_resize_corner(geom, pointer_x, pointer_y);
     POINT pt{};
     GetCursorPos(&pt);
     drag_start_px = static_cast<double>(pt.x - g_out_x) / g_scale;
@@ -231,6 +233,8 @@ static void handle_button_press(bool left, int x_phys, int y_phys)
             widget_toggle_stopwatch();
         else if (widget_type == "countdown")
             widget_toggle_countdown();
+        else if (widget_type == "pip")
+            widget_toggle_pip_pause();
         return;
     }
     if (widget_mode && left && widget_has_primary_controls() &&
@@ -241,6 +245,14 @@ static void handle_button_press(bool left, int x_phys, int y_phys)
             widget_reset_stopwatch();
         else if (widget_type == "countdown")
             widget_reset_countdown();
+        else if (widget_type == "pip")
+            widget_toggle_privacy();
+        return;
+    }
+    if (widget_mode && left && pip_is_video() &&
+        pip_pointer_press(pointer_x, pointer_y)) {
+        if (pip_seek_dragging() && g_hwnd)
+            SetCapture(g_hwnd);
         return;
     }
     if (drag != DragMode::None)
@@ -256,6 +268,9 @@ static void handle_motion(int x_phys, int y_phys)
 {
     pointer_x = x_phys / g_scale;
     pointer_y = y_phys / g_scale;
+    if (widget_mode && interactive && pip_is_video() &&
+        pip_pointer_motion(pointer_x, pointer_y))
+        request_render();
     if (!interactive || drag == DragMode::None || !g_hwnd)
         return;
     POINT pt{};
@@ -274,13 +289,12 @@ static void handle_motion(int x_phys, int y_phys)
             request_render();
         }
     } else if (drag == DragMode::Resize) {
-        int new_w = drag_start_geom.w + static_cast<int>(std::lround(lx - drag_start_px));
-        int new_h = drag_start_geom.h + static_cast<int>(std::lround(ly - drag_start_py));
-        new_w = std::clamp(new_w, min_geom_w(), std::max(min_geom_w(), output_w - geom.x));
-        new_h = std::clamp(new_h, min_geom_h(), std::max(min_geom_h(), output_h - geom.y));
-        if (new_w != geom.w || new_h != geom.h) {
-            geom.w = new_w;
-            geom.h = new_h;
+        Geometry ng;
+        compute_resize_geometry(drag_start_geom, drag_resize_corner,
+                                lx - drag_start_px, ly - drag_start_py,
+                                pip_video_aspect(), ng);
+        if (ng.x != geom.x || ng.y != geom.y || ng.w != geom.w || ng.h != geom.h) {
+            geom = ng;
             apply_window_bounds();
             request_render();
         }
@@ -296,7 +310,16 @@ static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     case WM_RBUTTONDOWN:
         handle_button_press(false, static_cast<short>(LOWORD(lp)), static_cast<short>(HIWORD(lp)));
         return 0;
-    case WM_LBUTTONUP:
+    case WM_LBUTTONUP: {
+        bool pip_released = widget_mode && pip_pointer_release();
+        end_drag();
+        if (pip_released) {
+            if (g_hwnd)
+                ReleaseCapture();
+            request_render();
+        }
+        return 0;
+    }
     case WM_RBUTTONUP:
         end_drag();
         return 0;
@@ -417,7 +440,9 @@ bool setup_win32()
     wc.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
     RegisterClassExW(&wc);
 
-    DWORD ex_style = WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+    DWORD ex_style = WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+    if (!widget_mode || (widget_layer != "bottom" && widget_layer != "background"))
+        ex_style |= WS_EX_TOPMOST;
     if (!interactive)
         ex_style |= WS_EX_TRANSPARENT;
     int px = g_out_x + geom.x * g_scale;
@@ -458,6 +483,30 @@ void teardown_win32()
     UnregisterClassW(kWindowClass, GetModuleHandleW(nullptr));
     g_mapped = false;
     win32_backend = false;
+}
+
+void win32_apply_widget_layer()
+{
+    if (!widget_mode || !g_hwnd)
+        return;
+    bool on_top = widget_layer != "bottom" && widget_layer != "background";
+    LONG_PTR ex = GetWindowLongPtrW(g_hwnd, GWL_EXSTYLE);
+    if (on_top)
+        ex |= WS_EX_TOPMOST;
+    else
+        ex &= ~static_cast<LONG_PTR>(WS_EX_TOPMOST);
+    SetWindowLongPtrW(g_hwnd, GWL_EXSTYLE, ex);
+    SetWindowPos(g_hwnd, on_top ? HWND_TOPMOST : HWND_BOTTOM, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    UINT affinity = WDA_NONE;
+    if (widget_privacy) {
+#ifdef WDA_EXCLUDEFROMCAPTURE
+        affinity = WDA_EXCLUDEFROMCAPTURE;
+#else
+        affinity = 0x00000011;
+#endif
+    }
+    SetWindowDisplayAffinity(g_hwnd, affinity);
 }
 
 void win32_apply_geometry()

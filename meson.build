@@ -22,6 +22,7 @@ overlay_sources = [
   'src/overlay/stats.cpp',
   'src/overlay/media.cpp',
   'src/overlay/widgets.cpp',
+  'src/overlay/pip.cpp',
   'src/overlay/obs_mirror.cpp',
 ]
 
@@ -58,11 +59,34 @@ else
     output : 'xdg-shell-protocol.c',
     command : [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
 
+  screencopy_xml = files('protocols/wlr-screencopy-unstable-v1.xml')
+  screencopy_header = custom_target('wlr-screencopy-client-header',
+    input : screencopy_xml,
+    output : 'wlr-screencopy-unstable-v1-client-protocol.h',
+    command : [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'])
+
+  screencopy_code = custom_target('wlr-screencopy-protocol-code',
+    input : screencopy_xml,
+    output : 'wlr-screencopy-unstable-v1-protocol.c',
+    command : [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
+
+  relative_pointer_xml = files('protocols/relative-pointer-unstable-v1.xml')
+  relative_pointer_header = custom_target('relative-pointer-client-header',
+    input : relative_pointer_xml,
+    output : 'relative-pointer-unstable-v1-client-protocol.h',
+    command : [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'])
+
+  relative_pointer_code = custom_target('relative-pointer-protocol-code',
+    input : relative_pointer_xml,
+    output : 'relative-pointer-unstable-v1-protocol.c',
+    command : [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
+
   overlay_sources += ['src/overlay/wayland.cpp', 'src/overlay/x11.cpp']
 
   x11 = dependency('x11', required : false)
   xfixes = dependency('xfixes', required : false)
   xrandr = dependency('xrandr', required : false)
+  xcomposite = dependency('xcomposite', required : false)
   overlay_deps = [wayland_client, cairo, pangocairo, glib, evdev, gdk_pixbuf]
   overlay_cpp_args = []
   if x11.found() and xfixes.found()
@@ -72,8 +96,14 @@ else
       overlay_deps += xrandr
       overlay_cpp_args += ['-DHAVE_XRANDR']
     endif
+    if xcomposite.found()
+      overlay_deps += xcomposite
+      overlay_cpp_args += ['-DHAVE_XCOMPOSITE']
+    endif
   endif
-  overlay_extra_sources = [layer_shell_header, layer_shell_code, xdg_shell_header, xdg_shell_code]
+  overlay_extra_sources = [layer_shell_header, layer_shell_code, xdg_shell_header, xdg_shell_code,
+                           screencopy_header, screencopy_code,
+                           relative_pointer_header, relative_pointer_code]
 endif
 
 overlay_cpp_args += ['-DLIVE_CHAT_OVERLAY_VERSION="@0@"'.format(meson.project_version())]

@@ -25,7 +25,9 @@ source plugin for camera-only scenes, no browser source and no account login.
 
 **Live Chat Studio** is the companion GTK4/libadwaita control room. It is a
 local desktop app that connects the channels, edits styles and widgets, and
-turns the whole overlay service on or off from one header switch.
+starts or stops only the overlays you select from one header switch. Fresh
+installs start with no overlays running; a first-run setup lets you choose the
+streaming services and overlays you want.
 
 ![Live Chat Studio control room](docs/screenshots/control-room.png)
 
@@ -85,12 +87,16 @@ Platform-support posters ([Wayland + X11 + OBS](media/promo/platforms-16x9.png) 
   subscribers polled from YouTube instead of subs counted during the overlay
   session.
 - **Overlay Maker widgets**: counter, stopwatch, static text, image/GIF
-  (Media), countdown, clock, goal progress and recent-event ticker. Every
-  widget is its own independent native surface with saved position and state.
+  (Media), countdown, clock, goal progress, recent-event ticker and
+  **picture-in-picture** live capture (window/region on Windows, X11 and
+  Wayland `wlr-screencopy`) with content opacity, pause/reload controls and
+  privacy. Every widget is its own independent native surface with saved
+  position, state and per-widget **layer** (overlay/top/bottom/background).
 - **Live Chat Studio**: a sidebar control room with an Overview dashboard,
   Surfaces, Channels, Chat style, Alerts, Statistics, Widgets and History &
   files pages. Apply styles live without reconnecting chat; the header master
-  switch starts or stops every overlay, widget and the shared broker.
+  switch starts only the overlays you select (plus their widgets and the shared
+  broker), and fresh installs start with nothing running.
 - **Native OBS Studio source plugin** (optional): render chat, alerts,
   statistics and widgets directly inside OBS scenes without screen capture.
   Built from `src/obs/`, installed on Linux with
@@ -156,9 +162,10 @@ Platform-support posters ([Wayland + X11 + OBS](media/promo/platforms-16x9.png) 
 - Build tools and libraries for your distribution, or [Nix](https://nixos.org/)
   with flakes enabled. Distro package lists and install steps are in
   [docs/INSTALL.md](docs/INSTALL.md). X11 support needs `libX11` and
-  `libXfixes`, plus `libXrandr` for multi-monitor output selection; Meson
-  builds the X11 backend when X11 + XFixes are found and enables XRandR when
-  available.
+  `libXfixes`, plus `libXrandr` for multi-monitor output selection and
+  `libXcomposite` for hidden-window picture-in-picture capture; Meson builds
+  the X11 backend when X11 + XFixes are found and enables XRandR/XComposite
+  when available.
 - Python 3 with `requests` and `websockets` for the broker (bundled/wrapped by
   the Nix package and dev shell).
 - Optional runtime tools, used only when the related feature is enabled:
@@ -166,9 +173,9 @@ Platform-support posters ([Wayland + X11 + OBS](media/promo/platforms-16x9.png) 
   - `curl` — downloading URL media for alert images and Media widgets
   - `pw-play`, `paplay` or `mpv` — alert sounds
   - `spd-say` — spoken alerts (TTS)
-  - `niri` — output discovery in Studio's output selector (other compositors
-    can still use the automatic first-output option)
-  - `xrandr` — optional X11 output discovery and selection
+  - Output discovery uses GDK monitor connectors on Wayland and X11; `niri
+    msg outputs` and `xrandr --query` are optional fallbacks, and the
+    automatic first output always works
   - `tar` — config export/import bundles
 
 The overlays and Studio are standalone processes; a NixOS/Home Manager setup
@@ -185,12 +192,18 @@ Debian/Ubuntu, Arch, openSUSE and generic Meson instructions.
    (or build it with `packaging/windows/assemble.sh` — see
    [Windows build](#windows-build)).
 2. Extract `LiveChatStudio` somewhere permanent and run
-   `live-chat-studio.exe`.
-3. Open **Channels**, paste your YouTube / Twitch / Kick links, press **Apply
-   changes**.
-4. Flip the switch at the top-left of the header. Overlays appear as
-   click-through, always-on-top layered windows; **Edit all** enables moving,
-   resizing, opacity +/- and the close button.
+   `live-chat-studio.exe`. Nothing runs yet: the first-run **Set up Live Chat
+   Studio** dialog opens with every service and overlay switched off.
+3. Choose the services you want (YouTube, Twitch, Kick) and optionally paste
+   their links, then switch on the overlays you want (Chat, Alerts, Statistics,
+   Widgets). Press **Start selected overlays**, or **Save without starting** to
+   keep everything off for now. You can change this later in **Channels**,
+   **Surfaces** and **Overview → Setup assistant**.
+4. Press **Apply changes** after editing links or service switches. Flip the
+   switch at the top-left of the header to start only the selected overlays and
+   any configured widgets. Overlays appear as click-through, always-on-top
+   layered windows; **Edit all** enables moving, resizing, opacity +/- and the
+   close button.
 5. Optional OBS: copy `obs-plugins\64bit\live-chat-overlay.dll` and
    `data\obs-plugins\live-chat-overlay\` into your OBS Studio install, restart
    OBS, and add **Live Chat Overlay** as a source.
@@ -251,17 +264,24 @@ meson compile -C build
 
 Then in Studio:
 
-1. Open **Channels** and paste your live URLs:
+1. On first launch the **Set up Live Chat Studio** dialog opens; no overlay is
+   running by default. Switch on the services you want (YouTube, Twitch, Kick)
+   and paste their links (or add them later in **Channels**):
    - YouTube: a live video URL, `/live` channel URL, handle, or channel name
    - Twitch: channel URL or name
    - Kick: channel URL or slug
-2. Press **Apply changes** at the top right. Only configured platforms are
-   shown in statistics and alerts. No login or API key is needed.
-3. Flip the **switch at the top-left of the header** on. It starts the chat,
-   alerts and statistics overlays, every configured widget and the shared
-   broker. Flip it off to stop everything.
-4. Open **Overview** to confirm channel and service status; use **Surfaces**
-   for placement/edit controls and individual process switches.
+2. Switch on the overlays you want (**Chat**, **Alerts**, **Statistics**,
+   **Widgets**) and press **Start selected overlays** — or **Save without
+   starting** and flip the header switch later. Open **Channels** to toggle
+   services or edit links, press **Apply changes**; only enabled services with
+   links connect and appear in statistics and alerts. No login or API key is
+   needed.
+3. The **switch at the top-left of the header** starts only the overlays
+   selected in Setup or on **Surfaces**, their widgets and the shared broker.
+   Flip it off to stop everything; your selection is kept.
+4. Open **Overview** to confirm channel and service status or reopen the
+   **Setup assistant**; use **Surfaces** to select overlays, place them and
+   toggle individual processes.
 
 You can also launch overlays directly:
 
@@ -354,12 +374,12 @@ guarded on close.
 
 | Page | What you do there |
 | --- | --- |
-| **Overview** | Live service/broker status, configured channel rows, quick actions (edit all, hide/show, test Super Chat alert, history), recent chat and shortcut hints |
-| **Surfaces** | Start/stop chat, alerts and stats processes; placement/edit mode; hide/show; reset positions; broker state and worker reload |
-| **Channels** | YouTube, Twitch, Kick links with live linked/not-linked descriptions; target display output (Wayland output selection, X11 XRandR outputs, Windows monitor device names such as `\\.\DISPLAY1`) |
+| **Overview** | Live service/broker status, configured channel rows, quick actions (Setup assistant, edit all, hide/show, test Super Chat alert, history), recent chat and shortcut hints |
+| **Surfaces** | Select which overlays belong to the service (chat, alerts, stats, widgets) and start/stop them; placement/edit mode; hide/show; reset positions; broker state and worker reload |
+| **Channels** | Per-service switches and YouTube, Twitch, Kick links with live linked/not-linked/off descriptions; target display output (Wayland output selection, X11 XRandR outputs, Windows monitor device names such as `\\.\DISPLAY1`) |
 | **Chat style** | Font size, UI scale and background opacity for the chat overlay |
 | **Alerts** | Queue skip/clear and test alerts; duration and style; platform accent colors; event filters; per-event images and sounds in expanders; TTS |
-| **Statistics** | Style and counter scope; per-platform metric show switches and goals (groups appear only when that platform's link is set); stream session start/end/reset and counter reset |
+| **Statistics** | Style and counter scope; per-platform metric show switches and goals (groups appear only when that service is enabled and its link is set); stream session start/end/reset and counter reset |
 | **Widgets** | Add a widget type and expand each widget to edit its title, content, style and live controls |
 | **History & files** | Open chat/alerts history windows, export/import configuration bundles, open config/state/cache folders, About |
 
@@ -392,14 +412,52 @@ Valid `--page` names: `overview`, `surfaces`, `channels`, `chat`, `alerts`,
 | `clock` | Live local time and date | none |
 | `goal` | Dynamic progress bar (`current / target`) for Subs, Gifts, Raids, Super Chat, Likes or Chats | `counter_source`, `goal` |
 | `ticker` | Latest history lines | `counter_source` = `comments` or `alerts` |
+| `pip` | Translucent picture-in-picture video/window capture with media controls and privacy | `pip_source`, `pip_opacity`, `pip_fit` |
 
 Every widget has its own `title`, `show_title`, `title_pos` (`above`, `below`,
 `before` or `after` the value/text), `title_align` (aligns title and value for
-above/below; disabled for before/after), `opacity`, `font_size` and `scale`.
-Each is a separate native surface (Wayland layer-shell, X11 ARGB window or
-Windows layered window) with its own geometry file and runtime state. In edit
-mode, counters show `-`/`+`, timers show play/pause and reset. Media is added
-here as a widget rather than as a separate overlay process.
+above/below; disabled for before/after), `opacity`, `font_size`, `scale`,
+`layer` and `privacy`. Each is a separate native surface (Wayland layer-shell,
+X11 ARGB window or Windows layered window) with its own geometry file and
+runtime state. In edit mode, counters show `-`/`+`, timers show play/pause and
+reset, and picture-in-picture widgets show pause/resume and privacy buttons.
+Media is added here as a widget rather than as a separate overlay process.
+
+**Picture-in-picture (`pip`) capture sources**
+
+- `video:/path/to/video.mp4` or `video:https://...` — play a local or URL
+  video directly in the widget (requires `ffmpeg` and `ffprobe` on `PATH`;
+  local files loop by default — turn off **Loop video** in the widget settings or run `live-chat-widget ID toggle-pip-loop`; playback is video-only/silent). In edit mode the widget
+  shows a YouTube-style control bar: play/pause, skip -10s/+10s, current and
+  total time, and a draggable timeline to seek/reverse; Reload restarts from
+  the start. The widget locks to the video aspect ratio when loaded and while
+  resizing. Right-drag resize detects the corner you pull (top-left, top-right,
+  bottom-left or bottom-right) and keeps the opposite corner fixed for every
+  widget.
+- `window:Discord` — capture a window whose title contains `Discord`
+  (Windows `PrintWindow` with screen fallback; X11 `XComposite` when available,
+  otherwise window/screen capture; on Wayland this is best-effort for XWayland
+  windows).
+- `region:x,y,w,h` — capture a rectangle. On Wayland the coordinates are
+  relative to the selected output and use `wlr-screencopy` (Niri, Hyprland,
+  Sway, River and compatible compositors). On X11 and Windows they are desktop
+  coordinates. `screen`/`output` captures the whole target output.
+- `pip_opacity` (0–1) controls video translucency independently of the panel
+  background (`opacity`). `pip_fit` is `cover` or `contain`. Pause freezes the
+  last frame; reload restarts capture and retries after an error.
+- `privacy=true` clears the widget's OBS source mirror to transparent; on
+  Windows it additionally uses `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`
+  so screen-capture tools exclude it. Linux desktop capture exclusion is not
+  standardized; use the OBS source mirror for stream-safe private widgets.
+- `layer`: `overlay` (default, layer-shell overlay), `top`, `bottom` or
+  `background`. Wayland applies the exact layer-shell layer live; Windows
+  maps top/overlay to always-on-top and bottom/background to lowered;
+  X11 raises or lowers the override-redirect window.
+
+Wayland `region:` capture reflects what is currently visible in that output
+rectangle; it cannot capture a window hidden behind another window. For a
+Discord call on the same output, keep the call window visible on another
+output or use X11/Windows window capture.
 
 ## Configuration and files
 
@@ -581,11 +639,11 @@ See [CHANGELOG.md](CHANGELOG.md) for release history and
   Windows hardware and report anything that differs.
 - Platform chat access uses public/undocumented web endpoints (YouTube
   InnerTube, Twitch IRC, Kick web realtime). They can change without notice.
-- Studio shows the configured output list from `niri msg outputs` on Wayland;
-  other Wayland compositors fall back to the automatic first output. On X11 it
-  reads connected outputs from `xrandr --query` when available, otherwise the
-  full X screen is used. On Windows it enumerates monitors with
-  `EnumDisplayMonitors` and lists device names such as `\\.\DISPLAY1`.
+- Studio lists outputs from GDK monitor connectors on Wayland/X11 (Hyprland,
+  Sway, River and X11 window managers); `niri msg outputs` and `xrandr
+  --query` are fallbacks, and the automatic first output always works. On
+  Windows it enumerates monitors with `EnumDisplayMonitors` and lists device
+  names such as `\\.\DISPLAY1`.
 - Changing the target output requires restarting overlays to recreate their
   surfaces (layer-shell surfaces on Wayland; layered windows on Windows).
 - Studio defaults to GTK's Cairo renderer (`GSK_RENDERER=cairo`) to avoid tiny

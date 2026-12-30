@@ -219,6 +219,27 @@ void render_controls(cairo_t* cr, int pad, double scale)
             cairo_move_to(cr, c2x, c2y - warm);
             cairo_line_to(cr, c2x, c2y + warm);
             cairo_stroke(cr);
+        } else if (widget_type == "pip") {
+            if (!widget_pip_paused) {
+                double bw = warm * 0.65;
+                cairo_rectangle(cr, c1x - warm * 0.85, c1y - warm, bw, warm * 2.0);
+                cairo_rectangle(cr, c1x + warm * 0.20, c1y - warm, bw, warm * 2.0);
+                cairo_fill(cr);
+            } else {
+                cairo_move_to(cr, c1x - warm * 0.65, c1y - warm);
+                cairo_line_to(cr, c1x + warm * 0.90, c1y);
+                cairo_line_to(cr, c1x - warm * 0.65, c1y + warm);
+                cairo_close_path(cr);
+                cairo_fill(cr);
+            }
+            if (widget_privacy)
+                cairo_set_source_rgba(cr, 1.0, 0.72, 0.35, 0.98);
+            cairo_rectangle(cr, c2x - warm * 0.72, c2y - warm * 0.05,
+                            warm * 1.44, warm * 1.05);
+            cairo_fill(cr);
+            cairo_arc(cr, c2x, c2y - warm * 0.05, warm * 0.52,
+                      M_PI, 2.0 * M_PI);
+            cairo_stroke(cr);
         } else {
             bool running = widget_type == "countdown" ? widget_countdown_running : widget_sw_running;
             if (running) {
@@ -240,13 +261,17 @@ void render_controls(cairo_t* cr, int pad, double scale)
     }
 
     char pct[32];
-    double shown_opacity = media_mode ? media_opacity : overlay_cfg.background_opacity;
+    double shown_opacity = media_mode ? media_opacity
+                          : (widget_mode && widget_type == "pip") ? widget_pip_opacity
+                                                                   : overlay_cfg.background_opacity;
     std::snprintf(pct, sizeof(pct), "OP %d%%",
                   static_cast<int>(std::lround(shown_opacity * 100.0)));
     double lx = std::max(static_cast<double>(pad), minus_r.x - 72.0 * scale);
     draw_plain_text(cr, pct, static_cast<int>(lx),
                     static_cast<int>(minus_r.y + 5.0 * scale), 0,
                     "Sans 9", 0.90, 0.90, 0.94, 0.86, true);
+    if (widget_mode && widget_type == "pip" && pip_is_video())
+        pip_draw_media_controls(cr, pad, scale);
 }
 
 // ---------------------------------------------------------------------------
@@ -320,6 +345,14 @@ static void paint_overlay_frame(cairo_t* cr)
     }
 }
 
+static void publish_visible_frame(const void* pixels, int width, int height, int stride)
+{
+    if (widget_mode && widget_privacy)
+        clear_obs_mirror(width, height);
+    else
+        publish_obs_mirror(pixels, width, height, stride);
+}
+
 void render()
 {
     if (!configured || geom.w <= 0 || geom.h <= 0)
@@ -342,7 +375,7 @@ void render()
         paint_overlay_frame(cr);
         cairo_destroy(cr);
         cairo_surface_flush(cs);
-        publish_obs_mirror(pixels.data(), buf_w, buf_h, buf_w * 4);
+        publish_visible_frame(pixels.data(), buf_w, buf_h, buf_w * 4);
         cairo_surface_destroy(cs);
         win32_present(pixels.data(), buf_w, buf_h, buf_w * 4, hidden);
         return;
@@ -365,7 +398,7 @@ void render()
         paint_overlay_frame(cr);
         cairo_destroy(cr);
         cairo_surface_flush(cs);
-        publish_obs_mirror(pixels.data(), buf_w, buf_h, buf_w * 4);
+        publish_visible_frame(pixels.data(), buf_w, buf_h, buf_w * 4);
         cairo_surface_destroy(cs);
         x11_present(pixels.data(), buf_w, buf_h, buf_w * 4, hidden);
         return;
@@ -388,7 +421,7 @@ void render()
     cairo_scale(cr, surface_scale, surface_scale);
 
     paint_overlay_frame(cr);
-    publish_obs_mirror(buffer->data, buf_w, buf_h, buf_w * 4);
+    publish_visible_frame(buffer->data, buf_w, buf_h, buf_w * 4);
 
     if (hidden) {
         if (!hidden_committed) {

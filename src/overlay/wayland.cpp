@@ -5,6 +5,44 @@ static zwlr_layer_surface_v1_listener layer_listener{};
 static wl_output_listener output_listener{};
 static wl_pointer_listener pointer_listener{};
 static wl_seat_listener seat_listener{};
+static zwp_relative_pointer_v1_listener relative_pointer_listener{};
+
+static void apply_drag_motion(double dx, double dy)
+{
+    if (drag == DragMode::None || !interactive)
+        return;
+    if (drag == DragMode::Move) {
+        int new_x = drag_start_geom.x + static_cast<int>(std::lround(dx));
+        int new_y = drag_start_geom.y + static_cast<int>(std::lround(dy));
+        new_x = std::clamp(new_x, 0, std::max(0, output_w - 60));
+        new_y = std::clamp(new_y, 0, std::max(0, output_h - 40));
+        if (new_x != geom.x || new_y != geom.y) {
+            geom.x = new_x;
+            geom.y = new_y;
+            apply_geometry_to_backend();
+            request_render();
+        }
+    } else if (drag == DragMode::Resize) {
+        Geometry ng;
+        compute_resize_geometry(drag_start_geom, drag_resize_corner, dx, dy,
+                                pip_video_aspect(), ng);
+        if (ng.x != geom.x || ng.y != geom.y || ng.w != geom.w || ng.h != geom.h) {
+            geom = ng;
+            apply_geometry_to_backend();
+            request_render();
+        }
+    }
+}
+
+static void relative_pointer_motion(void*, zwp_relative_pointer_v1*, uint32_t, uint32_t,
+                                    wl_fixed_t dx, wl_fixed_t dy, wl_fixed_t, wl_fixed_t)
+{
+    if (drag == DragMode::None || !interactive)
+        return;
+    drag_accum_dx += wl_fixed_to_double(dx);
+    drag_accum_dy += wl_fixed_to_double(dy);
+    apply_drag_motion(drag_accum_dx, drag_accum_dy);
+}
 static wl_registry_listener registry_listener{};
 
 static bool g_exit_requested = false;
@@ -146,33 +184,18 @@ static void pointer_motion(void*, wl_pointer*, uint32_t, wl_fixed_t sx, wl_fixed
     double ny = wl_fixed_to_double(sy);
     pointer_x = static_cast<int>(std::lround(nx));
     pointer_y = static_cast<int>(std::lround(ny));
+    if (widget_mode && interactive && pip_is_video() &&
+        pip_pointer_motion(nx, ny))
+        request_render();
     if (drag == DragMode::None)
         return;
-    if (drag == DragMode::Move) {
-        int new_x = drag_start_geom.x + static_cast<int>(std::lround(nx - drag_start_px));
-        int new_y = drag_start_geom.y + static_cast<int>(std::lround(ny - drag_start_py));
-        new_x = std::clamp(new_x, 0, std::max(0, output_w - 60));
-        new_y = std::clamp(new_y, 0, std::max(0, output_h - 40));
-        if (new_x != geom.x || new_y != geom.y) {
-            geom.x = new_x;
-            geom.y = new_y;
-            if (layer_surface)
-                zwlr_layer_surface_v1_set_margin(layer_surface, geom.y, 0, 0, geom.x);
-            request_render();
-        }
-    } else if (drag == DragMode::Resize) {
-        int new_w = drag_start_geom.w + static_cast<int>(std::lround(nx - drag_start_px));
-        int new_h = drag_start_geom.h + static_cast<int>(std::lround(ny - drag_start_py));
-        new_w = std::clamp(new_w, min_geom_w(), std::max(min_geom_w(), output_w - geom.x));
-        new_h = std::clamp(new_h, min_geom_h(), std::max(min_geom_h(), output_h - geom.y));
-        if (new_w != geom.w || new_h != geom.h) {
-            geom.w = new_w;
-            geom.h = new_h;
-            if (layer_surface)
-                zwlr_layer_surface_v1_set_size(layer_surface, geom.w, geom.h);
-            request_render();
-        }
-    }
+    if (pointer_has_relative)
+        return;
+    // Fallback for compositors without relative-pointer: use the surface-local
+    // coordinates with the drag's starting output position.
+    double dx = geom.x + nx - drag_start_px;
+    double dy = geom.y + ny - drag_start_py;
+    apply_drag_motion(dx, dy);
 }
 
 static void pointer_button(void*, wl_pointer*, uint32_t, uint32_t, uint32_t button, uint32_t state)
@@ -200,6 +223,8 @@ static void pointer_button(void*, wl_pointer*, uint32_t, uint32_t, uint32_t butt
                 widget_toggle_stopwatch();
             else if (widget_type == "countdown")
                 widget_toggle_countdown();
+            else if (widget_type == "pip")
+                widget_toggle_pip_pause();
             return;
         }
         if (widget_mode && button == BTN_LEFT && widget_has_primary_controls() &&
@@ -210,22 +235,34 @@ static void pointer_button(void*, wl_pointer*, uint32_t, uint32_t, uint32_t butt
                 widget_reset_stopwatch();
             else if (widget_type == "countdown")
                 widget_reset_countdown();
+            else if (widget_type == "pip")
+                widget_toggle_privacy();
             return;
         }
+        if (widget_mode && button == BTN_LEFT && pip_is_video() &&
+            pip_pointer_press(pointer_x, pointer_y))
+            return;
         if (button == BTN_LEFT && drag == DragMode::None) {
             drag = DragMode::Move;
             drag_start_geom = geom;
-            drag_start_px = pointer_x;
-            drag_start_py = pointer_y;
+            drag_start_px = geom.x + pointer_x;
+            drag_start_py = geom.y + pointer_y;
+            drag_accum_dx = 0.0;
+            drag_accum_dy = 0.0;
             request_render();
         } else if (button == BTN_RIGHT && drag == DragMode::None) {
             drag = DragMode::Resize;
             drag_start_geom = geom;
-            drag_start_px = pointer_x;
-            drag_start_py = pointer_y;
+            drag_resize_corner = detect_resize_corner(geom, pointer_x, pointer_y);
+            drag_start_px = geom.x + pointer_x;
+            drag_start_py = geom.y + pointer_y;
+            drag_accum_dx = 0.0;
+            drag_accum_dy = 0.0;
             request_render();
         }
     } else if (state == WL_POINTER_BUTTON_STATE_RELEASED) {
+        if (widget_mode && button == BTN_LEFT && pip_pointer_release())
+            request_render();
         if (drag != DragMode::None) {
             drag = DragMode::None;
             save_geometry();
@@ -245,12 +282,29 @@ static void pointer_axis(void*, wl_pointer*, uint32_t, uint32_t axis, wl_fixed_t
     request_render();
 }
 
+static void ensure_relative_pointer()
+{
+    if (relative_pointer || !relative_pointer_manager || !pointer)
+        return;
+    relative_pointer = zwp_relative_pointer_manager_v1_get_relative_pointer(
+        relative_pointer_manager, pointer);
+    zwp_relative_pointer_v1_add_listener(relative_pointer, &relative_pointer_listener, nullptr);
+    pointer_has_relative = true;
+    std::fprintf(stderr, "[%s] relative-pointer enabled for drag/resize\n", mode_tag());
+}
+
 static void seat_capabilities(void*, wl_seat* s, uint32_t caps)
 {
     if ((caps & WL_SEAT_CAPABILITY_POINTER) && !pointer) {
         pointer = wl_seat_get_pointer(s);
         wl_pointer_add_listener(pointer, &pointer_listener, nullptr);
+        ensure_relative_pointer();
     } else if (!(caps & WL_SEAT_CAPABILITY_POINTER) && pointer) {
+        if (relative_pointer) {
+            zwp_relative_pointer_v1_destroy(relative_pointer);
+            relative_pointer = nullptr;
+        }
+        pointer_has_relative = false;
         wl_pointer_destroy(pointer);
         pointer = nullptr;
     }
@@ -282,6 +336,15 @@ static void registry_global(void*, wl_registry* reg, uint32_t name,
     } else if (std::strcmp(iface, zwlr_layer_shell_v1_interface.name) == 0) {
         layer_shell = static_cast<zwlr_layer_shell_v1*>(
             wl_registry_bind(reg, name, &zwlr_layer_shell_v1_interface, std::min(version, 4u)));
+    } else if (std::strcmp(iface, zwlr_screencopy_manager_v1_interface.name) == 0) {
+        screencopy_manager = static_cast<zwlr_screencopy_manager_v1*>(
+            wl_registry_bind(reg, name, &zwlr_screencopy_manager_v1_interface,
+                             std::min(version, 3u)));
+    } else if (std::strcmp(iface, zwp_relative_pointer_manager_v1_interface.name) == 0) {
+        relative_pointer_manager = static_cast<zwp_relative_pointer_manager_v1*>(
+            wl_registry_bind(reg, name, &zwp_relative_pointer_manager_v1_interface,
+                             std::min(version, 1u)));
+        ensure_relative_pointer();
     }
 }
 
@@ -309,6 +372,7 @@ bool setup_wayland()
     pointer_listener.axis = pointer_axis;
     seat_listener.capabilities = seat_capabilities;
     seat_listener.name = seat_name;
+    relative_pointer_listener.relative_motion = relative_pointer_motion;
     registry_listener.global = registry_global;
     registry_listener.global_remove = registry_remove;
 
@@ -322,6 +386,7 @@ bool setup_wayland()
     }
     if (seat) {
         wl_display_roundtrip(display);
+        ensure_relative_pointer();
     } else {
         std::fprintf(stderr, "[%s] no wl_seat available\n", mode_tag());
     }
@@ -335,8 +400,17 @@ bool setup_wayland()
                                      : media_mode ? "live-chat-media"
                                      : widget_mode ? widget_namespace.c_str()
                                                    : "live-chat-overlay";
+    uint32_t layer_id = ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY;
+    if (widget_mode) {
+        if (widget_layer == "background")
+            layer_id = ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND;
+        else if (widget_layer == "bottom")
+            layer_id = ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM;
+        else if (widget_layer == "top")
+            layer_id = ZWLR_LAYER_SHELL_V1_LAYER_TOP;
+    }
     layer_surface = zwlr_layer_shell_v1_get_layer_surface(
-        layer_shell, surface, output, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY, layer_namespace);
+        layer_shell, surface, output, layer_id, layer_namespace);
     zwlr_layer_surface_v1_add_listener(layer_surface, &layer_listener, nullptr);
     zwlr_layer_surface_v1_set_size(layer_surface, geom.w, geom.h);
     zwlr_layer_surface_v1_set_anchor(
@@ -360,6 +434,8 @@ bool setup_wayland()
 
 void teardown_wayland()
 {
+    if (relative_pointer) { zwp_relative_pointer_v1_destroy(relative_pointer); relative_pointer = nullptr; }
+    pointer_has_relative = false;
     if (pointer) { wl_pointer_destroy(pointer); pointer = nullptr; }
     if (seat) { wl_seat_destroy(seat); seat = nullptr; }
     for (auto& info : outputs) {
@@ -384,6 +460,26 @@ static void maybe_render()
     render_requested = false;
     last_render_time = now;
     render();
+}
+
+void wayland_apply_widget_layer()
+{
+    if (!widget_mode || !layer_surface)
+        return;
+    if (wl_proxy_get_version(reinterpret_cast<wl_proxy*>(layer_surface)) < 2)
+        return;
+    uint32_t layer_id = ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY;
+    if (widget_layer == "background")
+        layer_id = ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND;
+    else if (widget_layer == "bottom")
+        layer_id = ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM;
+    else if (widget_layer == "top")
+        layer_id = ZWLR_LAYER_SHELL_V1_LAYER_TOP;
+    zwlr_layer_surface_v1_set_layer(layer_surface, layer_id);
+    if (surface)
+        wl_surface_commit(surface);
+    if (display)
+        wl_display_flush(display);
 }
 
 void run_event_loop()

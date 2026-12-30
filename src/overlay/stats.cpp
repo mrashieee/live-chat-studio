@@ -74,9 +74,9 @@ static std::string format_money_value(const StreamCounters& all, const StreamCou
 
 static bool platform_configured(int idx)
 {
-    if (idx == 0) return !trim_copy(youtube_url).empty();
-    if (idx == 1) return !trim_copy(twitch_url).empty();
-    if (idx == 2) return !trim_copy(kick_url).empty();
+    if (idx == 0) return youtube_enabled && !trim_copy(youtube_url).empty();
+    if (idx == 1) return twitch_enabled && !trim_copy(twitch_url).empty();
+    if (idx == 2) return kick_enabled && !trim_copy(kick_url).empty();
     return false;
 }
 

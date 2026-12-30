@@ -15,6 +15,7 @@ BuildRequires:  wayland-protocols-devel
 BuildRequires:  libX11-devel
 BuildRequires:  libXfixes-devel
 BuildRequires:  libXrandr-devel
+BuildRequires:  libXcomposite-devel
 BuildRequires:  cairo-devel
 BuildRequires:  pango-devel
 BuildRequires:  glib2-devel

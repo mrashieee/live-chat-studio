@@ -29,10 +29,15 @@ The supported Windows distribution is a portable folder, not an installer.
    page (or build it below) and extract `LiveChatStudio\` somewhere permanent.
 2. Run `live-chat-studio.exe`. The folder already contains GTK4, libadwaita,
    Cairo/Pango, GdkPixbuf, the Python broker runtime with requests/websockets,
-   font and icon data and the OBS plugin DLL.
-3. Paste channel links in **Channels**, press **Apply changes**, then flip the
-   header switch on. Overlays are click-through layered windows; **Edit all**
-   enables placement, drag/resize, opacity +/- and the close button.
+   font and icon data and the OBS plugin DLL. Nothing runs by default: the
+   first-run setup asks which services (YouTube, Twitch, Kick) and overlays
+   (Chat, Alerts, Statistics, Widgets) you want.
+3. Choose services and overlays in the setup dialog, optionally paste links,
+   then press **Start selected overlays** or **Save without starting**. Later
+   use per-service switches and links in **Channels** with **Apply changes**,
+   and toggle or select overlays in **Surfaces**. The header switch starts only
+   the selected overlays. Overlays are click-through layered windows; **Edit
+   all** enables placement, drag/resize, opacity +/- and the close button.
 4. Optional OBS: copy `obs-plugins\64bit\live-chat-overlay.dll` to
    `<OBS install>\obs-plugins\64bit\` and `data\obs-plugins\live-chat-overlay\`
    to `<OBS install>\data\obs-plugins\live-chat-overlay\`, restart OBS, then
@@ -115,7 +120,8 @@ Build dependencies:
 - Wayland client, Cairo, Pango, GLib, libevdev, GDK-Pixbuf
 - X11: `libX11` and `libXfixes` development packages (enables the X11 backend;
   Meson skips it when the pkg-config modules `x11`/`xfixes` are absent), plus
-  `libXrandr` for XRandR output selection (optional; falls back to the full X
+  `libXrandr` for XRandR output selection and `libXcomposite` for hidden-window
+  picture-in-picture capture (both optional; XRandR falls back to the full X
   screen)
 - GTK 4, libadwaita, GSettings desktop schemas
 - Optional: OBS Studio development headers (`libobs.pc`) for the native plugin
@@ -131,10 +137,10 @@ Package names (names can vary slightly by release):
 
 | Distribution | Build dependencies | Python runtime packages |
 | --- | --- | --- |
-| Fedora | `gcc gcc-c++ meson ninja-build pkgconf-pkg-config wayland-devel wayland-protocols-devel libX11-devel libXfixes-devel libXrandr-devel cairo-devel pango-devel glib2-devel libevdev-devel gdk-pixbuf2-devel gtk4-devel libadwaita-devel gsettings-desktop-schemas-devel` | `python3-requests python3-websockets` |
-| Debian / Ubuntu | `build-essential meson ninja-build pkg-config libwayland-dev libwayland-bin wayland-protocols libx11-dev libxfixes-dev libxrandr-dev libcairo2-dev libpango1.0-dev libglib2.0-dev libevdev-dev libgdk-pixbuf-2.0-dev libgtk-4-dev libadwaita-1-dev gsettings-desktop-schemas-dev` | `python3-requests python3-websockets` |
-| Arch | `base-devel meson ninja pkgconf wayland wayland-protocols libx11 libxfixes libxrandr cairo pango glib2 libevdev gdk-pixbuf2 gtk4 libadwaita gsettings-desktop-schemas` | `python-requests python-websockets` |
-| openSUSE | `gcc gcc-c++ meson ninja pkg-config wayland-devel wayland-protocols-devel libX11-devel libXfixes-devel libXrandr-devel cairo-devel pango-devel glib2-devel libevdev-devel gdk-pixbuf-devel gtk4-devel libadwaita-devel gsettings-desktop-schemas-devel` | `python3-requests python3-websockets` |
+| Fedora | `gcc gcc-c++ meson ninja-build pkgconf-pkg-config wayland-devel wayland-protocols-devel libX11-devel libXfixes-devel libXrandr-devel libXcomposite-devel cairo-devel pango-devel glib2-devel libevdev-devel gdk-pixbuf2-devel gtk4-devel libadwaita-devel gsettings-desktop-schemas-devel` | `python3-requests python3-websockets` |
+| Debian / Ubuntu | `build-essential meson ninja-build pkg-config libwayland-dev libwayland-bin wayland-protocols libx11-dev libxfixes-dev libxrandr-dev libxcomposite-dev libcairo2-dev libpango1.0-dev libglib2.0-dev libevdev-dev libgdk-pixbuf-2.0-dev libgtk-4-dev libadwaita-1-dev gsettings-desktop-schemas-dev` | `python3-requests python3-websockets` |
+| Arch | `base-devel meson ninja pkgconf wayland wayland-protocols libx11 libxfixes libxrandr libxcomposite cairo pango glib2 libevdev gdk-pixbuf2 gtk4 libadwaita gsettings-desktop-schemas` | `python-requests python-websockets` |
+| openSUSE | `gcc gcc-c++ meson ninja pkg-config wayland-devel wayland-protocols-devel libX11-devel libXfixes-devel libXrandr-devel libXcomposite-devel cairo-devel pango-devel glib2-devel libevdev-devel gdk-pixbuf-devel gtk4-devel libadwaita-devel gsettings-desktop-schemas-devel` | `python3-requests python3-websockets` |
 
 Optional OBS plugin build dependencies: `obs-studio-devel` (Fedora/openSUSE),
 `obs-studio` (Arch), `libobs-dev` (Debian/Ubuntu), `obs-studio` (Nix). If the
@@ -264,11 +270,11 @@ These are only invoked when the related feature is enabled:
 - `pw-play`, `paplay` or `mpv` (Linux), PowerShell `MediaPlayer` (Windows)
   — alert sounds
 - `spd-say` (Linux), PowerShell `System.Speech` (Windows) — spoken alert TTS
-- `niri` — Wayland output discovery dropdown in Studio (automatic first output
-  works elsewhere)
-- `xrandr` — optional X11 output discovery and selection in Studio/overlays
-  (falls back to the full X screen); Windows enumerates monitors natively
+- Studio output discovery uses GDK monitor connectors (Hyprland, Sway, River
+  and X11); `niri msg outputs` and `xrandr --query` are optional fallbacks
+  (automatic first output always works); Windows enumerates monitors natively
 - `tar` / `tar.exe` — Studio config export/import
+- `ffmpeg` and `ffprobe` — optional video playback in the Picture-in-picture widget (`video:/path/or/url`); capture sources do not need them
 
 On Wayland, use a compositor with `wlr-layer-shell`; GNOME/Mutter and KDE
 Plasma do not expose it directly. On X11, a compositing manager is needed for

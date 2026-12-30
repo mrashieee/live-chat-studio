@@ -11,14 +11,36 @@ Location on Linux: `$XDG_CONFIG_HOME/live-chat-overlay/config.conf` (default
 `%USERPROFILE%\.config\live-chat-overlay\config.conf`. The same layout applies
 to `widgets.conf` and `*-geometry.conf`.
 
-### Stream links
+### Stream links and service switches
 
 | Key | Default | Description |
 | --- | --- | --- |
 | `youtube_url` | empty | YouTube video URL, `/live` channel URL, handle or channel name |
 | `twitch_url` | empty | Twitch channel URL or channel name |
 | `kick_url` | empty | Kick channel URL or channel slug |
+| `youtube_enabled` | `false` (fresh) | Connect YouTube when true and `youtube_url` is set; off keeps a saved link disconnected |
+| `twitch_enabled` | `false` (fresh) | Connect Twitch when true and `twitch_url` is set |
+| `kick_enabled` | `false` (fresh) | Connect Kick when true and `kick_url` is set |
 | `output_name` | empty | Wayland output name (e.g. `eDP-1`), X11 XRandR output name, or Windows monitor device name (e.g. `\\.\DISPLAY1`); empty = primary/first available output. X11 falls back to the full X screen when XRandR or the name is unavailable; Windows falls back to the primary monitor |
+
+Legacy configs without `*_enabled` keys keep the old behaviour: a non-empty
+URL connects that service and existing overlays stay selected. Fresh configs
+write explicit values.
+
+### Services and overlay selection
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `setup_complete` | `false` (fresh) | Whether the first-run setup dialog has been saved or skipped |
+| `overlay_chat_enabled` | `false` (fresh) | Include the chat overlay when the header switch or setup starts overlays |
+| `overlay_alerts_enabled` | `false` (fresh) | Include the alerts overlay |
+| `overlay_stats_enabled` | `false` (fresh) | Include the statistics overlay |
+| `overlay_widgets_enabled` | `false` (fresh) | Include every widget from `widgets.conf` |
+
+Fresh installs start with no overlay selected and no overlay process running.
+The Setup assistant, first-run dialog and Surfaces toggles write these keys;
+the header switch starts only the true entries. Individual Surfaces toggles
+also start or stop that overlay immediately.
 
 Environment overrides (not written to `config.conf`):
 
@@ -84,8 +106,8 @@ Global style/scope keys:
 | `superchat_currency` | empty | Currency symbol/code shown for Super Chat totals and goals (e.g. `$`, `₹`, `€`, `£`). Empty auto-detects from Super Chat badges. Studio writes this key on Apply. |
 
 Per-platform counters are controlled separately. The overlay renders a section
-with the platform logo only when that platform's link (`youtube_url`,
-`twitch_url`, `kick_url`) is non-empty:
+with the platform logo only when that platform is enabled (`*_enabled=true`)
+and its link (`youtube_url`, `twitch_url`, `kick_url`) is non-empty:
 
 | Platform code | Link | Metrics shown |
 | --- | --- | --- |
@@ -161,7 +183,28 @@ widget.goal-1.goal=10
 
 Common fields: `type`, `title`, `show_title`, `title_pos`, `title_align`,
 `opacity`, `font_size`, `scale`, `text`, `image_path`, `counter_source`,
-`goal`, `countdown_seconds`.
+`goal`, `countdown_seconds`, `pip_source`, `pip_opacity`, `pip_fit`,
+`layer`, `privacy`.
+
+Picture-in-picture and per-widget fields:
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `pip_source` | empty | Source for `pip` widgets: `video:/path/or/url` (needs `ffmpeg`/`ffprobe`; silent, local files loop), `region:x,y,w,h`, `window:TITLE`, `hwnd:0x...` (Windows), `x11:0x...` (X11/XWayland), or `screen`/`output` |
+| `pip_opacity` | `0.85` | Video/capture content opacity (0.0–1.0); independent of panel `opacity` |
+| `pip_fit` | `cover` | `cover` (crop fill) or `contain` (letterbox) |
+| `pip_loop` | `true` | Loop local video files; set `false` to stop at the end (press Play to replay) |
+| `layer` | `overlay` | `overlay`, `top`, `bottom` or `background`; Wayland layer-shell layer, approximated on Windows/X11 |
+| `privacy` | `false` | Hide this widget from the OBS source mirror; Windows also excludes it from screen capture via `WDA_EXCLUDEFROMCAPTURE` |
+
+`video:` playback runs `ffmpeg` as a child process and reads raw BGRA frames;
+play/pause stops and resumes reading (which backpressures ffmpeg), Reload
+restarts the process. Video audio is not routed into the overlay. `region:` coordinates are logical coordinates on the selected output on
+Wayland (captured with `wlr-screencopy`) and desktop coordinates on X11 and
+Windows. `window:TITLE` matches a case-insensitive title substring; Windows
+uses `PrintWindow` with screen fallback, X11 uses XComposite for redirected
+windows when built with `libXcomposite`, and Wayland tries XWayland windows
+only as a best-effort fallback. A minimised window cannot be captured.
 
 - `title_pos`: `above` (above the value, default), `below` (below the value),
   `before` (same-line prefix) or `after` (same-line suffix). Before/after titles
@@ -176,7 +219,7 @@ Common fields: `type`, `title`, `show_title`, `title_pos`, `title_align`,
   (`true`/`false`).
 
 - `type`: `counter`, `stopwatch`, `text`, `image`, `countdown`, `clock`,
-  `goal`, `ticker`.
+  `goal`, `ticker`, `pip`.
 - `counter_source` for `goal`: `subs`, `gifts`, `raids`, `superchat`,
   `likes`, `comments`. The widget renders `current / target` with a bar. `comments` is displayed as Chats in Studio.
 - `counter_source` for `ticker`: `comments` or `alerts`.

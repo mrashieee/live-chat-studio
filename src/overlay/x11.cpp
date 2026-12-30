@@ -215,6 +215,8 @@ void start_drag(DragMode mode, double x_root, double y_root)
 {
     drag = mode;
     drag_start_geom = geom;
+    if (mode == DragMode::Resize)
+        drag_resize_corner = detect_resize_corner(geom, pointer_x, pointer_y);
     drag_start_px = x_root;
     drag_start_py = y_root;
     if (!g_grab) {
@@ -229,8 +231,17 @@ void start_drag(DragMode mode, double x_root, double y_root)
 
 void end_drag()
 {
-    if (drag == DragMode::None)
+    bool pip_released = widget_mode && pip_pointer_release();
+    if (drag == DragMode::None) {
+        if (pip_released) {
+            if (g_grab && g_dpy) {
+                XUngrabPointer(g_dpy, CurrentTime);
+                g_grab = false;
+            }
+            request_render();
+        }
         return;
+    }
     drag = DragMode::None;
     if (g_grab) {
         XUngrabPointer(g_dpy, CurrentTime);
@@ -274,6 +285,8 @@ void handle_button_press(const XButtonEvent& ev)
             widget_toggle_stopwatch();
         else if (widget_type == "countdown")
             widget_toggle_countdown();
+        else if (widget_type == "pip")
+            widget_toggle_pip_pause();
         return;
     }
     if (widget_mode && ev.button == Button1 && widget_has_primary_controls() &&
@@ -284,6 +297,19 @@ void handle_button_press(const XButtonEvent& ev)
             widget_reset_stopwatch();
         else if (widget_type == "countdown")
             widget_reset_countdown();
+        else if (widget_type == "pip")
+            widget_toggle_privacy();
+        return;
+    }
+    if (widget_mode && ev.button == Button1 && pip_is_video() &&
+        pip_pointer_press(pointer_x, pointer_y)) {
+        if (pip_seek_dragging() && g_dpy && g_win) {
+            int rc = XGrabPointer(g_dpy, g_win, True,
+                                  ButtonReleaseMask | PointerMotionMask,
+                                  GrabModeAsync, GrabModeAsync,
+                                  0, 0, CurrentTime);
+            g_grab = (rc == GrabSuccess);
+        }
         return;
     }
     double lx = static_cast<double>(ev.x_root - g_out_x) / g_scale;
@@ -299,6 +325,9 @@ void handle_motion(const XMotionEvent& ev)
 {
     pointer_x = ev.x / g_scale;
     pointer_y = ev.y / g_scale;
+    if (widget_mode && interactive && pip_is_video() &&
+        pip_pointer_motion(pointer_x, pointer_y))
+        request_render();
     if (!interactive || drag == DragMode::None || !g_dpy || !g_win)
         return;
     double lx = static_cast<double>(ev.x_root - g_out_x) / g_scale;
@@ -316,15 +345,13 @@ void handle_motion(const XMotionEvent& ev)
             request_render();
         }
     } else if (drag == DragMode::Resize) {
-        int new_w = drag_start_geom.w + static_cast<int>(std::lround(lx - drag_start_px));
-        int new_h = drag_start_geom.h + static_cast<int>(std::lround(ly - drag_start_py));
-        new_w = std::clamp(new_w, min_geom_w(), std::max(min_geom_w(), output_w - geom.x));
-        new_h = std::clamp(new_h, min_geom_h(), std::max(min_geom_h(), output_h - geom.y));
-        if (new_w != geom.w || new_h != geom.h) {
-            geom.w = new_w;
-            geom.h = new_h;
-            XResizeWindow(g_dpy, g_win, geom.w * g_scale, geom.h * g_scale);
-            XFlush(g_dpy);
+        Geometry ng;
+        compute_resize_geometry(drag_start_geom, drag_resize_corner,
+                                lx - drag_start_px, ly - drag_start_py,
+                                pip_video_aspect(), ng);
+        if (ng.x != geom.x || ng.y != geom.y || ng.w != geom.w || ng.h != geom.h) {
+            geom = ng;
+            x11_apply_geometry();
             request_render();
         }
     }
@@ -457,6 +484,17 @@ void teardown_x11()
     g_out_x = g_out_y = 0;
     g_scale = 1;
     x11_backend = false;
+}
+
+void x11_apply_widget_layer()
+{
+    if (!widget_mode || !g_dpy || !g_win)
+        return;
+    if (widget_layer == "bottom" || widget_layer == "background")
+        XLowerWindow(g_dpy, g_win);
+    else
+        XRaiseWindow(g_dpy, g_win);
+    XFlush(g_dpy);
 }
 
 void x11_apply_geometry()

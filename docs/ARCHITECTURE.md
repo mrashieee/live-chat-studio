@@ -41,7 +41,7 @@ the broker/stats overlay).
 - `backend/live_chat_backend/broker.py` takes an exclusive file lock in
   `broker.lock` (`fcntl.flock` on Linux, `msvcrt.locking` on Windows), so
   concurrent overlay starts cannot create duplicate brokers.
-- The broker watches `config.conf`. When a stream link changes, it restarts its
+- The broker watches `config.conf`. When a stream link or service enable switch changes, it restarts its
   platform workers with a new generation; messages from old workers are ignored.
 - When the last overlay disconnects, the broker waits 8 seconds and exits.
 
@@ -83,7 +83,8 @@ History files use a timestamp column followed by the same five base64 fields.
 | `alerts.cpp` | Alert filtering, queue, fade/slide transition, images, sound/TTS, queue commands, alert renderer |
 | `stats.cpp` | Statistics rows, goals/progress bars and scope formatting |
 | `media.cpp` | URL media download/cache, image decode/animation, media renderer, alert image animation |
-| `widgets.cpp` | Widget config/state, counters/stopwatches/countdowns, text/image/clock/goal/ticker renderers |
+| `pip.cpp` | Picture-in-picture capture (Win32 GDI window/region, X11 XComposite/region, Wayland `wlr-screencopy`), PiP pause/reload, per-widget layer/privacy application |
+| `widgets.cpp` | Widget config/state, counters/stopwatches/countdowns, text/image/clock/goal/ticker/pip renderers |
 
 The modules share the state declared inline in `overlay.hpp`. No module starts
 threads; all rendering and IPC handling happens on the single active backend

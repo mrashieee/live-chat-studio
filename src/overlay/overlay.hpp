@@ -21,6 +21,8 @@
 #endif
 #include <wayland-client.h>
 #include <wlr-layer-shell-unstable-v1-client-protocol.h>
+#include <wlr-screencopy-unstable-v1-client-protocol.h>
+#include <relative-pointer-unstable-v1-client-protocol.h>
 #include <linux/input-event-codes.h>
 #include <poll.h>
 #include <unistd.h>
@@ -76,6 +78,9 @@ struct Geometry {
     int w = 420;
     int h = 560;
 };
+
+enum class ResizeCorner { TopLeft, TopRight, BottomLeft, BottomRight };
+inline ResizeCorner drag_resize_corner = ResizeCorner::BottomRight;
 
 struct OverlayConfig {
     double font_size = 13.0;
@@ -227,6 +232,9 @@ inline StreamCounters session_platform_counters[3];
 inline std::string youtube_url;
 inline std::string twitch_url;
 inline std::string kick_url;
+inline bool youtube_enabled = false;
+inline bool twitch_enabled = false;
+inline bool kick_enabled = false;
 inline bool counters_loaded = false;
 inline bool session_loaded = false;
 inline bool session_active = false;
@@ -267,6 +275,15 @@ inline std::chrono::steady_clock::time_point widget_ticker_last_read{};
 inline std::vector<std::string> widget_ticker_source_lines;
 inline std::chrono::steady_clock::time_point widget_clock_last{};
 
+// Picture-in-picture, per-widget privacy and layer selection.
+inline std::string widget_pip_source;
+inline double widget_pip_opacity = 0.85;
+inline std::string widget_pip_fit = "cover";
+inline bool widget_pip_loop = true;
+inline bool widget_pip_paused = false;
+inline std::string widget_layer = "overlay";
+inline bool widget_privacy = false;
+
 // Media/image animation state.
 inline GdkPixbufAnimation* media_anim = nullptr;
 inline GdkPixbufAnimationIter* media_iter = nullptr;
@@ -300,6 +317,10 @@ inline wl_display* display = nullptr;
 inline wl_registry* registry = nullptr;
 inline wl_compositor* compositor = nullptr;
 inline wl_shm* shm = nullptr;
+inline zwlr_screencopy_manager_v1* screencopy_manager = nullptr;
+inline zwp_relative_pointer_manager_v1* relative_pointer_manager = nullptr;
+inline zwp_relative_pointer_v1* relative_pointer = nullptr;
+inline bool pointer_has_relative = false;
 inline wl_seat* seat = nullptr;
 inline wl_pointer* pointer = nullptr;
 inline wl_output* output = nullptr;
@@ -327,6 +348,8 @@ inline DragMode drag = DragMode::None;
 inline Geometry drag_start_geom;
 inline double drag_start_px = 0.0;
 inline double drag_start_py = 0.0;
+inline double drag_accum_dx = 0.0;
+inline double drag_accum_dy = 0.0;
 
 // Alert image animation cache.
 struct AlertImage {
@@ -367,6 +390,11 @@ bool load_geometry();
 void save_geometry();
 void reset_geometry();
 void apply_geometry_defaults();
+ResizeCorner detect_resize_corner(const Geometry& start, double local_x, double local_y);
+void compute_resize_geometry(const Geometry& start, ResizeCorner corner, double dx, double dy,
+                             double aspect, Geometry& out);
+void apply_geometry_to_backend();
+void apply_widget_aspect_ratio(double aspect);
 void ensure_config_exists();
 bool parse_bool_value(const std::string& value, bool fallback);
 bool parse_hex_color_value(const std::string& value, double& r, double& g, double& b);
@@ -397,6 +425,7 @@ void adjust_background_opacity(double delta);
 // widgets.cpp
 // ---------------------------------------------------------------------------
 void load_widget_config();
+void set_widget_field(const std::string& field, const std::string& value);
 void load_widget_state();
 void save_widget_state();
 void apply_widget_style();
@@ -544,10 +573,34 @@ void draw_media_content(cairo_t* cr, int pad, int top, int bottom, int content_w
 bool media_has_content();
 
 // ---------------------------------------------------------------------------
+// pip.cpp
+// ---------------------------------------------------------------------------
+void pip_load_config();
+void pip_shutdown();
+void pip_tick();
+void pip_draw_frame(cairo_t* cr, int x, int y, int w, int h, double opacity,
+                    const std::string& fit);
+int pip_timeout_ms();
+bool pip_is_video();
+double pip_video_aspect();
+void pip_draw_media_controls(cairo_t* cr, int pad, double scale);
+bool pip_pointer_press(double x, double y);
+bool pip_pointer_motion(double x, double y);
+bool pip_pointer_release();
+bool pip_seek_dragging();
+void widget_toggle_pip_pause();
+void widget_toggle_pip_loop();
+void widget_pip_reload();
+void widget_toggle_privacy();
+void widget_set_layer(const std::string& layer);
+void apply_widget_layer();
+
+// ---------------------------------------------------------------------------
 // obs_mirror.cpp
 // ---------------------------------------------------------------------------
 bool setup_obs_mirror();
 void publish_obs_mirror(const void* pixels, int width, int height, int stride);
+void clear_obs_mirror(int width, int height);
 void teardown_obs_mirror();
 
 // ---------------------------------------------------------------------------
@@ -579,6 +632,9 @@ void x11_update_input_region();
 void x11_apply_geometry();
 void x11_present(const unsigned char* pixels, int width, int height, int stride, bool hidden);
 int x11_fd();
+#ifdef HAVE_X11
+void x11_apply_widget_layer();
+#endif
 
 // ---------------------------------------------------------------------------
 // broker.cpp helpers
@@ -594,6 +650,7 @@ void teardown_win32();
 void run_event_loop_win32();
 void win32_apply_geometry();
 void win32_present(const unsigned char* pixels, int width, int height, int stride, bool hidden);
+void win32_apply_widget_layer();
 #endif
 
 #ifndef _WIN32
@@ -606,4 +663,5 @@ void run_event_loop();
 void layer_configure(void*, zwlr_layer_surface_v1* layer, uint32_t serial,
                      uint32_t width, uint32_t height);
 void layer_closed(void*, zwlr_layer_surface_v1*);
+void wayland_apply_widget_layer();
 #endif

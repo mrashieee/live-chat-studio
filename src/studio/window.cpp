@@ -5,6 +5,9 @@
 #define LIVE_CHAT_OVERLAY_VERSION "0.4.0"
 #endif
 
+static void update_channels_ui();
+static void update_stats_platform_visibility();
+
 static void on_alert_test_clicked(GtkButton*, gpointer)
 {
     if (!g_alert_test_kind)
@@ -26,9 +29,18 @@ void on_apply(GtkButton*, gpointer)
     auto old_kv = read_config();
     std::string old_output = cfg_str(old_kv, "output_name", "");
     std::map<std::string, std::string> updates;
+    updates["setup_complete"] = "true";
     updates["youtube_url"] = trim_copy(gtk_editable_get_text(GTK_EDITABLE(g_yt_entry)));
     updates["twitch_url"] = trim_copy(gtk_editable_get_text(GTK_EDITABLE(g_tw_entry)));
     updates["kick_url"] = trim_copy(gtk_editable_get_text(GTK_EDITABLE(g_kick_entry)));
+    updates["youtube_enabled"] = gtk_switch_get_active(g_yt_enabled) ? "true" : "false";
+    updates["twitch_enabled"] = gtk_switch_get_active(g_tw_enabled) ? "true" : "false";
+    updates["kick_enabled"] = gtk_switch_get_active(g_kick_enabled) ? "true" : "false";
+    auto overlay_sel = read_overlay_selection(old_kv);
+    updates["overlay_chat_enabled"] = overlay_sel.chat ? "true" : "false";
+    updates["overlay_alerts_enabled"] = overlay_sel.alerts ? "true" : "false";
+    updates["overlay_stats_enabled"] = overlay_sel.stats ? "true" : "false";
+    updates["overlay_widgets_enabled"] = overlay_sel.widgets ? "true" : "false";
 
     std::string new_output;
     if (g_output_dropdown) {
@@ -122,6 +134,8 @@ void on_apply(GtkButton*, gpointer)
     } else {
         set_status_from_error("Saved; overlays not running", out);
     }
+    update_channels_ui();
+    update_stats_platform_visibility();
     mark_config_dirty(false);
     refresh_states();
 }
@@ -132,10 +146,18 @@ static void on_all_overlays_toggled(GObject* obj, GParamSpec*, gpointer)
         return;
     GtkSwitch* toggle = GTK_SWITCH(obj);
     bool want = gtk_switch_get_active(toggle);
+    if (want && !any_overlay_selected(read_overlay_selection())) {
+        g_updating_process_switches = true;
+        gtk_switch_set_active(toggle, false);
+        g_updating_process_switches = false;
+        set_status("No overlays selected yet. Choose services and overlays in Setup.");
+        open_setup_dialog();
+        return;
+    }
     g_switch_busy_until[toggle] = g_get_monotonic_time() + 3500000;
     if (want) {
         start_all_overlays();
-        set_status("Starting all overlays and shared broker...");
+        set_status("Starting selected overlays and shared broker...");
     } else {
         stop_all_overlays();
         set_status("Stopped all overlays and shared broker");
@@ -365,7 +387,7 @@ static AdwPreferencesPage* build_overview_page()
 
     AdwPreferencesGroup* live = ADW_PREFERENCES_GROUP(make_group("Live status"));
     adw_preferences_group_set_description(live,
-        "The switch in the header starts and stops every overlay, widget and the shared broker.");
+        "Nothing runs until you choose overlays. The header switch starts only the overlays selected in Setup or Surfaces.");
     AdwActionRow* service_row = ADW_ACTION_ROW(adw_action_row_new());
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(service_row), "Overlay service");
     adw_action_row_set_subtitle(service_row, "Checking process state...");
@@ -387,6 +409,15 @@ static AdwPreferencesPage* build_overview_page()
     AdwPreferencesGroup* actions = ADW_PREFERENCES_GROUP(make_group("Quick actions"));
     adw_preferences_group_set_description(actions,
         "Fast controls for live placement, visibility, alert previews and history.");
+
+    AdwActionRow* setup_row = ADW_ACTION_ROW(adw_action_row_new());
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(setup_row), "Setup assistant");
+    adw_action_row_set_subtitle(setup_row,
+        "Choose streaming services (YouTube, Twitch, Kick) and which overlays should run");
+    add_row_button(setup_row, "Open", G_CALLBACK(+[](GtkButton*, gpointer) {
+        open_setup_dialog();
+    }), nullptr);
+    adw_preferences_group_add(actions, GTK_WIDGET(setup_row));
 
     AdwActionRow* place_row = ADW_ACTION_ROW(adw_action_row_new());
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(place_row), "Edit and visibility");
@@ -449,9 +480,9 @@ static AdwPreferencesPage* build_surfaces_page()
 {
     AdwPreferencesPage* page = new_page();
 
-    AdwPreferencesGroup* proc_group = ADW_PREFERENCES_GROUP(make_group("Overlay processes"));
+    AdwPreferencesGroup* proc_group = ADW_PREFERENCES_GROUP(make_group("Overlay selection and processes"));
     adw_preferences_group_set_description(proc_group,
-        "Each surface is an independent click-through overlay (Wayland layer-shell or X11 window). Toggle a process off to stop it.");
+        "Choose the overlays you want and start or stop them here. The header switch starts every selected overlay (Wayland layer-shell, X11 window or Windows layered window); unselected overlays stay off.");
     auto add_proc = [&](const char* title, const char* subtitle, const char* wrapper,
                         GtkSwitch** out_switch, GtkWidget** out_pill) {
         AdwActionRow* row = ADW_ACTION_ROW(adw_action_row_new());
@@ -471,6 +502,16 @@ static AdwPreferencesPage* build_surfaces_page()
     add_proc("Statistics overlay",
              "Subs, Gifts, Raids, Super Chat, Likes and Chats per platform",
              "live-chat-stats", &g_sw_stats, &g_stats_state_label);
+    {
+        AdwActionRow* row = ADW_ACTION_ROW(adw_action_row_new());
+        adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), "Widgets");
+        adw_action_row_set_subtitle(row,
+            "Counter, timer, text, media, goal and ticker overlays from the Widgets page");
+        g_widgets_state_label = make_status_pill("Stopped");
+        adw_action_row_add_suffix(row, g_widgets_state_label);
+        add_widgets_process_switch(row, &g_sw_widgets);
+        adw_preferences_group_add(proc_group, GTK_WIDGET(row));
+    }
     adw_preferences_page_add(page, proc_group);
 
     AdwPreferencesGroup* place_group = ADW_PREFERENCES_GROUP(make_group("Placement and visibility"));
@@ -523,32 +564,46 @@ static void update_channels_ui()
 {
     struct Channel {
         AdwEntryRow* entry;
+        GtkSwitch* enabled;
         AdwPreferencesGroup* group;
+        const char* service;
         const char* hint;
     };
     Channel channels[] = {
-        {g_yt_entry, g_yt_group, "YouTube live video, /live channel URL or handle"},
-        {g_tw_entry, g_tw_group, "Twitch channel URL or name"},
-        {g_kick_entry, g_kk_group, "Kick channel URL or slug"},
+        {g_yt_entry, g_yt_enabled, g_yt_group, "YouTube", "YouTube live video, /live channel URL or handle"},
+        {g_tw_entry, g_tw_enabled, g_tw_group, "Twitch", "Twitch channel URL or name"},
+        {g_kick_entry, g_kick_enabled, g_kk_group, "Kick", "Kick channel URL or slug"},
     };
     for (const auto& c : channels) {
         if (!c.entry || !c.group)
             continue;
         std::string url = trim_copy(gtk_editable_get_text(GTK_EDITABLE(c.entry)));
+        bool on = c.enabled && gtk_switch_get_active(c.enabled);
         std::string desc;
-        if (url.empty())
-            desc = std::string("Not linked. Paste a ") + c.hint + " above.";
-        else
-            desc = "Linked to " + url + ". Public chat connects when the overlays are running.";
+        if (!on) {
+            desc = std::string(c.service) + " is off. Turn it on to connect this service; "
+                   "a saved link stays stored but is ignored.";
+        } else if (url.empty()) {
+            desc = std::string(c.service) + " is on. Paste a " + c.hint + " above, then Apply changes.";
+        } else {
+            desc = std::string(c.service) + " linked to " + url +
+                   ". Public chat connects when the overlays are running.";
+        }
         adw_preferences_group_set_description(c.group, desc.c_str());
     }
 }
 
 static AdwPreferencesGroup* build_channel_group(const char* title, const char* entry_title,
-                                                const char* key, const std::map<std::string, std::string>& kv,
-                                                AdwEntryRow** out_entry)
+                                                const char* service, const char* key,
+                                                const std::map<std::string, std::string>& kv,
+                                                AdwEntryRow** out_entry, GtkSwitch** out_enabled)
 {
     AdwPreferencesGroup* group = ADW_PREFERENCES_GROUP(make_group(title));
+    AdwActionRow* enable_row = make_switch_row(
+        (std::string("Connect ") + title).c_str(),
+        "Off keeps this service disconnected even when a link is saved",
+        service_enabled_in_config(kv, service), out_enabled);
+    adw_preferences_group_add(group, GTK_WIDGET(enable_row));
     AdwEntryRow* entry = ADW_ENTRY_ROW(adw_entry_row_new());
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(entry), entry_title);
     gtk_editable_set_text(GTK_EDITABLE(entry), cfg_str(kv, key, "").c_str());
@@ -561,9 +616,12 @@ static AdwPreferencesPage* build_channels_page(const std::map<std::string, std::
 {
     AdwPreferencesPage* page = new_page();
 
-    g_yt_group = build_channel_group("YouTube", "YouTube Live URL", "youtube_url", kv, &g_yt_entry);
-    g_tw_group = build_channel_group("Twitch", "Twitch channel URL or name", "twitch_url", kv, &g_tw_entry);
-    g_kk_group = build_channel_group("Kick", "Kick channel URL or name", "kick_url", kv, &g_kick_entry);
+    g_yt_group = build_channel_group("YouTube", "YouTube Live URL", "youtube", "youtube_url",
+                                     kv, &g_yt_entry, &g_yt_enabled);
+    g_tw_group = build_channel_group("Twitch", "Twitch channel URL or name", "twitch", "twitch_url",
+                                     kv, &g_tw_entry, &g_tw_enabled);
+    g_kk_group = build_channel_group("Kick", "Kick channel URL or name", "kick", "kick_url",
+                                     kv, &g_kick_entry, &g_kick_enabled);
     adw_preferences_page_add(page, g_yt_group);
     adw_preferences_page_add(page, g_tw_group);
     adw_preferences_page_add(page, g_kk_group);
@@ -601,8 +659,8 @@ static AdwPreferencesPage* build_channels_page(const std::map<std::string, std::
     AdwActionRow* note_row = ADW_ACTION_ROW(adw_action_row_new());
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(note_row), "Local and login-free");
     adw_action_row_set_subtitle(note_row,
-        "Chats are read from public web endpoints. Leave a link empty to disable that platform. "
-        "Press Apply changes to reconnect workers when a link changes.");
+        "Chats are read from public web endpoints. Turn a service off or leave its link empty to "
+        "disable that platform. Press Apply changes to reconnect workers when a link or switch changes.");
     adw_action_row_set_subtitle_lines(note_row, 0);
     adw_preferences_group_add(notes, GTK_WIDGET(note_row));
     adw_preferences_page_add(page, notes);
@@ -803,18 +861,18 @@ static AdwPreferencesPage* build_alerts_page(const std::map<std::string, std::st
 
 static void update_stats_platform_visibility()
 {
-    auto link_set = [](AdwEntryRow* entry) {
-        if (!entry)
+    auto active = [](AdwEntryRow* entry, GtkSwitch* enabled) {
+        if (!entry || !enabled || !gtk_switch_get_active(enabled))
             return false;
         const char* text = gtk_editable_get_text(GTK_EDITABLE(entry));
         return text && !trim_copy(text).empty();
     };
     if (g_stat_group_yt)
-        gtk_widget_set_visible(GTK_WIDGET(g_stat_group_yt), link_set(g_yt_entry));
+        gtk_widget_set_visible(GTK_WIDGET(g_stat_group_yt), active(g_yt_entry, g_yt_enabled));
     if (g_stat_group_tw)
-        gtk_widget_set_visible(GTK_WIDGET(g_stat_group_tw), link_set(g_tw_entry));
+        gtk_widget_set_visible(GTK_WIDGET(g_stat_group_tw), active(g_tw_entry, g_tw_enabled));
     if (g_stat_group_kk)
-        gtk_widget_set_visible(GTK_WIDGET(g_stat_group_kk), link_set(g_kick_entry));
+        gtk_widget_set_visible(GTK_WIDGET(g_stat_group_kk), active(g_kick_entry, g_kick_enabled));
 }
 
 static AdwPreferencesPage* build_stats_page(const std::map<std::string, std::string>& kv)
@@ -941,9 +999,9 @@ static AdwPreferencesPage* build_widgets_page()
     AdwActionRow* add_row = ADW_ACTION_ROW(adw_action_row_new());
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(add_row), "Widget type");
     adw_action_row_set_subtitle(add_row,
-        "Counter, stopwatch, text, image/GIF, countdown, clock, goal or ticker");
+        "Counter, stopwatch, text, image/GIF, countdown, clock, goal, ticker or picture-in-picture");
     const char* types[] = {"Counter", "Stopwatch", "Text", "Media (image/GIF)", "Countdown", "Clock",
-                           "Goal", "Ticker", nullptr};
+                           "Goal", "Ticker", "Picture-in-picture", nullptr};
     GtkWidget* dd = gtk_drop_down_new_from_strings(types);
     gtk_widget_set_valign(dd, GTK_ALIGN_CENTER);
     g_new_widget_type = GTK_DROP_DOWN(dd);
@@ -1195,6 +1253,9 @@ static void connect_all_dirty_signals()
     connect_entry(GTK_WIDGET(g_yt_entry));
     connect_entry(GTK_WIDGET(g_tw_entry));
     connect_entry(GTK_WIDGET(g_kick_entry));
+    connect_switch(GTK_WIDGET(g_yt_enabled));
+    connect_switch(GTK_WIDGET(g_tw_enabled));
+    connect_switch(GTK_WIDGET(g_kick_enabled));
     connect_dropdown(GTK_WIDGET(g_output_dropdown));
 
     connect_spin(GTK_WIDGET(g_chat_font));
@@ -1246,6 +1307,223 @@ static void connect_all_dirty_signals()
                 connect_spin(GTK_WIDGET(m.goal));
         }
     }
+}
+
+struct SetupDialogUi {
+    AdwDialog* dialog = nullptr;
+    GtkSwitch* yt_sw = nullptr;
+    GtkSwitch* tw_sw = nullptr;
+    GtkSwitch* kk_sw = nullptr;
+    AdwEntryRow* yt_entry = nullptr;
+    AdwEntryRow* tw_entry = nullptr;
+    AdwEntryRow* kk_entry = nullptr;
+    GtkSwitch* chat_sw = nullptr;
+    GtkSwitch* alerts_sw = nullptr;
+    GtkSwitch* stats_sw = nullptr;
+    GtkSwitch* widgets_sw = nullptr;
+    bool first_run = true;
+};
+
+static AdwDialog* g_setup_dialog = nullptr;
+
+static void finish_setup_dialog(SetupDialogUi* ui, bool start_now)
+{
+    if (!ui)
+        return;
+    std::string yt_url = trim_copy(gtk_editable_get_text(GTK_EDITABLE(ui->yt_entry)));
+    std::string tw_url = trim_copy(gtk_editable_get_text(GTK_EDITABLE(ui->tw_entry)));
+    std::string kk_url = trim_copy(gtk_editable_get_text(GTK_EDITABLE(ui->kk_entry)));
+    bool yt_on = gtk_switch_get_active(ui->yt_sw);
+    bool tw_on = gtk_switch_get_active(ui->tw_sw);
+    bool kk_on = gtk_switch_get_active(ui->kk_sw);
+    OverlaySelection sel;
+    sel.chat = gtk_switch_get_active(ui->chat_sw);
+    sel.alerts = gtk_switch_get_active(ui->alerts_sw);
+    sel.stats = gtk_switch_get_active(ui->stats_sw);
+    sel.widgets = gtk_switch_get_active(ui->widgets_sw);
+
+    std::map<std::string, std::string> updates = {
+        {"setup_complete", "true"},
+        {"youtube_url", yt_url},
+        {"twitch_url", tw_url},
+        {"kick_url", kk_url},
+        {"youtube_enabled", yt_on ? "true" : "false"},
+        {"twitch_enabled", tw_on ? "true" : "false"},
+        {"kick_enabled", kk_on ? "true" : "false"},
+        {"overlay_chat_enabled", sel.chat ? "true" : "false"},
+        {"overlay_alerts_enabled", sel.alerts ? "true" : "false"},
+        {"overlay_stats_enabled", sel.stats ? "true" : "false"},
+        {"overlay_widgets_enabled", sel.widgets ? "true" : "false"},
+    };
+    if (!write_config_values(updates)) {
+        set_status("Failed to write config.conf");
+        return;
+    }
+
+    if (g_yt_entry)
+        gtk_editable_set_text(GTK_EDITABLE(g_yt_entry), yt_url.c_str());
+    if (g_tw_entry)
+        gtk_editable_set_text(GTK_EDITABLE(g_tw_entry), tw_url.c_str());
+    if (g_kick_entry)
+        gtk_editable_set_text(GTK_EDITABLE(g_kick_entry), kk_url.c_str());
+    if (g_yt_enabled)
+        gtk_switch_set_active(g_yt_enabled, yt_on);
+    if (g_tw_enabled)
+        gtk_switch_set_active(g_tw_enabled, tw_on);
+    if (g_kick_enabled)
+        gtk_switch_set_active(g_kick_enabled, kk_on);
+    update_channels_ui();
+    update_stats_platform_visibility();
+    mark_config_dirty(false);
+
+    const bool reopen = !ui->first_run;
+    if (reopen)
+        stop_all_overlays();
+    if (start_now && any_overlay_selected(sel)) {
+        if (reopen) {
+            set_status("Setup saved; restarting selected overlays...");
+            g_timeout_add(900, [](gpointer) -> gboolean {
+                start_all_overlays();
+                refresh_states();
+                return G_SOURCE_REMOVE;
+            }, nullptr);
+        } else {
+            start_all_overlays();
+            set_status("Setup saved; starting selected overlays and shared broker...");
+        }
+        g_timeout_add(1500, [](gpointer) -> gboolean {
+            refresh_states();
+            return G_SOURCE_REMOVE;
+        }, nullptr);
+        g_timeout_add(2600, [](gpointer) -> gboolean {
+            refresh_states();
+            return G_SOURCE_REMOVE;
+        }, nullptr);
+        g_timeout_add(4400, [](gpointer) -> gboolean {
+            refresh_states();
+            return G_SOURCE_REMOVE;
+        }, nullptr);
+    } else if (start_now) {
+        set_status("Setup saved. No overlays selected, so nothing is running.");
+    } else if (reopen) {
+        set_status("Setup saved. All overlays stopped; flip the header switch to start the selection.");
+        g_timeout_add(1500, [](gpointer) -> gboolean {
+            refresh_states();
+            return G_SOURCE_REMOVE;
+        }, nullptr);
+    } else {
+        set_status("Setup saved. Overlays stay stopped until you flip the header switch.");
+    }
+    refresh_states();
+    adw_dialog_close(ui->dialog);
+}
+
+void open_setup_dialog()
+{
+    if (!g_main_window)
+        return;
+    if (g_setup_dialog) {
+        adw_dialog_present(g_setup_dialog, GTK_WIDGET(g_main_window));
+        return;
+    }
+    auto kv = read_config();
+    OverlaySelection sel = read_overlay_selection(kv);
+    SetupDialogUi* ui = g_new0(SetupDialogUi, 1);
+    ui->first_run = needs_setup();
+
+    AdwDialog* dialog = ADW_DIALOG(adw_dialog_new());
+    ui->dialog = dialog;
+    adw_dialog_set_title(dialog, "Set up Live Chat Studio");
+    adw_dialog_set_content_width(dialog, 640);
+    adw_dialog_set_content_height(dialog, 680);
+
+    AdwPreferencesPage* page = ADW_PREFERENCES_PAGE(adw_preferences_page_new());
+
+    AdwPreferencesGroup* services = ADW_PREFERENCES_GROUP(make_group("Streaming services"));
+    adw_preferences_group_set_description(services,
+        "Nothing is running yet. Switch on the services to connect; saved links stay while off.");
+    auto add_service = [&](const char* service, const char* entry_title,
+                           const std::string& url, bool enabled,
+                           GtkSwitch** out_sw, AdwEntryRow** out_entry) {
+        AdwEntryRow* entry = ADW_ENTRY_ROW(adw_entry_row_new());
+        adw_preferences_row_set_title(ADW_PREFERENCES_ROW(entry), entry_title);
+        gtk_editable_set_text(GTK_EDITABLE(entry), url.c_str());
+        GtkWidget* sw = gtk_switch_new();
+        gtk_widget_set_valign(sw, GTK_ALIGN_CENTER);
+        gtk_switch_set_active(GTK_SWITCH(sw), enabled);
+        std::string tip = std::string("Connect ") + service;
+        gtk_widget_set_tooltip_text(sw, tip.c_str());
+        adw_entry_row_add_suffix(entry, sw);
+        *out_sw = GTK_SWITCH(sw);
+        g_object_set_data(G_OBJECT(entry), "setup-switch", sw);
+        g_signal_connect(entry, "changed", G_CALLBACK(+[](GtkEditable* ed, gpointer) {
+            const char* text = gtk_editable_get_text(ed);
+            GtkSwitch* enable_sw = GTK_SWITCH(g_object_get_data(G_OBJECT(ed), "setup-switch"));
+            if (enable_sw && text && *text)
+                gtk_switch_set_active(enable_sw, TRUE);
+        }), nullptr);
+        adw_preferences_group_add(services, GTK_WIDGET(entry));
+        *out_entry = entry;
+    };
+    add_service("youtube", "YouTube Live URL or handle", cfg_str(kv, "youtube_url", ""),
+                service_enabled_in_config(kv, "youtube"), &ui->yt_sw, &ui->yt_entry);
+    add_service("twitch", "Twitch channel URL or name", cfg_str(kv, "twitch_url", ""),
+                service_enabled_in_config(kv, "twitch"), &ui->tw_sw, &ui->tw_entry);
+    add_service("kick", "Kick channel URL or name", cfg_str(kv, "kick_url", ""),
+                service_enabled_in_config(kv, "kick"), &ui->kk_sw, &ui->kk_entry);
+    adw_preferences_page_add(page, services);
+
+    AdwPreferencesGroup* overlays = ADW_PREFERENCES_GROUP(make_group("Overlays"));
+    adw_preferences_group_set_description(overlays,
+        "Choose what runs. The header switch starts only these overlays; change them any time in Surfaces.");
+    adw_preferences_group_add(overlays, GTK_WIDGET(make_switch_row(
+        "Chat overlay", "Unified YouTube, Twitch and Kick chat on stream", sel.chat, &ui->chat_sw)));
+    adw_preferences_group_add(overlays, GTK_WIDGET(make_switch_row(
+        "Alerts overlay", "Animated Super Chats, subs, gifts, raids, bits and announcements",
+        sel.alerts, &ui->alerts_sw)));
+    adw_preferences_group_add(overlays, GTK_WIDGET(make_switch_row(
+        "Statistics overlay", "Per-platform counters, goals and stream sessions",
+        sel.stats, &ui->stats_sw)));
+    adw_preferences_group_add(overlays, GTK_WIDGET(make_switch_row(
+        "Widgets", "Counter, timer, text, media, goal and ticker widgets from the Widgets page",
+        sel.widgets, &ui->widgets_sw)));
+    adw_preferences_page_add(page, overlays);
+
+    GtkWidget* actions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    gtk_widget_set_margin_top(actions, 6);
+    gtk_widget_set_margin_bottom(actions, 12);
+    gtk_widget_set_margin_start(actions, 12);
+    gtk_widget_set_margin_end(actions, 12);
+    GtkWidget* spacer = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+    gtk_widget_set_hexpand(spacer, TRUE);
+    GtkWidget* save_btn = gtk_button_new_with_label(
+        ui->first_run ? "Save without starting" : "Save & stop overlays");
+    GtkWidget* start_btn = gtk_button_new_with_label(
+        ui->first_run ? "Start selected overlays" : "Save & restart selected");
+    gtk_widget_add_css_class(start_btn, "suggested-action");
+    g_signal_connect(save_btn, "clicked", G_CALLBACK(+[](GtkButton*, gpointer data) {
+        finish_setup_dialog(static_cast<SetupDialogUi*>(data), false);
+    }), ui);
+    g_signal_connect(start_btn, "clicked", G_CALLBACK(+[](GtkButton*, gpointer data) {
+        finish_setup_dialog(static_cast<SetupDialogUi*>(data), true);
+    }), ui);
+    gtk_box_append(GTK_BOX(actions), spacer);
+    gtk_box_append(GTK_BOX(actions), save_btn);
+    gtk_box_append(GTK_BOX(actions), start_btn);
+
+    GtkWidget* root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_widget_set_hexpand(GTK_WIDGET(page), TRUE);
+    gtk_widget_set_vexpand(GTK_WIDGET(page), TRUE);
+    gtk_box_append(GTK_BOX(root), GTK_WIDGET(page));
+    gtk_box_append(GTK_BOX(root), actions);
+    adw_dialog_set_child(dialog, root);
+    adw_dialog_set_default_widget(dialog, start_btn);
+    g_object_set_data_full(G_OBJECT(dialog), "setup-ui", ui, g_free);
+    g_setup_dialog = dialog;
+    g_signal_connect(dialog, "closed", G_CALLBACK(+[](AdwDialog*, gpointer) {
+        g_setup_dialog = nullptr;
+    }), nullptr);
+    adw_dialog_present(dialog, GTK_WIDGET(g_main_window));
 }
 
 void build_main_window(GApplication* app)
@@ -1364,7 +1642,7 @@ void build_main_window(GApplication* app)
     add_page("overview", "Control room",
              "Live status of your overlays, channels and recent chat.", build_overview_page());
     add_page("surfaces", "Surfaces",
-             "Start or stop each overlay process, place overlays on screen and manage visibility.",
+             "Choose which overlays run, start or stop them, and manage placement and visibility.",
              build_surfaces_page());
     add_page("channels", "Channels",
              "Connect YouTube Live, Twitch and Kick, and choose the display output for overlays.",
@@ -1378,7 +1656,7 @@ void build_main_window(GApplication* app)
              "Per-platform counters, goals, counter scope and stream sessions.",
              build_stats_page(kv));
     add_page("widgets", "Widgets",
-             "Build independent counter, timer, text, media, goal and ticker overlays.",
+             "Build independent counter, timer, text, media, goal, ticker and picture-in-picture overlays.",
              build_widgets_page());
     add_page("data", "History & files",
              "Browse chat and alert history, back up configuration and open local files.",
@@ -1408,6 +1686,13 @@ void build_main_window(GApplication* app)
         update_channels_ui();
         update_stats_platform_visibility();
     }), nullptr);
+    auto on_service_switch = +[](GObject*, GParamSpec*, gpointer) {
+        update_channels_ui();
+        update_stats_platform_visibility();
+    };
+    g_signal_connect(g_yt_enabled, "notify::active", G_CALLBACK(on_service_switch), nullptr);
+    g_signal_connect(g_tw_enabled, "notify::active", G_CALLBACK(on_service_switch), nullptr);
+    g_signal_connect(g_kick_enabled, "notify::active", G_CALLBACK(on_service_switch), nullptr);
     update_channels_ui();
     update_stats_platform_visibility();
     connect_all_dirty_signals();
@@ -1473,6 +1758,11 @@ void build_main_window(GApplication* app)
         g_sw_chat = nullptr;
         g_sw_alerts = nullptr;
         g_sw_stats = nullptr;
+        g_sw_widgets = nullptr;
+        g_widgets_state_label = nullptr;
+        g_yt_enabled = nullptr;
+        g_tw_enabled = nullptr;
+        g_kick_enabled = nullptr;
         g_widget_placeholder = nullptr;
         g_widgets_group = nullptr;
         return FALSE;
@@ -1489,6 +1779,8 @@ void build_main_window(GApplication* app)
         open_history_window(g_auto_history != 0);
         g_auto_history = -1;
     }
+    if (needs_setup())
+        open_setup_dialog();
     g_timeout_add_seconds(2, [](gpointer) -> gboolean {
         refresh_states();
         return G_SOURCE_CONTINUE;

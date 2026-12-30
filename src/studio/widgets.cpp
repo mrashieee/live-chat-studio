@@ -6,7 +6,7 @@ static const char* const kGoalSourceLabels[] = {"Subs", "Gifts", "Raids", "Super
 static const char* const kTickerSources[] = {"comments", "alerts", nullptr};
 static const char* const kTickerSourceLabels[] = {"Chats", "Alerts", nullptr};
 static const char* const kWidgetTypes[] = {"counter", "stopwatch", "text", "image", "countdown",
-                                           "clock", "goal", "ticker", nullptr};
+                                           "clock", "goal", "ticker", "pip", nullptr};
 
 static std::string widget_type_label(const std::string& type)
 {
@@ -18,6 +18,7 @@ static std::string widget_type_label(const std::string& type)
     if (type == "clock") return "Clock";
     if (type == "goal") return "Goal";
     if (type == "ticker") return "Ticker";
+    if (type == "pip") return "Picture-in-picture";
     return type;
 }
 
@@ -31,6 +32,7 @@ static const char* widget_type_icon(const std::string& type)
     if (type == "clock") return "preferences-system-time-symbolic";
     if (type == "goal") return "emblem-ok-symbolic";
     if (type == "ticker") return "view-list-symbolic";
+    if (type == "pip") return "video-display-symbolic";
     return "applications-graphics-symbolic";
 }
 
@@ -44,6 +46,7 @@ static std::string default_title_for(const std::string& type)
     if (type == "clock") return "Clock";
     if (type == "goal") return "Goal";
     if (type == "ticker") return "Recent chat";
+    if (type == "pip") return "Picture-in-picture";
     return "";
 }
 
@@ -127,6 +130,23 @@ void update_widget_def(WidgetUi* ui)
         ui->def.font_size = gtk_spin_button_get_value(ui->font_spin);
     if (ui->scale_spin)
         ui->def.scale = gtk_spin_button_get_value(ui->scale_spin);
+    if (ui->pip_entry)
+        ui->def.pip_source = trim_copy(gtk_editable_get_text(GTK_EDITABLE(ui->pip_entry)));
+    if (ui->pip_opacity_spin)
+        ui->def.pip_opacity = gtk_spin_button_get_value(ui->pip_opacity_spin) / 100.0;
+    if (ui->pip_fit_dropdown) {
+        guint idx = gtk_drop_down_get_selected(ui->pip_fit_dropdown);
+        ui->def.pip_fit = idx == 1 ? "contain" : "cover";
+    }
+    if (ui->pip_loop_switch)
+        ui->def.pip_loop = gtk_switch_get_active(ui->pip_loop_switch);
+    if (ui->layer_dropdown) {
+        static const char* const layers[] = {"overlay", "top", "bottom", "background"};
+        guint idx = gtk_drop_down_get_selected(ui->layer_dropdown);
+        ui->def.layer = layers[idx <= 3 ? idx : 0];
+    }
+    if (ui->privacy_switch)
+        ui->def.privacy = gtk_switch_get_active(ui->privacy_switch);
 }
 
 void persist_widget_defs()
@@ -209,6 +229,12 @@ static void connect_widget_signals(WidgetUi* ui)
     connect_dropdown(GTK_WIDGET(ui->source_dropdown));
     connect_dropdown(GTK_WIDGET(ui->title_pos_dropdown));
     connect_dropdown(GTK_WIDGET(ui->title_align_dropdown));
+    connect_entry(GTK_WIDGET(ui->pip_entry));
+    connect_spin(GTK_WIDGET(ui->pip_opacity_spin));
+    connect_switch(GTK_WIDGET(ui->pip_loop_switch));
+    connect_dropdown(GTK_WIDGET(ui->pip_fit_dropdown));
+    connect_dropdown(GTK_WIDGET(ui->layer_dropdown));
+    connect_switch(GTK_WIDGET(ui->privacy_switch));
 }
 
 static void on_widget_remove(WidgetUi* ui)
@@ -332,6 +358,29 @@ void create_widget_ui(const WidgetDef& def)
     } else if (def.type == "image") {
         add_widget_entry(ui, "Image or GIF path / URL", def.image_path, &ui->image_entry);
         attach_file_picker(ui->image_entry, "Choose image or GIF for widget", false);
+    } else if (def.type == "pip") {
+        AdwActionRow* hint_row = ADW_ACTION_ROW(adw_action_row_new());
+        adw_preferences_row_set_title(ADW_PREFERENCES_ROW(hint_row), "Capture source");
+        adw_action_row_set_subtitle(hint_row,
+            "video:/path/or/url (ffmpeg), region:x,y,w,h (selected output/screen), or window:Discord (X11/Windows, XWayland best effort)");
+        adw_action_row_set_subtitle_lines(hint_row, 3);
+        add_widget_row(ui, hint_row);
+        add_widget_entry(ui, "Source", def.pip_source, &ui->pip_entry);
+        const char* fits[] = {"Cover (fill and crop)", "Contain (show full frame)", nullptr};
+        AdwActionRow* fit_row = make_dropdown_row_options(
+            "Media fit", "How the captured video fills the widget frame", fits,
+            &ui->pip_fit_dropdown);
+        gtk_drop_down_set_selected(ui->pip_fit_dropdown,
+                                   index_of(fits, def.pip_fit == "contain" ? "Contain (show full frame)"
+                                                                           : "Cover (fill and crop)", 0));
+        add_widget_row(ui, fit_row);
+        ui->pip_opacity_spin = add_widget_spin(
+            ui, "Media opacity (%)", "Transparency of the video/capture content",
+            0.0, 100.0, 5.0, 0, std::round(def.pip_opacity * 100.0));
+        AdwActionRow* loop_row = make_switch_row(
+            "Loop video", "Restart from the beginning when a local video ends",
+            def.pip_loop, &ui->pip_loop_switch);
+        add_widget_row(ui, loop_row);
     } else if (def.type == "goal") {
         AdwActionRow* source_row = ADW_ACTION_ROW(adw_action_row_new());
         adw_preferences_row_set_title(ADW_PREFERENCES_ROW(source_row), "Goal counter source");
@@ -395,11 +444,27 @@ void create_widget_ui(const WidgetDef& def)
     ui->scale_spin = add_widget_spin(ui, "UI scale", "Widget padding, controls and value scale",
                                      0.5, 3.0, 0.05, 2, def.scale);
 
+    const char* layers[] = {"Overlay (topmost layer)", "Top", "Bottom", "Background", nullptr};
+    AdwActionRow* layer_row = make_dropdown_row_options(
+        "Layer", "Wayland layer-shell layer; Windows/X11 approximate top or lower",
+        layers, &ui->layer_dropdown);
+    int layer_idx = def.layer == "top" ? 1 : def.layer == "bottom" ? 2
+                  : def.layer == "background" ? 3 : 0;
+    gtk_drop_down_set_selected(ui->layer_dropdown, layer_idx);
+    add_widget_row(ui, layer_row);
+    AdwActionRow* privacy_row = make_switch_row(
+        "Private widget",
+        "Hide from the OBS source mirror; Windows also excludes it from screen capture",
+        def.privacy, &ui->privacy_switch);
+    add_widget_row(ui, privacy_row);
+
     AdwActionRow* controls_row = ADW_ACTION_ROW(adw_action_row_new());
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(controls_row), "Widget controls");
     const char* controls_hint = def.type == "counter" ? "Edit value or placement"
                               : (def.type == "stopwatch" || def.type == "countdown")
                                   ? "Run, reset or place"
+                              : def.type == "pip"
+                                  ? "Playback, loop, privacy, placement or removal"
                                   : "Place or remove";
     adw_action_row_set_subtitle(controls_row, controls_hint);
     if (def.type == "counter") {
@@ -412,6 +477,11 @@ void create_widget_ui(const WidgetDef& def)
     } else if (def.type == "countdown") {
         add_widget_button(controls_row, ui, "Start / Pause", "toggle-countdown", true);
         add_widget_button(controls_row, ui, "Reset", "reset-countdown", false);
+    } else if (def.type == "pip") {
+        add_widget_button(controls_row, ui, "Play / Pause", "toggle-pip-pause", true);
+        add_widget_button(controls_row, ui, "Loop", "toggle-pip-loop", false);
+        add_widget_button(controls_row, ui, "Reload", "pip-reload", false);
+        add_widget_button(controls_row, ui, "Privacy", "toggle-privacy", false);
     }
     add_widget_button(controls_row, ui, "Edit", "toggle-edit", false);
     add_widget_button(controls_row, ui, "Remove", "remove", false);
@@ -461,11 +531,22 @@ void add_new_widget(const std::string& type)
         // Images are drawn without a panel unless the widget is in edit mode;
         // keep opacity modest so edit mode remains readable.
         def.opacity = 0.25;
+    } else if (type == "pip") {
+        def.opacity = 0.0;
+        def.pip_opacity = 0.85;
+        def.pip_loop = true;
+        def.show_title = false;
+        def.scale = 1.0;
     }
     defs.push_back(def);
     if (!write_widgets(defs)) {
         set_status("Failed to write widgets.conf");
         return;
+    }
+    auto sel = read_overlay_selection();
+    if (!sel.widgets) {
+        sel.widgets = true;
+        save_overlay_selection(sel);
     }
     spawn_widget_process(id);
     create_widget_ui(def);

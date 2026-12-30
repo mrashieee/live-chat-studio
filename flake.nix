@@ -46,6 +46,7 @@
           libx11
           libxfixes
           libxrandr
+          libxcomposite
           python
           gtk4
           libadwaita
@@ -107,6 +108,7 @@
           libx11
           libxfixes
           libxrandr
+          libxcomposite
           python
           gtk4
           libadwaita

@@ -157,8 +157,9 @@ The resulting DLL imports only `KERNEL32.dll`, `msvcrt.dll`, `ntdll.dll` and
 
 Under Wine 11 + Xvfb on Linux, with the assembled folder:
 
-- Studio opens (GTK4, bundled fonts/icons/schemas), starts/stops all overlays and
-  the bundled Python broker from the header switch, and reports LIVE status.
+- Studio opens (GTK4, bundled fonts/icons/schemas), shows the first-run setup
+  with no overlays running, starts/stops only the selected overlays and the
+  bundled Python broker from the header switch, and reports LIVE status.
 - Overlay chat renders feed lines from a test broker; alerts render the demo
   queue; media loads a PNG; widgets render and accept IPC commands.
 - Hide/show hides the window from the screen while the OBS named mapping keeps

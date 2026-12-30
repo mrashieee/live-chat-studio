@@ -32,6 +32,29 @@ def cache_dir() -> Path:
     )
 
 
+def _truthy(value: str) -> bool:
+    return value.strip().lower() in ("1", "true", "yes", "on")
+
+
+def service_enabled(cfg: dict[str, str], service: str) -> bool:
+    """Return whether a streaming service is opted in.
+
+    Configs from before the service switches only stored a URL: a present
+    URL means enabled, so existing installs keep connecting. New configs write
+    an explicit <service>_enabled=true/false key.
+    """
+    key = f"{service}_enabled"
+    if key not in cfg:
+        return True
+    return _truthy(cfg[key])
+
+
+def active_service_url(cfg: dict[str, str], service: str) -> str:
+    if not service_enabled(cfg, service):
+        return ""
+    return cfg.get(f"{service}_url", "").strip()
+
+
 def load_config(path: Path | None = None) -> dict[str, str]:
     path = path or config_path()
     cfg: dict[str, str] = {

@@ -217,8 +217,13 @@ static void default_geometry()
         geom.x = std::max(24, output_w - geom.w - 24);
         geom.y = std::max(24, output_h - geom.h - 60);
     } else if (widget_mode) {
-        geom.w = 260;
-        geom.h = 110;
+        if (widget_type == "pip") {
+            geom.w = 420;
+            geom.h = 260;
+        } else {
+            geom.w = 260;
+            geom.h = 110;
+        }
         auto ids = list_widget_ids();
         int idx = 0;
         for (size_t i = 0; i < ids.size(); ++i) {
@@ -227,8 +232,13 @@ static void default_geometry()
                 break;
             }
         }
-        geom.x = 80 + (idx % 3) * 280;
-        geom.y = 120 + (idx / 3) * 140;
+        if (widget_type == "pip") {
+            geom.x = std::max(24, output_w - geom.w - 40);
+            geom.y = std::max(24, output_h - geom.h - 60);
+        } else {
+            geom.x = 80 + (idx % 3) * 280;
+            geom.y = 120 + (idx / 3) * 140;
+        }
     } else {
         geom.w = 420;
         geom.h = 560;
@@ -275,6 +285,127 @@ void apply_geometry_defaults()
     save_geometry();
 }
 
+ResizeCorner detect_resize_corner(const Geometry& start, double local_x, double local_y)
+{
+    bool left = local_x < start.w * 0.5;
+    bool top = local_y < start.h * 0.5;
+    if (top && left)
+        return ResizeCorner::TopLeft;
+    if (top)
+        return ResizeCorner::TopRight;
+    if (left)
+        return ResizeCorner::BottomLeft;
+    return ResizeCorner::BottomRight;
+}
+
+void compute_resize_geometry(const Geometry& start, ResizeCorner corner, double dx, double dy,
+                             double aspect, Geometry& out)
+{
+    bool left = corner == ResizeCorner::TopLeft || corner == ResizeCorner::BottomLeft;
+    bool top = corner == ResizeCorner::TopLeft || corner == ResizeCorner::TopRight;
+    double anchor_x = left ? start.x + start.w : start.x;
+    double anchor_y = top ? start.y + start.h : start.y;
+    double avail_x = std::max(1.0, left ? anchor_x : (output_w - anchor_x));
+    double avail_y = std::max(1.0, top ? anchor_y : (output_h - anchor_y));
+    double minw = static_cast<double>(min_geom_w());
+    double minh = static_cast<double>(min_geom_h());
+    int iw = start.w;
+    int ih = start.h;
+    if (aspect > 0.01) {
+        double dirx = left ? -1.0 : 1.0;
+        double diry = top ? -1.0 : 1.0;
+        double start_corner_x = left ? start.x : start.x + start.w;
+        double start_corner_y = top ? start.y : start.y + start.h;
+        double vx = start_corner_x + dx - anchor_x;
+        double vy = start_corner_y + dy - anchor_y;
+        double denom = 1.0 + 1.0 / (aspect * aspect);
+        double w = (vx * dirx + (vy * diry) / aspect) / denom;
+        double min_w = std::max(minw, minh * aspect);
+        double max_w = std::min(avail_x, avail_y * aspect);
+        if (max_w < min_w)
+            max_w = min_w;
+        w = std::clamp(w, min_w, max_w);
+        iw = std::max(1, static_cast<int>(std::lround(w)));
+        ih = std::max(1, static_cast<int>(std::lround(iw / aspect)));
+        if (iw > avail_x) {
+            iw = std::max(1, static_cast<int>(std::floor(avail_x)));
+            ih = std::max(1, static_cast<int>(std::lround(iw / aspect)));
+        }
+        if (ih > avail_y) {
+            ih = std::max(1, static_cast<int>(std::floor(avail_y)));
+            iw = std::max(1, static_cast<int>(std::lround(ih * aspect)));
+        }
+    } else {
+        double raw_w = static_cast<double>(start.w) + (left ? -dx : dx);
+        double raw_h = static_cast<double>(start.h) + (top ? -dy : dy);
+        int max_w = std::max(static_cast<int>(minw), static_cast<int>(std::floor(avail_x)));
+        int max_h = std::max(static_cast<int>(minh), static_cast<int>(std::floor(avail_y)));
+        iw = std::clamp(static_cast<int>(std::lround(raw_w)), static_cast<int>(minw), max_w);
+        ih = std::clamp(static_cast<int>(std::lround(raw_h)), static_cast<int>(minh), max_h);
+    }
+    out.w = std::max(1, iw);
+    out.h = std::max(1, ih);
+    out.x = static_cast<int>(std::lround(left ? anchor_x - out.w : anchor_x));
+    out.y = static_cast<int>(std::lround(top ? anchor_y - out.h : anchor_y));
+    out.x = std::clamp(out.x, 0, std::max(0, output_w - 20));
+    out.y = std::clamp(out.y, 0, std::max(0, output_h - 20));
+}
+
+void apply_geometry_to_backend()
+{
+#ifdef _WIN32
+    win32_apply_geometry();
+#else
+    if (x11_backend) {
+        x11_apply_geometry();
+    } else if (layer_surface) {
+        zwlr_layer_surface_v1_set_size(layer_surface, geom.w, geom.h);
+        zwlr_layer_surface_v1_set_margin(layer_surface, geom.y, 0, 0, geom.x);
+    }
+#endif
+}
+
+void apply_widget_aspect_ratio(double aspect)
+{
+    if (!widget_mode || aspect <= 0.01)
+        return;
+    double minw = static_cast<double>(min_geom_w());
+    double minh = static_cast<double>(min_geom_h());
+    double w = static_cast<double>(geom.w);
+    double h = w / aspect;
+    if (h < minh) {
+        h = minh;
+        w = h * aspect;
+    }
+    if (w < minw) {
+        w = minw;
+        h = w / aspect;
+    }
+    double maxw = std::max(minw, static_cast<double>(output_w - geom.x));
+    double maxh = std::max(minh, static_cast<double>(output_h - geom.y));
+    if (w > maxw) {
+        w = maxw;
+        h = w / aspect;
+    }
+    if (h > maxh) {
+        h = maxh;
+        w = h * aspect;
+    }
+    int nw = std::max(static_cast<int>(minw), static_cast<int>(std::lround(w)));
+    int nh = std::max(static_cast<int>(minh), static_cast<int>(std::lround(h)));
+    if (nw > output_w - geom.x)
+        nw = std::max(static_cast<int>(minw), output_w - geom.x);
+    if (nh > output_h - geom.y)
+        nh = std::max(static_cast<int>(minh), output_h - geom.y);
+    if (nw == geom.w && nh == geom.h)
+        return;
+    geom.w = nw;
+    geom.h = nh;
+    apply_geometry_to_backend();
+    save_geometry();
+    request_render();
+}
+
 void ensure_config_exists()
 {
     fs::path path = config_file();
@@ -283,6 +414,14 @@ void ensure_config_exists()
     std::error_code ec;
     fs::create_directories(path.parent_path(), ec);
     std::string out =
+        "setup_complete=false\n"
+        "youtube_enabled=false\n"
+        "twitch_enabled=false\n"
+        "kick_enabled=false\n"
+        "overlay_chat_enabled=false\n"
+        "overlay_alerts_enabled=false\n"
+        "overlay_stats_enabled=false\n"
+        "overlay_widgets_enabled=false\n"
         "youtube_url=\n"
         "twitch_url=\n"
         "kick_url=\n"
@@ -432,6 +571,11 @@ void load_overlay_config()
     youtube_url = get_str("youtube_url", "");
     twitch_url = get_str("twitch_url", "");
     kick_url = get_str("kick_url", "");
+    // Old configs without *_enabled connect whenever a URL is present; new
+    // configs write explicit false defaults so services are opt-in.
+    youtube_enabled = get_bool("youtube_enabled", !trim_copy(youtube_url).empty());
+    twitch_enabled = get_bool("twitch_enabled", !trim_copy(twitch_url).empty());
+    kick_enabled = get_bool("kick_enabled", !trim_copy(kick_url).empty());
     double chat_font = std::clamp(get_dbl("font_size", 13.0), 8.0, 64.0);
     double chat_scale = std::clamp(get_dbl("scale", 1.0), 0.5, 3.0);
     double chat_opacity = std::clamp(get_dbl("background_opacity", 0.36), 0.0, 1.0);
@@ -620,6 +764,13 @@ void adjust_background_opacity(double delta)
         media_opacity = std::clamp(media_opacity + delta, 0.0, 1.0);
         set_config_value("media_opacity", fmt_num_plain(media_opacity));
         std::fprintf(stderr, "[media] opacity: %.0f%%\n", media_opacity * 100.0);
+        request_render();
+        return;
+    }
+    if (widget_mode && widget_type == "pip") {
+        widget_pip_opacity = std::clamp(widget_pip_opacity + delta, 0.0, 1.0);
+        set_widget_field("pip_opacity", fmt_num_plain(widget_pip_opacity));
+        std::fprintf(stderr, "[widget] media opacity: %.0f%%\n", widget_pip_opacity * 100.0);
         request_render();
         return;
     }

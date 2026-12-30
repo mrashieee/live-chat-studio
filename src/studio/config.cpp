@@ -106,6 +106,79 @@ std::map<std::string, std::string> read_config()
     return kv;
 }
 
+bool config_file_exists()
+{
+    std::error_code ec;
+    return fs::exists(config_path(), ec);
+}
+
+bool needs_setup()
+{
+    auto kv = read_config();
+    auto it = kv.find("setup_complete");
+    if (it != kv.end())
+        return !cfg_bool(kv, "setup_complete", false);
+    return !config_file_exists();
+}
+
+static bool is_legacy_config(const std::map<std::string, std::string>& kv)
+{
+    return config_file_exists() && kv.find("setup_complete") == kv.end();
+}
+
+bool service_enabled_in_config(const std::map<std::string, std::string>& kv,
+                               const std::string& service)
+{
+    const std::string key = service + "_enabled";
+    auto it = kv.find(key);
+    if (it != kv.end())
+        return cfg_bool(kv, key, false);
+    // Older configs only had URLs; an existing link meant that platform was on.
+    if (is_legacy_config(kv))
+        return !trim_copy(cfg_str(kv, service + "_url", "")).empty();
+    return false;
+}
+
+OverlaySelection read_overlay_selection(const std::map<std::string, std::string>& kv)
+{
+    const bool legacy = is_legacy_config(kv);
+    auto get = [&](const char* key) {
+        auto it = kv.find(key);
+        if (it != kv.end())
+            return cfg_bool(kv, key, false);
+        // Existing 0.4.x configs did not store a selection and gated only by
+        // the header switch. Keep their old "all overlays" behaviour.
+        return legacy;
+    };
+    OverlaySelection sel;
+    sel.chat = get("overlay_chat_enabled");
+    sel.alerts = get("overlay_alerts_enabled");
+    sel.stats = get("overlay_stats_enabled");
+    sel.widgets = get("overlay_widgets_enabled");
+    return sel;
+}
+
+OverlaySelection read_overlay_selection()
+{
+    return read_overlay_selection(read_config());
+}
+
+bool any_overlay_selected(const OverlaySelection& sel)
+{
+    return sel.chat || sel.alerts || sel.stats || sel.widgets;
+}
+
+bool save_overlay_selection(const OverlaySelection& sel)
+{
+    return write_config_values({
+        {"setup_complete", "true"},
+        {"overlay_chat_enabled", sel.chat ? "true" : "false"},
+        {"overlay_alerts_enabled", sel.alerts ? "true" : "false"},
+        {"overlay_stats_enabled", sel.stats ? "true" : "false"},
+        {"overlay_widgets_enabled", sel.widgets ? "true" : "false"},
+    });
+}
+
 bool write_config_values(const std::map<std::string, std::string>& updates)
 {
     std::error_code ec;
@@ -363,7 +436,8 @@ bool process_running(const std::string& list, int kind)
             int line_kind = line.find("--alerts") != std::string::npos ? 1
                             : line.find("--stats") != std::string::npos ? 2
                             : line.find("--media") != std::string::npos ? 3
-                                                                        : 0;
+                            : line.find("--widget") != std::string::npos ? 4
+                                                                         : 0;
             if (line_kind == kind)
                 return true;
         }
@@ -421,7 +495,8 @@ std::vector<WidgetDef> read_widgets()
         def.id = id;
         std::string type = get(id, "type", "counter");
         if (type == "counter" || type == "stopwatch" || type == "text" || type == "image" ||
-            type == "countdown" || type == "clock" || type == "goal" || type == "ticker")
+            type == "countdown" || type == "clock" || type == "goal" || type == "ticker" ||
+            type == "pip")
             def.type = type;
         def.title = get(id, "title", def.type == "stopwatch" ? "Stopwatch"
                                        : def.type == "counter" ? "Counter" : "");
@@ -452,6 +527,23 @@ std::vector<WidgetDef> read_widgets()
         def.font_size = std::clamp(to_double(get(id, "font_size", "13"), 13.0), 8.0, 64.0);
         def.scale = std::clamp(to_double(get(id, "scale", "1.0"), 1.0), 0.5, 3.0);
         def.countdown_seconds = std::max(1.0, to_double(get(id, "countdown_seconds", "300"), 300.0));
+        def.pip_source = get(id, "pip_source", "");
+        def.pip_opacity = std::clamp(to_double(get(id, "pip_opacity", "0.85"), 0.85), 0.0, 1.0);
+        def.pip_fit = get(id, "pip_fit", "cover");
+        if (def.pip_fit != "contain" && def.pip_fit != "cover")
+            def.pip_fit = "cover";
+        std::string ploop = get(id, "pip_loop", "true");
+        std::transform(ploop.begin(), ploop.end(), ploop.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        def.pip_loop = !(ploop == "0" || ploop == "false" || ploop == "no" || ploop == "off");
+        def.layer = get(id, "layer", "overlay");
+        if (def.layer != "overlay" && def.layer != "top" &&
+            def.layer != "bottom" && def.layer != "background")
+            def.layer = "overlay";
+        std::string priv = get(id, "privacy", "false");
+        std::transform(priv.begin(), priv.end(), priv.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        def.privacy = (priv == "1" || priv == "true" || priv == "yes" || priv == "on");
         defs.push_back(def);
     }
     return defs;
@@ -493,7 +585,13 @@ bool write_widgets(const std::vector<WidgetDef>& defs)
                 << "widget." << d.id << ".font_size=" << fmt_num(d.font_size, 2) << "\n"
                 << "widget." << d.id << ".scale=" << fmt_num(d.scale, 2) << "\n"
                 << "widget." << d.id << ".countdown_seconds=" << fmt_num(d.countdown_seconds, 1)
-                << "\n";
+                << "\n"
+                << "widget." << d.id << ".pip_source=" << d.pip_source << "\n"
+                << "widget." << d.id << ".pip_opacity=" << fmt_num(d.pip_opacity, 2) << "\n"
+                << "widget." << d.id << ".pip_fit=" << d.pip_fit << "\n"
+                << "widget." << d.id << ".pip_loop=" << (d.pip_loop ? "true" : "false") << "\n"
+                << "widget." << d.id << ".layer=" << d.layer << "\n"
+                << "widget." << d.id << ".privacy=" << (d.privacy ? "true" : "false") << "\n";
         }
     }
     fs::rename(tmp, path, ec);
@@ -572,9 +670,30 @@ std::vector<std::string> fetch_output_names()
         reinterpret_cast<LPARAM>(&names));
     return names;
 #else
+    std::vector<std::string> names;
+    // GDK's monitor list exposes connector names (eDP-1, DP-1, HDMI-A-1...)
+    // on Wayland and X11, so the output dropdown works on Hyprland, Sway,
+    // River, wlroots compositors and X11 window managers too.
+    if (GdkDisplay* display = gdk_display_get_default()) {
+        GListModel* monitors = gdk_display_get_monitors(display);
+        guint n = monitors ? g_list_model_get_n_items(monitors) : 0;
+        for (guint i = 0; i < n; ++i) {
+            GdkMonitor* monitor = GDK_MONITOR(g_list_model_get_item(monitors, i));
+            if (!monitor)
+                continue;
+            const char* connector = gdk_monitor_get_connector(monitor);
+            if (connector && *connector) {
+                std::string name = trim_copy(connector);
+                if (!name.empty() && std::find(names.begin(), names.end(), name) == names.end())
+                    names.push_back(name);
+            }
+            g_object_unref(monitor);
+        }
+        if (!names.empty())
+            return names;
+    }
     std::string out;
     run_cmd({"niri", "msg", "outputs"}, &out);
-    std::vector<std::string> names;
     size_t pos = 0;
     while (pos < out.size()) {
         size_t nl = out.find('\n', pos);
@@ -655,11 +774,20 @@ void spawn_widget_process(const std::string& id)
 
 void start_all_overlays()
 {
-    spawn_overlay("live-chat-overlay");
-    spawn_overlay("live-chat-alerts");
-    spawn_overlay("live-chat-stats");
-    for (const auto& def : read_widgets())
-        spawn_widget_process(def.id);
+    // Only start the services and overlays chosen by the user. A fresh
+    // install has no selection, so the header switch stays a no-op until the
+    // setup assistant or Surfaces page enables at least one overlay.
+    auto sel = read_overlay_selection();
+    if (sel.chat)
+        spawn_overlay("live-chat-overlay");
+    if (sel.alerts)
+        spawn_overlay("live-chat-alerts");
+    if (sel.stats)
+        spawn_overlay("live-chat-stats");
+    if (sel.widgets) {
+        for (const auto& def : read_widgets())
+            spawn_widget_process(def.id);
+    }
 }
 
 void stop_all_overlays()
@@ -705,6 +833,7 @@ void refresh_states()
     bool alerts_running = false;
     bool stats_running = false;
     bool media_running = false;
+    bool widgets_running = false;
     bool broker_running = false;
     int overlay_count = 0;
 #ifdef _WIN32
@@ -713,8 +842,15 @@ void refresh_states()
     stats_running = ipc_port_open("live-chat-stats");
     media_running = ipc_port_open("live-chat-media");
     broker_running = ipc_port_open("live-chat-broker");
+    int widget_count = 0;
+    for (const auto& def : read_widgets()) {
+        if (ipc_port_open("live-chat-widget-" + def.id)) {
+            widgets_running = true;
+            ++widget_count;
+        }
+    }
     overlay_count = (chat_running ? 1 : 0) + (alerts_running ? 1 : 0) +
-                    (stats_running ? 1 : 0) + (media_running ? 1 : 0);
+                    (stats_running ? 1 : 0) + (media_running ? 1 : 0) + widget_count;
 #else
     std::string out;
     run_cmd({"pgrep", "-af", "/build/live-chat-overlay"}, &out);
@@ -750,6 +886,7 @@ void refresh_states()
     alerts_running = process_running(out, 1);
     stats_running = process_running(out, 2);
     media_running = process_running(out, 3);
+    widgets_running = process_running(out, 4);
 #endif
     if (g_chat_state_label)
         set_status_pill(g_chat_state_label, chat_running ? "Running" : "Stopped", chat_running);
@@ -757,18 +894,20 @@ void refresh_states()
         set_status_pill(g_alerts_state_label, alerts_running ? "Running" : "Stopped", alerts_running);
     if (g_stats_state_label)
         set_status_pill(g_stats_state_label, stats_running ? "Running" : "Stopped", stats_running);
+    if (g_widgets_state_label)
+        set_status_pill(g_widgets_state_label, widgets_running ? "Running" : "Stopped", widgets_running);
     if (g_broker_state_label)
         set_status_pill(g_broker_state_label, broker_running ? "Running" : "Stopped", broker_running);
 
     bool service_live = chat_running || alerts_running || stats_running ||
-                       media_running || overlay_count > 0;
+                       media_running || widgets_running || overlay_count > 0;
     if (g_ov_service_pill)
         set_status_pill(g_ov_service_pill, service_live ? "LIVE" : "OFFLINE", service_live);
     if (g_ov_detail_row) {
         std::string detail = service_live
             ? std::to_string(overlay_count) + (overlay_count == 1 ? " process running" : " processes running") +
                   (broker_running ? " · shared broker connected" : " · broker not running")
-            : "All overlays are stopped. Use the switch in the header to start the service.";
+            : "All overlays are stopped. Choose overlays on Surfaces or run Setup, then use the header switch.";
         set_row_subtitle(GTK_WIDGET(g_ov_detail_row), detail);
     }
     if (g_header_subtitle) {
@@ -779,17 +918,23 @@ void refresh_states()
     }
 
     auto kv = read_config();
-    auto set_channel_row = [&](AdwActionRow* row, GtkWidget* pill, const char* key) {
+    auto set_channel_row = [&](AdwActionRow* row, GtkWidget* pill, const char* service) {
+        std::string key = std::string(service) + "_url";
         std::string url = trim_copy(cfg_str(kv, key, ""));
-        bool linked = !url.empty();
+        bool enabled = service_enabled_in_config(kv, service);
+        bool linked = enabled && !url.empty();
         if (pill)
-            set_status_pill(pill, linked ? "Linked" : "Not linked", linked);
-        if (row)
-            adw_action_row_set_subtitle(row, linked ? url.c_str() : "No link configured");
+            set_status_pill(pill, linked ? "Linked" : (enabled ? "Not linked" : "Off"), linked);
+        if (row) {
+            std::string text = linked ? url
+                                      : (enabled ? "Enabled, no link configured"
+                                                 : "Disabled. Turn on in Channels or Setup.");
+            adw_action_row_set_subtitle(row, text.c_str());
+        }
     };
-    set_channel_row(g_ov_yt_row, g_ov_yt_pill, "youtube_url");
-    set_channel_row(g_ov_tw_row, g_ov_tw_pill, "twitch_url");
-    set_channel_row(g_ov_kk_row, g_ov_kk_pill, "kick_url");
+    set_channel_row(g_ov_yt_row, g_ov_yt_pill, "youtube");
+    set_channel_row(g_ov_tw_row, g_ov_tw_pill, "twitch");
+    set_channel_row(g_ov_kk_row, g_ov_kk_pill, "kick");
 
     if (g_ov_recent_row) {
         auto lines = recent_history_lines(false, 5);
@@ -818,11 +963,14 @@ void refresh_states()
         gtk_switch_set_active(sw, running);
     };
     g_updating_process_switches = true;
-    bool any_running = chat_running || alerts_running || stats_running || media_running;
+    bool any_running = chat_running || alerts_running || stats_running ||
+                       media_running || widgets_running;
+    auto sel = read_overlay_selection(kv);
     sync_switch(g_sw_all, any_running);
-    sync_switch(g_sw_chat, chat_running);
-    sync_switch(g_sw_alerts, alerts_running);
-    sync_switch(g_sw_stats, stats_running);
+    sync_switch(g_sw_chat, sel.chat);
+    sync_switch(g_sw_alerts, sel.alerts);
+    sync_switch(g_sw_stats, sel.stats);
+    sync_switch(g_sw_widgets, sel.widgets);
     g_updating_process_switches = false;
     for (WidgetUi* ui : g_widget_uis) {
         if (!ui || ui->removed || !ui->expander)
@@ -864,6 +1012,8 @@ void refresh_states()
             val = "latest history lines";
         } else if (ui->def.type == "image") {
             val = ui->def.image_path.empty() ? "no image selected" : fs::path(ui->def.image_path).filename().string();
+        } else if (ui->def.type == "pip") {
+            val = ui->def.pip_source.empty() ? "no capture source" : ui->def.pip_source;
         } else {
             val = ui->def.text.empty() ? "empty text" : "text";
         }

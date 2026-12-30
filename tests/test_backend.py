@@ -11,7 +11,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "backend"))
 
-from live_chat_backend.config import load_config  # noqa: E402
+from live_chat_backend.config import (  # noqa: E402
+    active_service_url,
+    load_config,
+    service_enabled,
+)
 from live_chat_backend.youtube import (  # noqa: E402
     parse_subscriber_count,
     parse_youtube_action,
@@ -102,12 +106,38 @@ def test_load_config() -> None:
         assert cfg["kick_url"] == ""
 
 
+def test_service_enabled() -> None:
+    # Legacy config without *_enabled keys: a link means the service is on.
+    legacy = {"youtube_url": "https://youtube.com/@rashocean", "twitch_url": ""}
+    assert service_enabled(legacy, "youtube") is True
+    assert active_service_url(legacy, "youtube") == "https://youtube.com/@rashocean"
+    assert service_enabled(legacy, "twitch") is True
+    assert active_service_url(legacy, "twitch") == ""
+
+    # New config writes explicit switches; off ignores even a saved link.
+    opted_out = {
+        "youtube_url": "https://youtube.com/@rashocean",
+        "youtube_enabled": "false",
+        "twitch_url": "https://twitch.tv/rashocean",
+        "twitch_enabled": "true",
+        "kick_enabled": "on",
+        "kick_url": "",
+    }
+    assert service_enabled(opted_out, "youtube") is False
+    assert active_service_url(opted_out, "youtube") == ""
+    assert service_enabled(opted_out, "twitch") is True
+    assert active_service_url(opted_out, "twitch") == "https://twitch.tv/rashocean"
+    assert service_enabled(opted_out, "kick") is True
+    assert active_service_url(opted_out, "kick") == ""
+
+
 def main() -> int:
     tests = [
         test_subscriber_parsing,
         test_video_ids,
         test_youtube_action_parsing,
         test_load_config,
+        test_service_enabled,
     ]
     for test in tests:
         test()

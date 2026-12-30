@@ -8,6 +8,33 @@ use [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Picture-in-picture (`pip`) widget: translucent live window/region capture
+  with independent media opacity, `cover`/`contain` fit, pause/reload, privacy
+  controls and `video:/path/or/url` playback through `ffmpeg`/`ffprobe`.
+  Video widgets show a YouTube-style edit-mode bar with play/pause, -10s/+10s
+  skip, current/total time and a draggable seek timeline with live preview.
+  Video looping is optional (`pip_loop`, Studio **Loop video** switch, or
+  `toggle-pip-loop` CLI); when disabled the video stops on its last frame and
+  Play restarts it.
+  Video widgets auto-fit and keep the video aspect ratio while resizing;
+  right-drag resize is corner-aware for every widget (the opposite corner
+  stays fixed, with aspect lock for video PiP).
+- `toggle-edit-all`/`toggle-visibility-all` also discover running widget
+  processes by their runtime sockets, so temporary or externally-launched
+  widgets respond to the Niri `Mod+E`/`Mod+Alt+E` shortcuts. Windows captures windows with `PrintWindow` and regions
+  with GDI `BitBlt`; X11 captures windows (XComposite when available) or
+  regions; Wayland captures output regions with `wlr-screencopy`. Per-widget
+  layer selection (`overlay`/`top`/`bottom`/`background`) and privacy
+  (OBS source mirror clearing plus Windows `WDA_EXCLUDEFROMCAPTURE`) are
+  available for every widget through Studio and the widget CLI.
+- First-run setup and service/overlay selection: fresh installs start with no
+  overlays running and open a **Set up Live Chat Studio** dialog to choose
+  streaming services (YouTube, Twitch, Kick with links) and overlays (Chat,
+  Alerts, Statistics, Widgets). The choice is saved in `config.conf`
+  (`setup_complete`, `*_enabled`, `overlay_*_enabled`), the header switch
+  starts only selected overlays, Surfaces toggles selection/processes, Channels
+  gains per-service switches, and the broker/statistics ignore links whose
+  service is off. Legacy configs keep their old all-overlays behaviour.
 - Windows 10/11 x64 support: native Win32 layered-window overlay backend
   (`src/overlay/win32.cpp`) with `WS_EX_LAYERED | WS_EX_TRANSPARENT |
   WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE`, `UpdateLayeredWindow`
@@ -58,6 +85,9 @@ use [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Studio output discovery uses GDK monitor connectors on Wayland and X11
+  (Hyprland, Sway, River and X11 window managers), with `niri msg outputs`
+  and `xrandr --query` as fallbacks.
 - Studio output selection reads X11 XRandR outputs via `xrandr --query` when
   `niri msg outputs` is unavailable and enumerates Windows monitors via
   `EnumDisplayMonitors`; help/UI text refers to display backends generically

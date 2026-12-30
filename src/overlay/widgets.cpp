@@ -2,7 +2,7 @@
 #include "overlay.hpp"
 
 static const std::set<std::string> kWidgetTypes = {
-    "counter", "stopwatch", "text", "image", "countdown", "clock", "goal", "ticker"};
+    "counter", "stopwatch", "text", "image", "countdown", "clock", "goal", "ticker", "pip"};
 
 static std::string get_widget_field(const std::string& field, const std::string& fallback = "")
 {
@@ -23,7 +23,7 @@ static std::string get_widget_field(const std::string& field, const std::string&
     return it == kv.end() ? fallback : it->second;
 }
 
-static void set_widget_field(const std::string& field, const std::string& value)
+void set_widget_field(const std::string& field, const std::string& value)
 {
     std::vector<std::string> lines;
     std::string line;
@@ -64,7 +64,8 @@ void load_widget_config()
         widget_type = "counter";
     widget_title = get_widget_field("title", widget_type == "stopwatch" ? "Stopwatch"
                                              : widget_type == "counter" ? "Counter"
-                                                                        : "");
+                                             : widget_type == "pip" ? "Picture-in-picture"
+                                                                    : "");
     widget_show_title = parse_bool_value(get_widget_field("show_title", "true"), true);
     widget_text = get_widget_field("text", "");
     widget_image_path = get_widget_field("image_path", "");
@@ -98,7 +99,21 @@ void load_widget_config()
         widget_title_align = "left";
     try { widget_countdown_seconds = std::max(1.0, std::stod(get_widget_field("countdown_seconds", "300"))); }
     catch (...) { widget_countdown_seconds = 300.0; }
+    widget_pip_source = trim_copy(get_widget_field("pip_source", ""));
+    try { widget_pip_opacity = std::clamp(std::stod(get_widget_field("pip_opacity", "0.85")), 0.0, 1.0); }
+    catch (...) { widget_pip_opacity = 0.85; }
+    widget_pip_fit = get_widget_field("pip_fit", "cover");
+    if (widget_pip_fit != "contain" && widget_pip_fit != "cover")
+        widget_pip_fit = "cover";
+    widget_pip_loop = parse_bool_value(get_widget_field("pip_loop", "true"), true);
+    widget_privacy = parse_bool_value(get_widget_field("privacy", "false"), false);
+    widget_layer = get_widget_field("layer", "overlay");
+    if (widget_layer != "overlay" && widget_layer != "top" &&
+        widget_layer != "bottom" && widget_layer != "background")
+        widget_layer = "overlay";
+    widget_pip_paused = false;
     apply_widget_style();
+    pip_load_config();
 }
 
 void apply_widget_style()
@@ -319,6 +334,8 @@ void widget_advance_timers()
             widget_countdown_last_save = now;
         }
     }
+    if (widget_type == "pip")
+        pip_tick();
     widget_refresh_content_caches(false);
 }
 
@@ -330,6 +347,8 @@ int widget_timeout_ms()
         return 250;
     if (widget_type == "countdown" && widget_countdown_running)
         return 250;
+    if (widget_type == "pip")
+        return pip_timeout_ms();
     if (widget_type == "clock")
         return 1000;
     if (widget_type == "ticker")
@@ -342,7 +361,7 @@ int widget_timeout_ms()
 bool widget_has_primary_controls()
 {
     return widget_mode && (widget_type == "counter" || widget_type == "stopwatch" ||
-                           widget_type == "countdown");
+                           widget_type == "countdown" || widget_type == "pip");
 }
 
 ButtonRect widget_btn1_rect()
@@ -621,7 +640,10 @@ void render_widget_content(cairo_t* cr, int pad, int top, int content_w, int bot
         }
     }
 
-    if (widget_type == "image") {
+    if (widget_type == "pip") {
+        pip_draw_frame(cr, x, y, w, std::max(10, content_bottom - y),
+                       widget_pip_opacity, widget_pip_fit);
+    } else if (widget_type == "image") {
         int img_y = y;
         if (inline_title) {
             int label_px = std::max(12, static_cast<int>(std::lround(font_size * 1.7)));

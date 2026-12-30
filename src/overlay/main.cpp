@@ -33,6 +33,10 @@ static void print_help()
         "Widgets (use with --widget ID):\n"
         "  increment | decrement | reset\n"
         "  toggle-stopwatch | reset-stopwatch | toggle-countdown | reset-countdown\n"
+        "  toggle-pip-pause | pip-reload       Freeze/resume or restart PiP capture\n"
+        "  toggle-pip-loop                     Toggle video looping for PiP widgets\n"
+        "  toggle-privacy                      Toggle OBS/capture privacy for this widget\n"
+        "  set-layer overlay|top|bottom|background\n"
         "\n"
         "Configuration / broker:\n"
         "  set-config KEY VALUE                 Update config.conf and reload styles\n"
@@ -56,6 +60,7 @@ static int handle_cli(int argc, char** argv)
 
     if (widget_mode) {
         const char* wcmd = nullptr;
+        std::string dynamic_cmd;
         if (cmd == "increment") wcmd = "widget-increment\n";
         else if (cmd == "decrement") wcmd = "widget-decrement\n";
         else if (cmd == "reset") wcmd = "widget-reset\n";
@@ -63,6 +68,14 @@ static int handle_cli(int argc, char** argv)
         else if (cmd == "reset-stopwatch") wcmd = "widget-reset-stopwatch\n";
         else if (cmd == "toggle-countdown") wcmd = "widget-toggle-countdown\n";
         else if (cmd == "reset-countdown") wcmd = "widget-reset-countdown\n";
+        else if (cmd == "toggle-pip-pause") wcmd = "widget-toggle-pip-pause\n";
+        else if (cmd == "toggle-pip-loop") wcmd = "widget-toggle-pip-loop\n";
+        else if (cmd == "pip-reload") wcmd = "widget-pip-reload\n";
+        else if (cmd == "toggle-privacy") wcmd = "widget-toggle-privacy\n";
+        else if (cmd == "set-layer" && argc >= 3) {
+            dynamic_cmd = std::string("widget-set-layer ") + argv[2] + "\n";
+            wcmd = dynamic_cmd.c_str();
+        }
         if (wcmd)
             return send_ipc_command(wcmd);
     }
@@ -139,17 +152,23 @@ static int handle_cli(int argc, char** argv)
     }
 
     if (argc >= 3 && cmd == "set-youtube") {
+        bool on = !std::string(argv[2]).empty();
         set_config_value("youtube_url", argv[2]);
+        set_config_value("youtube_enabled", on ? "true" : "false");
         send_to_all_overlays("reload-style\n", true);
         return 0;
     }
     if (argc >= 3 && cmd == "set-twitch") {
+        bool on = !std::string(argv[2]).empty();
         set_config_value("twitch_url", argv[2]);
+        set_config_value("twitch_enabled", on ? "true" : "false");
         send_to_all_overlays("reload-style\n", true);
         return 0;
     }
     if (argc >= 3 && cmd == "set-kick") {
+        bool on = !std::string(argv[2]).empty();
         set_config_value("kick_url", argv[2]);
+        set_config_value("kick_enabled", on ? "true" : "false");
         send_to_all_overlays("reload-style\n", true);
         return 0;
     }
@@ -328,6 +347,8 @@ int main(int argc, char** argv)
         teardown_obs_mirror();
         return 1;
     }
+    if (widget_mode)
+        apply_widget_layer();
 
 #ifdef _WIN32
     run_event_loop_win32();
@@ -339,6 +360,8 @@ int main(int argc, char** argv)
 #endif
 
     ipc_close_handle(broker_fd);
+    if (widget_mode)
+        pip_shutdown();
     if (stats_mode)
         save_counters();
     if (media_mode)

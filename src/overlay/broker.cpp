@@ -172,6 +172,36 @@ int send_ipc_command(const char* command)
     return send_ipc_to(socket_path(), command, false);
 }
 
+static std::vector<std::string> running_widget_ids()
+{
+    std::vector<std::string> ids = list_widget_ids();
+    auto add_unique = [&](const std::string& id) {
+        if (!id.empty() && std::find(ids.begin(), ids.end(), id) == ids.end())
+            ids.push_back(id);
+    };
+#ifndef _WIN32
+    // Also discover standalone/widget processes whose ID is not in the
+    // caller's widgets.conf (for example a widget started with a temporary
+    // XDG_CONFIG_HOME), so toggle-edit-all / hide/show still reaches them.
+    fs::path dir;
+    if (const char* rtd = std::getenv("XDG_RUNTIME_DIR"); rtd && *rtd)
+        dir = rtd;
+    else
+        dir = "/tmp";
+    const std::string prefix = "live-chat-widget-";
+    const std::string suffix = ".sock";
+    std::error_code ec;
+    for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+        std::string name = it->path().filename().string();
+        if (name.rfind(prefix, 0) != 0 || name.size() <= prefix.size() + suffix.size() ||
+            name.compare(name.size() - suffix.size(), suffix.size(), suffix) != 0)
+            continue;
+        add_unique(name.substr(prefix.size(), name.size() - prefix.size() - suffix.size()));
+    }
+#endif
+    return ids;
+}
+
 int send_to_all_overlays(const char* command, bool quiet_if_none)
 {
     int ok = 0;
@@ -179,7 +209,7 @@ int send_to_all_overlays(const char* command, bool quiet_if_none)
         if (send_ipc_to(socket_path_for_kind(kind), command, true) == 0)
             ++ok;
     }
-    for (const auto& id : list_widget_ids()) {
+    for (const auto& id : running_widget_ids()) {
         if (send_ipc_to(socket_path_for_widget(id), command, true) == 0)
             ++ok;
     }
@@ -503,6 +533,16 @@ void handle_widget_command(const std::string& cmd)
         widget_toggle_countdown();
     else if (cmd.rfind("widget-reset", 0) == 0)
         widget_reset_counter();
+    else if (cmd.rfind("widget-toggle-pip-pause", 0) == 0)
+        widget_toggle_pip_pause();
+    else if (cmd.rfind("widget-toggle-pip-loop", 0) == 0)
+        widget_toggle_pip_loop();
+    else if (cmd.rfind("widget-pip-reload", 0) == 0)
+        widget_pip_reload();
+    else if (cmd.rfind("widget-toggle-privacy", 0) == 0)
+        widget_toggle_privacy();
+    else if (cmd.rfind("widget-set-layer ", 0) == 0)
+        widget_set_layer(trim_copy(cmd.substr(17)));
 }
 
 void handle_stats_command(const std::string& cmd)
@@ -525,6 +565,7 @@ void request_style_reload(bool include_media, bool include_widget)
     load_overlay_config();
     if (widget_mode && include_widget) {
         load_widget_config();
+        apply_widget_layer();
         widget_refresh_content_caches(true);
     }
     if (media_mode && include_media) {

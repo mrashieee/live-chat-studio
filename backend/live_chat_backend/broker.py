@@ -15,7 +15,7 @@ import threading
 import time
 from pathlib import Path
 
-from .config import config_path, load_config, state_dir
+from .config import active_service_url, config_path, load_config, state_dir
 from .history import HistoryStore
 from .kick import kick_worker
 from .protocol import PLATFORM_LABELS, SystemThrottle, encode_message
@@ -119,9 +119,9 @@ class Broker:
 
     def start_workers(self) -> None:
         cfg = load_config(self.cfg_path)
-        yt_url = cfg.get("youtube_url", "").strip()
-        tw_url = cfg.get("twitch_url", "").strip()
-        kick_url = cfg.get("kick_url", "").strip()
+        yt_url = active_service_url(cfg, "youtube")
+        tw_url = active_service_url(cfg, "twitch")
+        kick_url = active_service_url(cfg, "kick")
         with self.workers_lock:
             for ev in self.stop_events:
                 ev.set()
@@ -163,9 +163,9 @@ class Broker:
     def _links(self) -> tuple[str, str, str]:
         cfg = load_config(self.cfg_path)
         return (
-            cfg.get("youtube_url", "").strip(),
-            cfg.get("twitch_url", "").strip(),
-            cfg.get("kick_url", "").strip(),
+            active_service_url(cfg, "youtube"),
+            active_service_url(cfg, "twitch"),
+            active_service_url(cfg, "kick"),
         )
 
     def watch_config(self) -> None:

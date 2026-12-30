@@ -12,14 +12,25 @@ Quick start
 -----------
 1. Extract this folder somewhere permanent, for example
    C:\Users\<you>\Apps\LiveChatStudio\
-2. Run live-chat-studio.exe.
-3. Open Channels, paste your YouTube / Twitch / Kick channel link and press
-   Apply changes.
-4. Turn on the switch in the header (or individual switches on Surfaces).
+2. Run live-chat-studio.exe. Nothing runs yet: the first-run setup dialog opens
+   with every service and overlay off.
+3. Pick the services you use (YouTube, Twitch, Kick), optionally paste a link,
+   and switch on the overlays you want (Chat, Alerts, Statistics, Widgets).
+   Press Start selected overlays, or Save without starting.
+4. You can change this later: Channels has per-service switches and links
+   (press Apply changes); Surfaces and Overview > Setup assistant select and
+   toggle overlays. The header switch starts only the overlays you selected.
 
 Overlays are click-through by default. Use Edit all or Edit on Surfaces to
 move/resize them, adjust opacity or hide them. Hidden overlays keep feeding the
 OBS source plugin and reappear with Show all.
+
+Widgets also include a Picture-in-picture widget: capture a window (for example
+window:Discord) or region (region:x,y,w,h), or play a video with
+video:C:\path\to\video.mp4 (needs ffmpeg.exe and ffprobe.exe on PATH). Set media
+opacity and loop, use the edit-mode play/pause, -10s/+10s skip and timeline,
+reload or mark it private. Every widget can choose its layer and be hidden from
+the OBS source mirror; Windows also excludes private widgets from screen capture.
 
 Windows controls
 ----------------

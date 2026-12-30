@@ -69,6 +69,11 @@ same way; in PowerShell quote arguments normally and use `.exe`:
 | `increment` / `decrement` / `reset` | counter | Change manual counter |
 | `toggle-stopwatch` / `reset-stopwatch` | stopwatch | Start/pause or zero |
 | `toggle-countdown` / `reset-countdown` | countdown | Start/pause or restore duration |
+| `toggle-pip-pause` | pip | Freeze or resume picture-in-picture capture/video; in edit mode Pip video shows play/pause, -10s/+10s buttons and a draggable seek bar |
+| `toggle-pip-loop` | pip | Turn video looping on/off (restarts the video with the new loop setting) |
+| `pip-reload` | pip | Reconnect/restart the PiP capture source |
+| `toggle-privacy` | all | Toggle hiding the widget from the OBS mirror (and Windows capture exclusion) |
+| `set-layer overlay\|top\|bottom\|background` | all | Change the widget layer live |
 | `toggle-edit` | all | Toggle this widget's edit buttons |
 | `reload-widget` | all | Reload title/style/content config |
 | `hide` / `show` / `toggle-visibility` | all | Hide/show without quitting |
