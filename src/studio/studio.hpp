@@ -117,6 +117,7 @@ inline GtkSwitch* g_sw_stats = nullptr;
 inline GtkSwitch* g_sw_widgets = nullptr;
 inline GtkWidget* g_widgets_state_label = nullptr;
 inline bool g_updating_process_switches = false;
+inline bool g_updating_from_config = false;
 inline bool g_config_dirty = false;
 inline bool g_close_dialog_open = false;
 inline std::map<GtkSwitch*, gint64> g_switch_busy_until;

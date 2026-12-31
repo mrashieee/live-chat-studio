@@ -4,6 +4,29 @@ All notable changes to Live Chat Overlay are documented in this file. The
 format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions
 use [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Installed builds resolve their package root correctly, so Studio
+  starts overlays and the Python broker from the installed prefix instead of
+  only from a source checkout.
+- `live-chat-overlay opacity-up` / `opacity-down` CLI commands raise or lower
+  panel opacity by 5% (optional percent step). Use `--alerts` or `--stats` to
+  target those overlays; `set-opacity` accepts the same mode flags.
+- First-run **Welcome to Live Chat Studio** quick start guide covering app
+  usage, exact channel link formats and step-by-step connection, one shared
+  opacity value, and optional keyboard shortcut bindings for Niri, Hyprland,
+  Sway, GNOME, KDE Plasma and Windows.
+
+### Fixed
+
+- Studio refreshes its style controls when overlay edit-mode OP -/+ buttons or
+  CLI shortcuts change `config.conf`, so there is one shared opacity value and
+  stale Studio values no longer overwrite overlay changes.
+- Studio detects running overlays and the broker through their IPC sockets on
+  Linux (including installed builds), preventing duplicate overlay processes.
+
 ## [0.5.0] - 2026-12-31
 
 ### Added

@@ -718,6 +718,25 @@ void set_config_value(const std::string& key, const std::string& value)
     fs::rename(tmp, path, ec);
 }
 
+double get_config_value_double(const std::string& key, double fallback)
+{
+    std::ifstream in(config_file());
+    std::string line;
+    while (std::getline(in, line)) {
+        auto eq = line.find('=');
+        if (eq == std::string::npos)
+            continue;
+        if (trim_copy(line.substr(0, eq)) == key) {
+            try {
+                return std::stod(trim_copy(line.substr(eq + 1)));
+            } catch (...) {
+                return fallback;
+            }
+        }
+    }
+    return fallback;
+}
+
 int close_button_size()
 {
     return std::max(20, static_cast<int>(std::lround(24.0 * overlay_cfg.scale)));
@@ -810,6 +829,16 @@ fs::path project_root()
     if (n <= 0)
         return ".";
     buf[n] = '\0';
-    return fs::path(buf).parent_path().parent_path().string();
+    fs::path exe_dir = fs::path(buf).parent_path();
+    std::error_code ec;
+    // Development build: <repo>/build/live-chat-overlay-bin -> <repo>.
+    // Installed build: <prefix>/libexec/live-chat-overlay/live-chat-overlay-bin -> <prefix>.
+    for (fs::path p = exe_dir; !p.empty(); p = p.parent_path()) {
+        if (fs::exists(p / "bin" / "live-chat-overlay", ec))
+            return p.string();
+        if (p == p.parent_path())
+            break;
+    }
+    return exe_dir.parent_path().string();
 #endif
 }

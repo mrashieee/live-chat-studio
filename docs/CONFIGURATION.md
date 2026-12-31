@@ -38,7 +38,7 @@ write explicit values.
 | `overlay_widgets_enabled` | `false` (fresh) | Include every widget from `widgets.conf` |
 
 Fresh installs start with no overlay selected and no overlay process running.
-The Setup assistant, first-run dialog and Surfaces toggles write these keys;
+The Setup & quick guide, first-run dialog and Surfaces toggles write these keys;
 the header switch starts only the true entries. Individual Surfaces toggles
 also start or stop that overlay immediately.
 

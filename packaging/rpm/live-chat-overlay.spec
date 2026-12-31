@@ -13,6 +13,7 @@ BuildRequires:  pkgconfig
 BuildRequires:  wayland-devel
 BuildRequires:  wayland-protocols-devel
 BuildRequires:  libX11-devel
+BuildRequires:  libXext-devel
 BuildRequires:  libXfixes-devel
 BuildRequires:  libXrandr-devel
 BuildRequires:  libXcomposite-devel

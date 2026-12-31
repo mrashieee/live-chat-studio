@@ -409,6 +409,7 @@ bool parse_bool_value(const std::string& value, bool fallback);
 bool parse_hex_color_value(const std::string& value, double& r, double& g, double& b);
 void load_overlay_config();
 void set_config_value(const std::string& key, const std::string& value);
+double get_config_value_double(const std::string& key, double fallback);
 void apply_style_from_config();
 std::string trim_copy(const std::string& input);
 std::string fmt_num_plain(double v);

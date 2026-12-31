@@ -28,9 +28,9 @@ Notes:
   (launching local overlay processes, layer-shell/X11 surfaces, shared Unix
   sockets and OBS plugin integration).
 - Linux packages include both the Wayland layer-shell and X11 overlay backends
-  (X11 build dependencies: `libx11-dev`/`libxfixes-dev`/`libxrandr-dev`/
-  `libxcomposite-dev`, `libX11-devel`/`libXfixes-devel`/`libXrandr-devel`/
-  `libXcomposite-devel`, `libx11`/`libxfixes`/`libxrandr`/`libxcomposite`).
+  (X11 build dependencies: `libx11-dev`/`libxext-dev`/`libxfixes-dev`/`libxrandr-dev`/
+  `libxcomposite-dev`, `libX11-devel`/`libXext-devel`/`libXfixes-devel`/`libXrandr-devel`/
+  `libXcomposite-devel`, `libx11`/`libxext`/`libxfixes`/`libxrandr`/`libxcomposite`).
   `libXcomposite` is optional at build time and enables window capture for
   picture-in-picture widgets on X11. X11 transparency requires a
   compositing manager; Wayland layer-shell and HiDPI output selection are

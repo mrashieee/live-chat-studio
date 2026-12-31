@@ -340,7 +340,8 @@ static void connect_dirty_signal(GtkWidget* widget, const char* signal)
     if (!widget)
         return;
     g_signal_connect(widget, signal, G_CALLBACK(+[](GtkWidget*, gpointer) {
-        mark_config_dirty(true);
+        if (!g_updating_from_config)
+            mark_config_dirty(true);
     }), nullptr);
 }
 
@@ -411,9 +412,9 @@ static AdwPreferencesPage* build_overview_page()
         "Fast controls for live placement, visibility, alert previews and history.");
 
     AdwActionRow* setup_row = ADW_ACTION_ROW(adw_action_row_new());
-    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(setup_row), "Setup assistant");
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(setup_row), "Setup & quick guide");
     adw_action_row_set_subtitle(setup_row,
-        "Choose streaming services (YouTube, Twitch, Kick) and which overlays should run");
+        "How to use it, opacity controls, shortcuts for each system, services and overlays");
     add_row_button(setup_row, "Open", G_CALLBACK(+[](GtkButton*, gpointer) {
         open_setup_dialog();
     }), nullptr);
@@ -462,10 +463,10 @@ static AdwPreferencesPage* build_overview_page()
 
     AdwPreferencesGroup* shortcuts = ADW_PREFERENCES_GROUP(make_group("Shortcuts"));
     AdwActionRow* shortcut_row = ADW_ACTION_ROW(adw_action_row_new());
-    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(shortcut_row), "Niri keybinds");
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(shortcut_row), "Keyboard shortcuts");
     adw_action_row_set_subtitle_lines(shortcut_row, 0);
     adw_action_row_set_subtitle(shortcut_row,
-        "Mod+E edit placement  ·  Mod+Alt+E hide/show  ·  Mod+Alt+L open Studio");
+        "Open Setup & quick guide for Niri, Hyprland, Sway, GNOME, KDE and Windows bindings, including opacity-up / opacity-down for every overlay.");
     adw_preferences_group_add(shortcuts, GTK_WIDGET(shortcut_row));
     adw_preferences_page_add(page, shortcuts);
 
@@ -700,6 +701,15 @@ static AdwExpanderRow* add_expander(AdwPreferencesGroup* group, const char* titl
     adw_expander_row_set_subtitle(row, subtitle);
     adw_preferences_group_add(group, GTK_WIDGET(row));
     return row;
+}
+
+static void add_guide_row(AdwExpanderRow* expander, const char* title, const char* subtitle)
+{
+    AdwActionRow* row = ADW_ACTION_ROW(adw_action_row_new());
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), title);
+    adw_action_row_set_subtitle(row, subtitle);
+    adw_action_row_set_subtitle_lines(row, 0);
+    adw_expander_row_add_row(expander, GTK_WIDGET(row));
 }
 
 static AdwPreferencesPage* build_alerts_page(const std::map<std::string, std::string>& kv,
@@ -1483,11 +1493,81 @@ void open_setup_dialog()
 
     AdwDialog* dialog = ADW_DIALOG(adw_dialog_new());
     ui->dialog = dialog;
-    adw_dialog_set_title(dialog, "Set up Live Chat Studio");
-    adw_dialog_set_content_width(dialog, 640);
-    adw_dialog_set_content_height(dialog, 680);
+    adw_dialog_set_title(dialog, ui->first_run ? "Welcome to Live Chat Studio" : "Setup & quick guide");
+    adw_dialog_set_content_width(dialog, 720);
+    adw_dialog_set_content_height(dialog, 780);
 
     AdwPreferencesPage* page = ADW_PREFERENCES_PAGE(adw_preferences_page_new());
+
+    AdwPreferencesGroup* guide = ADW_PREFERENCES_GROUP(make_group("Quick start guide"));
+    adw_preferences_group_set_description(guide,
+        "New here? Follow the quick guide, then choose your services and overlays below. Nothing runs until you press Start.");
+
+    AdwExpanderRow* steps_exp = add_expander(guide, "How to use Live Chat Studio",
+        "Connect a channel, choose overlays, start them, then place and fade them");
+    add_guide_row(steps_exp, "1. Connect a channel",
+        "Channels → paste a YouTube, Twitch or Kick link and switch it on. Public chat needs no login or API key.");
+    add_guide_row(steps_exp, "2. Choose overlays",
+        "Chat, Alerts, Statistics or Widgets. Only the selected overlays start; use this guide any time from Overview → Setup & quick guide.");
+    add_guide_row(steps_exp, "3. Start",
+        "Press Start selected overlays below, or flip the unlabeled master switch at the top-left of Studio.");
+    add_guide_row(steps_exp, "4. Place and adjust",
+        "Edit all shows move/resize, OP -/+ opacity (5% steps) and a close button on every overlay. Apply changes saves Studio edits.");
+    adw_expander_row_set_expanded(steps_exp, TRUE);
+
+    AdwExpanderRow* links_exp = add_expander(guide, "Connect a channel: links and steps",
+        "Paste a public channel address, flip the service switch on, then press Start");
+    add_guide_row(links_exp, "YouTube",
+        "Use https://www.youtube.com/@your_handle or https://www.youtube.com/@your_handle/live (a live video URL also works). The channel must be live; if it is offline the broker waits and retries automatically.");
+    add_guide_row(links_exp, "Twitch",
+        "Use https://www.twitch.tv/your_username or https://www.twitch.tv/your_username/live. A plain username also works.");
+    add_guide_row(links_exp, "Kick",
+        "Use https://kick.com/your_slug. A plain slug also works.");
+    add_guide_row(links_exp, "Steps",
+        "1. Switch the service on.  2. Paste its link.  3. Select overlays below.  4. Press Start selected overlays (or Start / Apply changes in Studio).\nNo account, login or API key is needed. Links stay saved when you switch a service off; use Channels later to change links or reconnect.");
+    adw_expander_row_set_expanded(links_exp, TRUE);
+
+    AdwExpanderRow* opacity_exp = add_expander(guide, "Opacity: one shared value",
+        "Studio and overlay edit mode change the same setting; edits sync both ways");
+    add_guide_row(opacity_exp, "In Studio",
+        "Chat style, Alerts or Statistics → Background opacity (%). Lower values make the panel more transparent; 0% leaves text only.");
+    add_guide_row(opacity_exp, "On the overlay",
+        "Turn on Edit all, then click OP - or OP + above any panel. Each click changes 5%; the value is saved to config.conf.");
+    add_guide_row(opacity_exp, "By keyboard shortcut",
+        "Bind live-chat-overlay opacity-down and opacity-up. For the other surfaces use live-chat-alerts or live-chat-stats before opacity-down / opacity-up.");
+    add_guide_row(opacity_exp, "Note",
+        "PiP widgets have a separate Media opacity for video content, plus Background opacity for the panel.");
+    adw_expander_row_set_expanded(opacity_exp, TRUE);
+
+    AdwExpanderRow* keys_exp = add_expander(guide, "Keyboard shortcuts by system",
+        "Optional examples: edit placement, hide/show and opacity down/up");
+    add_guide_row(keys_exp, "Commands",
+        "Edit all: live-chat-overlay toggle-edit-all\nHide/show: live-chat-overlay toggle-visibility-all\nChat opacity: live-chat-overlay opacity-down / opacity-up\nAlerts opacity: live-chat-alerts opacity-down / opacity-up\nStats opacity: live-chat-stats opacity-down / opacity-up\nIf the command is not on PATH, use its full path (for example ~/.nix-profile/bin/live-chat-overlay).");
+    add_guide_row(keys_exp, "Niri",
+        R"(In config.kdl:
+binds {
+    Mod+Alt+E     { spawn "live-chat-overlay" "toggle-edit-all"; }
+    Mod+Alt+Minus { spawn "live-chat-overlay" "opacity-down"; }
+    Mod+Alt+Equal { spawn "live-chat-overlay" "opacity-up"; }
+})");
+    add_guide_row(keys_exp, "Hyprland",
+        R"(In hyprland.conf:
+bind = SUPER ALT, E, exec, live-chat-overlay toggle-edit-all
+bind = SUPER ALT, minus, exec, live-chat-overlay opacity-down
+bind = SUPER ALT, equal, exec, live-chat-overlay opacity-up)");
+    add_guide_row(keys_exp, "Sway",
+        R"(In ~/.config/sway/config:
+bindsym $mod+Alt+e exec live-chat-overlay toggle-edit-all
+bindsym $mod+Alt+minus exec live-chat-overlay opacity-down
+bindsym $mod+Alt+equal exec live-chat-overlay opacity-up)");
+    add_guide_row(keys_exp, "GNOME",
+        "Settings → Keyboard → Custom Shortcuts → +. Set the command to live-chat-overlay opacity-down (repeat with opacity-up, toggle-edit-all and toggle-visibility-all).");
+    add_guide_row(keys_exp, "KDE Plasma",
+        "System Settings → Shortcuts → Custom Shortcuts → New → Global Shortcut → Command/URL. Set the action to live-chat-overlay opacity-down (repeat for opacity-up).");
+    add_guide_row(keys_exp, "Windows 10/11",
+        "Create a shortcut to live-chat-overlay.exe opacity-down (or use your keyboard software), then set Shortcut key in its Properties. Repeat for opacity-up and toggle-edit-all.");
+    adw_expander_row_set_expanded(keys_exp, TRUE);
+    adw_preferences_page_add(page, guide);
 
     AdwPreferencesGroup* services = ADW_PREFERENCES_GROUP(make_group("Streaming services"));
     adw_preferences_group_set_description(services,
@@ -1515,11 +1595,14 @@ void open_setup_dialog()
         adw_preferences_group_add(services, GTK_WIDGET(entry));
         *out_entry = entry;
     };
-    add_service("youtube", "YouTube Live URL or handle", cfg_str(kv, "youtube_url", ""),
+    add_service("youtube", "YouTube — youtube.com/@your_handle or /live link",
+                cfg_str(kv, "youtube_url", ""),
                 service_enabled_in_config(kv, "youtube"), &ui->yt_sw, &ui->yt_entry);
-    add_service("twitch", "Twitch channel URL or name", cfg_str(kv, "twitch_url", ""),
+    add_service("twitch", "Twitch — twitch.tv/your_username or /live link",
+                cfg_str(kv, "twitch_url", ""),
                 service_enabled_in_config(kv, "twitch"), &ui->tw_sw, &ui->tw_entry);
-    add_service("kick", "Kick channel URL or name", cfg_str(kv, "kick_url", ""),
+    add_service("kick", "Kick — kick.com/your_slug",
+                cfg_str(kv, "kick_url", ""),
                 service_enabled_in_config(kv, "kick"), &ui->kk_sw, &ui->kk_entry);
     adw_preferences_page_add(page, services);
 

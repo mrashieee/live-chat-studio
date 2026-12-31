@@ -44,6 +44,11 @@ same way; in PowerShell quote arguments normally and use `.exe`:
 | `--media clear-media-cache` | Delete `~/.cache/live-chat-overlay/media` and reload media |
 | `quit` | Close the targeted overlay |
 
+Opacity shortcuts: `live-chat-overlay opacity-down` / `opacity-up` adjust the
+chat panel, `live-chat-alerts opacity-down` / `opacity-up` adjust alerts, and
+`live-chat-stats opacity-down` / `opacity-up` adjust statistics. Each step is 5%
+unless a percent is passed, for example `opacity-up 10`.
+
 ## Alerts (`bin/live-chat-alerts ...`)
 
 | Command | Description |
@@ -87,7 +92,9 @@ same way; in PowerShell quote arguments normally and use `.exe`:
 | `set-config KEY VALUE` | Write one config key and live-reload overlays |
 | `set-youtube URL` / `set-twitch URL` / `set-kick URL` | Update a stream link |
 | `set-output NAME` | Set target Wayland output, X11 XRandR output, or Windows monitor device name (restart overlays to apply; X11 falls back to the full X screen, Windows to the primary monitor) |
-| `set-font-size N` / `set-scale N` / `set-opacity N` | Quick chat style updates |
+| `set-font-size N` / `set-scale N` | Quick chat style updates |
+| `set-opacity N` | Set panel opacity (0–1); chat by default, or add `--alerts` / `--stats` |
+| `opacity-up [PERCENT]` / `opacity-down [PERCENT]` | Raise/lower panel opacity by 5% (or the given percent step); chat by default, or add `--alerts` / `--stats` |
 | `set-alert-duration S` | Quick alert duration update |
 | `broker-status` | Print broker running/stopped |
 | `broker-reload` | Ask broker to restart platform workers |

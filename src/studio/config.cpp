@@ -11,6 +11,10 @@
 
 #include "studio.hpp"
 #include "../common/winproc.hpp"
+#ifndef _WIN32
+#include <sys/socket.h>
+#include <sys/un.h>
+#endif
 
 std::string project_root()
 {
@@ -26,7 +30,18 @@ std::string project_root()
     if (n <= 0)
         return ".";
     buf[n] = '\0';
-    return fs::path(buf).parent_path().parent_path().string();
+    fs::path exe_dir = fs::path(buf).parent_path();
+    std::error_code ec;
+    // Development build: <repo>/build/live-chat-studio-bin -> <repo>.
+    // Installed build: <prefix>/libexec/live-chat-overlay/live-chat-studio-bin -> <prefix>.
+    for (fs::path p = exe_dir; !p.empty(); p = p.parent_path()) {
+        if (fs::exists(p / "bin" / "live-chat-overlay", ec) ||
+            fs::exists(p / "bin" / "live-chat-studio", ec))
+            return p.string();
+        if (p == p.parent_path())
+            break;
+    }
+    return exe_dir.parent_path().string();
 #endif
 }
 
@@ -834,8 +849,98 @@ static bool ipc_port_open(const std::string& key)
 }
 #endif
 
+#ifndef _WIN32
+static std::string unix_socket_path(const std::string& key)
+{
+    const char* rtd = g_getenv("XDG_RUNTIME_DIR");
+    return (rtd && *rtd)
+        ? std::string(rtd) + "/" + key + ".sock"
+        : std::string("/tmp/") + key + "-" + std::to_string(getuid()) + ".sock";
+}
+
+static bool unix_socket_open(const std::string& key)
+{
+    std::string path = unix_socket_path(key);
+    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    if (fd < 0)
+        return false;
+    sockaddr_un addr{};
+    addr.sun_family = AF_UNIX;
+    if (path.size() >= sizeof(addr.sun_path)) {
+        close(fd);
+        return false;
+    }
+    std::strncpy(addr.sun_path, path.c_str(), sizeof(addr.sun_path) - 1);
+    bool ok = connect(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == 0;
+    close(fd);
+    return ok;
+}
+
+static bool unix_socket_exists(const std::string& key)
+{
+    return g_file_test(unix_socket_path(key).c_str(), G_FILE_TEST_EXISTS);
+}
+#endif
+
+static void sync_style_controls_from_config()
+{
+    auto kv = read_config();
+    double chat_font_v = std::clamp(cfg_num(kv, "font_size", 13.0), 8.0, 64.0);
+    double chat_scale_v = std::clamp(cfg_num(kv, "scale", 1.0), 0.5, 3.0);
+    double chat_opacity_v = std::clamp(cfg_num(kv, "background_opacity", 0.36), 0.0, 1.0);
+    double alerts_font_v = std::clamp(cfg_num(kv, "alerts_font_size", chat_font_v), 8.0, 64.0);
+    double alerts_scale_v = std::clamp(cfg_num(kv, "alerts_scale", chat_scale_v), 0.5, 3.0);
+    double alerts_opacity_v =
+        std::clamp(cfg_num(kv, "alerts_background_opacity", chat_opacity_v), 0.0, 1.0);
+    double stats_font_v = std::clamp(cfg_num(kv, "stats_font_size", chat_font_v), 8.0, 64.0);
+    double stats_scale_v = std::clamp(cfg_num(kv, "stats_scale", chat_scale_v), 0.5, 3.0);
+    double stats_opacity_v =
+        std::clamp(cfg_num(kv, "stats_background_opacity", chat_opacity_v), 0.0, 1.0);
+
+    g_updating_from_config = true;
+    if (g_chat_font)
+        gtk_spin_button_set_value(g_chat_font, chat_font_v);
+    if (g_chat_scale)
+        gtk_spin_button_set_value(g_chat_scale, chat_scale_v);
+    if (g_chat_opacity)
+        gtk_spin_button_set_value(g_chat_opacity, std::round(chat_opacity_v * 100.0));
+    if (g_alerts_font)
+        gtk_spin_button_set_value(g_alerts_font, alerts_font_v);
+    if (g_alerts_scale)
+        gtk_spin_button_set_value(g_alerts_scale, alerts_scale_v);
+    if (g_alerts_opacity)
+        gtk_spin_button_set_value(g_alerts_opacity, std::round(alerts_opacity_v * 100.0));
+    if (g_stats_font)
+        gtk_spin_button_set_value(g_stats_font, stats_font_v);
+    if (g_stats_scale)
+        gtk_spin_button_set_value(g_stats_scale, stats_scale_v);
+    if (g_stats_opacity)
+        gtk_spin_button_set_value(g_stats_opacity, std::round(stats_opacity_v * 100.0));
+    g_updating_from_config = false;
+    mark_config_dirty(false);
+}
+
+static long long config_mtime_stamp()
+{
+    std::error_code ec;
+    auto t = fs::last_write_time(config_path(), ec);
+    return ec ? 0 : static_cast<long long>(t.time_since_epoch().count());
+}
+
 void refresh_states()
 {
+    // The overlay edit-mode OP -/+ buttons write the same opacity keys.
+    // Reflect external config edits in Studio's style controls so there is
+    // one shared value, unless the user has unsaved Studio edits.
+    static long long last_config_mtime = 0;
+    long long mtime = config_mtime_stamp();
+    if (last_config_mtime == 0) {
+        last_config_mtime = mtime;
+    } else if (mtime != last_config_mtime) {
+        last_config_mtime = mtime;
+        if (!g_config_dirty)
+            sync_style_controls_from_config();
+    }
     bool chat_running = false;
     bool alerts_running = false;
     bool stats_running = false;
@@ -859,41 +964,20 @@ void refresh_states()
     overlay_count = (chat_running ? 1 : 0) + (alerts_running ? 1 : 0) +
                     (stats_running ? 1 : 0) + (media_running ? 1 : 0) + widget_count;
 #else
-    std::string out;
-    run_cmd({"pgrep", "-af", "/build/live-chat-overlay"}, &out);
-    size_t scan = 0;
-    while (scan < out.size()) {
-        size_t nl = out.find('\n', scan);
-        std::string line = out.substr(scan, nl == std::string::npos ? std::string::npos : nl - scan);
-        if (line.find("/build/live-chat-overlay") != std::string::npos &&
-            line.find("pgrep") == std::string::npos &&
-            line.find("sh -c") == std::string::npos)
-            ++overlay_count;
-        if (nl == std::string::npos)
-            break;
-        scan = nl + 1;
-    }
-    std::string broker_out;
-    run_cmd({"pgrep", "-af", "live_chat_backend.broker"}, &broker_out);
-    scan = 0;
-    while (scan < broker_out.size()) {
-        size_t nl = broker_out.find('\n', scan);
-        std::string line = broker_out.substr(scan, nl == std::string::npos ? std::string::npos : nl - scan);
-        if (line.find("live_chat_backend.broker") != std::string::npos &&
-            line.find("pgrep") == std::string::npos &&
-            line.find("python3 -m live_chat_backend.broker") != std::string::npos) {
-            broker_running = true;
-            break;
+    chat_running = unix_socket_open("live-chat-overlay");
+    alerts_running = unix_socket_open("live-chat-alerts");
+    stats_running = unix_socket_open("live-chat-stats");
+    media_running = unix_socket_open("live-chat-media");
+    broker_running = unix_socket_exists("live-chat-broker");
+    int widget_count = 0;
+    for (const auto& def : read_widgets()) {
+        if (unix_socket_open("live-chat-widget-" + def.id)) {
+            widgets_running = true;
+            ++widget_count;
         }
-        if (nl == std::string::npos)
-            break;
-        scan = nl + 1;
     }
-    chat_running = process_running(out, 0);
-    alerts_running = process_running(out, 1);
-    stats_running = process_running(out, 2);
-    media_running = process_running(out, 3);
-    widgets_running = process_running(out, 4);
+    overlay_count = (chat_running ? 1 : 0) + (alerts_running ? 1 : 0) +
+                    (stats_running ? 1 : 0) + (media_running ? 1 : 0) + widget_count;
 #endif
     if (g_chat_state_label)
         set_status_pill(g_chat_state_label, chat_running ? "Running" : "Stopped", chat_running);

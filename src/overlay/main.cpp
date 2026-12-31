@@ -42,6 +42,7 @@ static void print_help()
         "\n"
         "Configuration / broker:\n"
         "  set-config KEY VALUE                 Update config.conf and reload styles\n"
+        "  opacity-up | opacity-down [PERCENT]   Raise/lower chat panel opacity (5%% default)\n"
         "  set-youtube URL | set-twitch URL | set-kick URL\n"
         "  set-output OUTPUT                    Select display output (Wayland; restart overlays to apply)\n"
         "  broker-status | broker-reload | stop-broker\n"
@@ -192,8 +193,34 @@ static int handle_cli(int argc, char** argv)
         return 0;
     }
     if (argc >= 3 && (cmd == "set-background-opacity" || cmd == "set-opacity")) {
-        set_config_value("background_opacity", argv[2]);
+        const char* key = alerts_mode ? "alerts_background_opacity"
+                          : stats_mode ? "stats_background_opacity"
+                                       : "background_opacity";
+        set_config_value(key, argv[2]);
         send_to_all_overlays("reload-style\n", true);
+        return 0;
+    }
+    if (cmd == "opacity-up" || cmd == "opacity-down") {
+        double step = 0.05;
+        if (argc >= 3) {
+            try {
+                step = std::stod(argv[2]) / 100.0;
+            } catch (...) {
+                step = 0.05;
+            }
+            step = std::max(0.01, std::min(1.0, step));
+        }
+        const char* key = alerts_mode ? "alerts_background_opacity"
+                          : stats_mode ? "stats_background_opacity"
+                                       : "background_opacity";
+        double fallback = (alerts_mode || stats_mode)
+            ? get_config_value_double("background_opacity", 0.36)
+            : 0.36;
+        double current = get_config_value_double(key, fallback);
+        double next = std::max(0.0, std::min(1.0, current + (cmd == "opacity-up" ? step : -step)));
+        set_config_value(key, fmt_num_plain(next));
+        send_to_all_overlays("reload-style\n", true);
+        std::printf("%s=%.2f\n", key, next);
         return 0;
     }
     if (argc >= 3 && cmd == "set-alert-duration") {

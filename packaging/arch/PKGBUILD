@@ -7,7 +7,7 @@ arch=('x86_64')
 license=('MIT' 'GPL-2.0-or-later')
 depends=('gtk4' 'libadwaita' 'python' 'python-requests' 'python-websockets'
          'cairo' 'pango' 'glib2' 'libevdev' 'gdk-pixbuf2'
-         'gsettings-desktop-schemas' 'wayland' 'libx11' 'libxfixes' 'libxrandr'
+         'gsettings-desktop-schemas' 'wayland' 'libx11' 'libxext' 'libxfixes' 'libxrandr'
          'libxcomposite')
 makedepends=('meson' 'ninja' 'pkgconf' 'wayland-protocols' 'simde' 'obs-studio')
 options=('!lto')

@@ -85,12 +85,13 @@ else
 
   x11 = dependency('x11', required : false)
   xfixes = dependency('xfixes', required : false)
+  xext = dependency('xext', required : false)
   xrandr = dependency('xrandr', required : false)
   xcomposite = dependency('xcomposite', required : false)
   overlay_deps = [wayland_client, cairo, pangocairo, glib, evdev, gdk_pixbuf]
   overlay_cpp_args = []
-  if x11.found() and xfixes.found()
-    overlay_deps += [x11, xfixes]
+  if x11.found() and xfixes.found() and xext.found()
+    overlay_deps += [x11, xfixes, xext]
     overlay_cpp_args += ['-DHAVE_X11']
     if xrandr.found()
       overlay_deps += xrandr

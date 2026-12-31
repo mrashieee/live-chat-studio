@@ -139,8 +139,11 @@ from MSYS2/MinGW-w64.
 ### Live Chat Studio
 - GTK4/libadwaita control room with Overview, Surfaces, Channels, Chat style,
   Alerts, Statistics, Widgets and History & files.
-- First-run setup dialog: all services and overlays start off; choose what you
-  need before anything runs.
+- First-run **Welcome to Live Chat Studio** dialog with a **Quick start
+  guide**: how to use the app, channel link hints, one shared opacity control
+  and optional keyboard shortcut bindings for Niri, Hyprland, Sway, GNOME, KDE
+  and Windows. All services and overlays start off; choose what you need
+  before anything runs.
 - Per-service switches for YouTube, Twitch and Kick; only enabled services with
   links connect and appear in statistics and alerts.
 - The header master switch starts only the overlays selected in Setup or
@@ -149,7 +152,7 @@ from MSYS2/MinGW-w64.
   changed; unsaved changes are guarded on close.
 - Live placement: left-drag move, right-drag resize from the corner you pull,
   opacity +/− and close in edit mode.
-- Setup assistant can be reopened any time from Overview.
+- **Setup & quick guide** can be reopened any time from Overview.
 
 ### Native OBS source
 - Renders chat, alerts, statistics, widgets or media directly inside OBS
@@ -244,9 +247,9 @@ Platform-support poster:
 - **X11:** a compositing manager for transparent alpha.
 - **Build/runtime libraries:** see [docs/INSTALL.md](docs/INSTALL.md). Nix
   flakes are the easiest route; distro packages are listed for Debian/Ubuntu,
-  Fedora, Arch and openSUSE. X11 support uses `libX11` and `libXfixes`, with
-  optional `libXrandr` for output selection and `libXcomposite` for
-  hidden-window PiP capture.
+  Fedora, Arch and openSUSE. X11 support uses `libX11`, `libXfixes` and
+  `libXext`, with optional `libXrandr` for output selection and
+  `libXcomposite` for hidden-window PiP capture.
 - Python 3 with `requests` and `websockets` for the broker (bundled/wrapped
   by the Nix package and Windows package).
 - Optional runtime tools, only when the related feature is used:
@@ -270,14 +273,17 @@ Debian/Ubuntu, Arch, openSUSE and generic Meson instructions.
    from [GitHub Releases](https://github.com/mrashieee/live-chat-studio/releases).
 2. Extract `LiveChatStudio` somewhere permanent and run
    `live-chat-studio.exe`.
-3. Nothing runs yet: the first-run **Set up Live Chat Studio** dialog opens
-   with every service and overlay switched off. Choose services (YouTube,
-   Twitch, Kick), optionally paste links, and choose overlays (Chat, Alerts,
-   Statistics, Widgets). Press **Start selected overlays**, or **Save without
-   starting**.
+3. Nothing runs yet: the first-run **Welcome to Live Chat Studio** dialog opens
+   with a quick start guide and every service and overlay switched off. Follow
+   the guide, choose services (YouTube, Twitch, Kick), paste links using the
+   shown formats (`youtube.com/@handle` or `/live`, `twitch.tv/username` or
+   `/live`, `kick.com/slug`), and choose overlays (Chat, Alerts, Statistics,
+   Widgets). Press **Start selected overlays**, or **Save without starting**.
 4. Edit links and service switches in **Channels**, then press **Apply changes**.
    Flip the header switch at the top-left to start only the selected overlays
-   and widgets. Use **Edit all** for placement.
+   and widgets. Use **Edit all** for placement; OP -/+ changes the same opacity
+   shown in Studio. Reopen **Overview → Setup & quick guide** for link hints,
+   opacity help and desktop shortcut examples.
 5. Optional OBS: copy `obs-plugins\64bit\live-chat-overlay.dll` and
    `data\obs-plugins\live-chat-overlay\` into your OBS Studio install, restart
    OBS and add **Live Chat Overlay** as a source.
@@ -336,22 +342,28 @@ meson compile -C build
 
 ### First run in Studio
 
-1. On first launch, the **Set up Live Chat Studio** dialog opens with every
-   service and overlay off.
+1. On first launch, the **Welcome to Live Chat Studio** dialog opens with a
+   **Quick start guide** (how to use the app, link hints, opacity and
+   per-system shortcuts) and every service and overlay off.
 2. Switch on the services you use and paste their links (or add them later in
    **Channels**):
-   - YouTube: live video URL, `/live` channel URL, handle or channel name
-   - Twitch: channel URL or name
-   - Kick: channel URL or slug
+   - YouTube: `https://www.youtube.com/@your_handle` or
+     `https://www.youtube.com/@your_handle/live` (a live video URL or handle
+     also works; the channel must be live, otherwise the broker waits)
+   - Twitch: `https://www.twitch.tv/your_username` or
+     `https://www.twitch.tv/your_username/live` (a plain username also works)
+   - Kick: `https://kick.com/your_slug` (a plain slug also works)
 3. Switch on the overlays you use: **Chat**, **Alerts**, **Statistics**,
    **Widgets**. Press **Start selected overlays**, or **Save without
    starting**.
 4. With overlays running, press **Edit all** (or your desktop shortcut) to move,
-   resize, change opacity or close overlays. Right-drag resize detects the
+   resize, change opacity or close overlays. **OP -/+** changes the same
+   background opacity shown in Studio's Chat style / Alerts / Statistics pages
+   (5% steps), so both controls stay in sync. Right-drag resize detects the
    corner you pull and keeps the opposite corner fixed.
 5. Use **Channels** for service switches and links, **Surfaces** for overlay
-   selection and process control, and **Overview → Setup assistant** to reopen
-   the setup choices.
+   selection and process control, and **Overview → Setup & quick guide** to
+   reopen the guide and setup choices any time.
 
 You can also launch individual overlays directly:
 
@@ -641,22 +653,60 @@ Full command reference: [docs/CLI.md](docs/CLI.md).
 ## Optional desktop shortcuts
 
 Global keyboard shortcuts are **not installed by this repository**; bind the
-commands in your compositor or window manager if you want them. The author's
-separate Niri configuration (`~/Projects/rashix`) wires these example
-shortcuts:
+commands in your compositor or window manager if you want them. The built-in
+**Setup & quick guide** also lists these examples. Useful commands:
 
-| Shortcut | Action |
+| Command | Action |
 | --- | --- |
-| `Mod+E` | Toggle edit mode on all overlays and widgets |
-| `Mod+Alt+E` | Hide/show all overlays and widgets |
-| `Mod+Alt+L` | Open Live Chat Studio |
-| `Mod+Alt+Shift+1/2/3` | Reset overlay-maker widget slot 1/2/3 |
-| `Mod+Alt+Shift+T` | Toggle (start/pause) slot 1 if it is a stopwatch/countdown |
+| `live-chat-overlay toggle-edit-all` | Toggle edit mode on all overlays and widgets |
+| `live-chat-overlay toggle-visibility-all` | Hide/show all overlays and widgets |
+| `live-chat-overlay opacity-down` / `opacity-up` | Lower/raise chat panel opacity by 5% |
+| `live-chat-alerts opacity-down` / `opacity-up` | Lower/raise alerts panel opacity by 5% |
+| `live-chat-stats opacity-down` / `opacity-up` | Lower/raise stats panel opacity by 5% |
+| `live-chat-studio` | Open Live Chat Studio |
 
-On Windows, edit mode and placement use the native layered window mouse events;
-desktop shortcuts remain optional. `toggle-edit-all` and
-`toggle-visibility-all` discover running widget processes by their runtime
-sockets, so independently launched widgets respond too.
+`opacity-up` / `opacity-down` take an optional percent step, for example
+`live-chat-overlay opacity-down 10`.
+
+Examples by desktop:
+
+```kdl
+# Niri (config.kdl)
+binds {
+    Mod+Alt+E     { spawn "live-chat-overlay" "toggle-edit-all"; }
+    Mod+Alt+Minus { spawn "live-chat-overlay" "opacity-down"; }
+    Mod+Alt+Equal { spawn "live-chat-overlay" "opacity-up"; }
+}
+```
+
+```ini
+# Hyprland (hyprland.conf)
+bind = SUPER ALT, E, exec, live-chat-overlay toggle-edit-all
+bind = SUPER ALT, minus, exec, live-chat-overlay opacity-down
+bind = SUPER ALT, equal, exec, live-chat-overlay opacity-up
+```
+
+```text
+# Sway (~/.config/sway/config)
+bindsym $mod+Alt+e exec live-chat-overlay toggle-edit-all
+bindsym $mod+Alt+minus exec live-chat-overlay opacity-down
+bindsym $mod+Alt+equal exec live-chat-overlay opacity-up
+```
+
+- **GNOME:** Settings → Keyboard → Custom Shortcuts → +, then use the command
+  `live-chat-overlay opacity-down` (repeat for `opacity-up`).
+- **KDE Plasma:** System Settings → Shortcuts → Custom Shortcuts → New → Global
+  Shortcut → Command/URL, then enter `live-chat-overlay opacity-down`.
+- **Windows 10/11:** Create a shortcut whose target is
+  `live-chat-overlay.exe opacity-down` (or use your keyboard software), then
+  assign the key in the shortcut's Properties. Repeat for `opacity-up`.
+
+If a command is not on `PATH`, use its full path, for example
+`~/.nix-profile/bin/live-chat-overlay`. On Windows, edit mode and placement use
+the native layered window mouse events; desktop shortcuts remain optional.
+`toggle-edit-all` and `toggle-visibility-all` discover running widget
+processes by their runtime sockets, so independently launched widgets respond
+too.
 
 ## Development and builds
 

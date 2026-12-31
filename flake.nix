@@ -44,6 +44,7 @@
           glib
           libevdev
           libx11
+          libxext
           libxfixes
           libxrandr
           libxcomposite
@@ -106,6 +107,7 @@
           glib
           libevdev
           libx11
+          libxext
           libxfixes
           libxrandr
           libxcomposite

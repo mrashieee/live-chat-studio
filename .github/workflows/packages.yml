@@ -19,7 +19,7 @@ jobs:
           apt-get install -y --no-install-recommends \
             build-essential ca-certificates debhelper devscripts dpkg-dev \
             meson ninja-build pkgconf libwayland-bin \
-            libwayland-dev wayland-protocols libx11-dev libxfixes-dev libxrandr-dev \
+            libwayland-dev wayland-protocols libx11-dev libxext-dev libxfixes-dev libxrandr-dev \
             libcairo2-dev libpango1.0-dev \
             libglib2.0-dev libevdev-dev libgdk-pixbuf-2.0-dev libgtk-4-dev \
             libadwaita-1-dev gsettings-desktop-schemas-dev libobs-dev \
@@ -42,7 +42,7 @@ jobs:
           set -eux
           dnf install -y --setopt=install_weak_deps=False \
             rpm-build meson ninja-build gcc gcc-c++ pkgconf-pkg-config tar \
-            wayland-devel wayland-protocols-devel libX11-devel libXfixes-devel libXrandr-devel \
+            wayland-devel wayland-protocols-devel libX11-devel libXext-devel libXfixes-devel libXrandr-devel \
             libXcomposite-devel cairo-devel pango-devel \
             glib2-devel libevdev-devel gdk-pixbuf2-devel gtk4-devel \
             libadwaita-devel gsettings-desktop-schemas-devel obs-studio-devel \
@@ -64,7 +64,7 @@ jobs:
           pacman -Syu --noconfirm --needed \
             git meson ninja pkgconf wayland-protocols cairo pango glib2 \
             libevdev gdk-pixbuf2 gtk4 libadwaita gsettings-desktop-schemas \
-            wayland libx11 libxfixes libxrandr simde obs-studio python-requests python-websockets
+            wayland libx11 libxext libxfixes libxrandr simde obs-studio python-requests python-websockets
           useradd -m builder
           mkdir -p /tmp/aur
           cp packaging/arch/PKGBUILD /tmp/aur/
