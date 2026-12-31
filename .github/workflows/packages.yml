@@ -43,7 +43,7 @@ jobs:
           dnf install -y --setopt=install_weak_deps=False \
             rpm-build meson ninja-build gcc gcc-c++ pkgconf-pkg-config tar \
             wayland-devel wayland-protocols-devel libX11-devel libXfixes-devel libXrandr-devel \
-            cairo-devel pango-devel \
+            libXcomposite-devel cairo-devel pango-devel \
             glib2-devel libevdev-devel gdk-pixbuf2-devel gtk4-devel \
             libadwaita-devel gsettings-desktop-schemas-devel obs-studio-devel \
             python3-requests python3-websockets
