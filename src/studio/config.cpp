@@ -887,15 +887,15 @@ static void sync_style_controls_from_config()
     auto kv = read_config();
     double chat_font_v = std::clamp(cfg_num(kv, "font_size", 13.0), 8.0, 64.0);
     double chat_scale_v = std::clamp(cfg_num(kv, "scale", 1.0), 0.5, 3.0);
-    double chat_opacity_v = std::clamp(cfg_num(kv, "background_opacity", 0.36), 0.0, 1.0);
+    double chat_opacity_v = std::clamp(cfg_num(kv, "background_opacity", 0.0), 0.0, 1.0);
     double alerts_font_v = std::clamp(cfg_num(kv, "alerts_font_size", chat_font_v), 8.0, 64.0);
     double alerts_scale_v = std::clamp(cfg_num(kv, "alerts_scale", chat_scale_v), 0.5, 3.0);
     double alerts_opacity_v =
-        std::clamp(cfg_num(kv, "alerts_background_opacity", chat_opacity_v), 0.0, 1.0);
+        std::clamp(cfg_num(kv, "alerts_background_opacity", 0.0), 0.0, 1.0);
     double stats_font_v = std::clamp(cfg_num(kv, "stats_font_size", chat_font_v), 8.0, 64.0);
     double stats_scale_v = std::clamp(cfg_num(kv, "stats_scale", chat_scale_v), 0.5, 3.0);
     double stats_opacity_v =
-        std::clamp(cfg_num(kv, "stats_background_opacity", chat_opacity_v), 0.0, 1.0);
+        std::clamp(cfg_num(kv, "stats_background_opacity", 0.36), 0.0, 1.0);
 
     g_updating_from_config = true;
     if (g_chat_font)

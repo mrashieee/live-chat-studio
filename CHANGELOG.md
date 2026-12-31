@@ -6,6 +6,11 @@ use [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Default panel opacity for the chat and alerts overlays is now `0%`; both
+  remain adjustable from Studio, edit mode and the opacity CLI/shortcuts.
+
 ### Added
 
 - Installed builds resolve their package root correctly, so Studio

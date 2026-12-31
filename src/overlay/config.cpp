@@ -427,10 +427,10 @@ void ensure_config_exists()
         "kick_url=\n"
         "font_size=13\n"
         "scale=1.0\n"
-        "background_opacity=0.36\n"
+        "background_opacity=0.0\n"
         "alerts_font_size=13\n"
         "alerts_scale=1.0\n"
-        "alerts_background_opacity=0.36\n"
+        "alerts_background_opacity=0.0\n"
         "alert_duration=8.0\n"
         "alerts_youtube_color=#ffd15c\n"
         "alerts_twitch_color=#cc9eff\n"
@@ -578,12 +578,12 @@ void load_overlay_config()
     kick_enabled = get_bool("kick_enabled", !trim_copy(kick_url).empty());
     double chat_font = std::clamp(get_dbl("font_size", 13.0), 8.0, 64.0);
     double chat_scale = std::clamp(get_dbl("scale", 1.0), 0.5, 3.0);
-    double chat_opacity = std::clamp(get_dbl("background_opacity", 0.36), 0.0, 1.0);
+    double chat_opacity = std::clamp(get_dbl("background_opacity", 0.0), 0.0, 1.0);
     // Chat style is stored in overlay_cfg for chat mode in apply_style_from_config.
     alerts_font_size = std::clamp(get_dbl("alerts_font_size", chat_font), 8.0, 64.0);
     alerts_scale = std::clamp(get_dbl("alerts_scale", chat_scale), 0.5, 3.0);
     alerts_background_opacity =
-        std::clamp(get_dbl("alerts_background_opacity", chat_opacity), 0.0, 1.0);
+        std::clamp(get_dbl("alerts_background_opacity", 0.0), 0.0, 1.0);
     alert_duration_config = std::clamp(get_dbl("alert_duration", 8.0), 1.0, 300.0);
     alert_duration_seconds = alert_duration_config;
 
@@ -622,7 +622,7 @@ void load_overlay_config()
     stats_font_size = std::clamp(get_dbl("stats_font_size", chat_font), 8.0, 64.0);
     stats_scale = std::clamp(get_dbl("stats_scale", chat_scale), 0.5, 3.0);
     stats_background_opacity =
-        std::clamp(get_dbl("stats_background_opacity", chat_opacity), 0.0, 1.0);
+        std::clamp(get_dbl("stats_background_opacity", 0.36), 0.0, 1.0);
     stats_counter_scope = get_str("stats_counter_scope", "all");
     if (stats_counter_scope != "all" && stats_counter_scope != "session" &&
         stats_counter_scope != "both")

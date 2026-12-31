@@ -57,7 +57,7 @@ Environment overrides (not written to `config.conf`):
 | --- | --- | --- |
 | `font_size` | `13` | Chat text size before UI scale (8–64) |
 | `scale` | `1.0` | Chat padding/icon/control scale (0.5–3.0) |
-| `background_opacity` | `0.36` | Feathered panel opacity (0.0–1.0; 0 = no panel background) |
+| `background_opacity` | `0.0` | Feathered panel opacity (0.0–1.0; 0 = text only, no panel background) |
 
 ### Alerts overlay
 
@@ -66,7 +66,7 @@ Environment overrides (not written to `config.conf`):
 | `alert_duration` | `8` | Seconds each queued alert stays on screen (1–300) |
 | `alerts_font_size` | chat font | Alert text size |
 | `alerts_scale` | chat scale | Alert UI scale |
-| `alerts_background_opacity` | chat opacity | Alert panel opacity |
+| `alerts_background_opacity` | `0.0` | Alert panel opacity |
 | `alerts_youtube_color` | `#ffd15c` | YouTube card accent |
 | `alerts_twitch_color` | `#cc9eff` | Twitch card accent |
 | `alerts_kick_color` | `#53fc18` | Kick card accent |
@@ -100,7 +100,7 @@ Global style/scope keys:
 | --- | --- | --- |
 | `stats_font_size` | chat font | Counter text size |
 | `stats_scale` | chat scale | Counter padding/progress bar scale |
-| `stats_background_opacity` | chat opacity | Stats panel opacity |
+| `stats_background_opacity` | `0.36` | Stats panel opacity |
 | `stats_counter_scope` | `all` | `all`, `session`, or `both` |
 | `stats_yt_global_subs` | `false` | Show the YouTube channel's total subscriber count polled from YouTube instead of subs counted during the overlay session. Also applies to `subs` Goal widgets. |
 | `superchat_currency` | empty | Currency symbol/code shown for Super Chat totals and goals (e.g. `$`, `₹`, `€`, `£`). Empty auto-detects from Super Chat badges. Studio writes this key on Apply. |

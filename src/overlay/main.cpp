@@ -213,9 +213,7 @@ static int handle_cli(int argc, char** argv)
         const char* key = alerts_mode ? "alerts_background_opacity"
                           : stats_mode ? "stats_background_opacity"
                                        : "background_opacity";
-        double fallback = (alerts_mode || stats_mode)
-            ? get_config_value_double("background_opacity", 0.36)
-            : 0.36;
+        double fallback = alerts_mode ? 0.0 : stats_mode ? 0.36 : 0.0;
         double current = get_config_value_double(key, fallback);
         double next = std::max(0.0, std::min(1.0, current + (cmd == "opacity-up" ? step : -step)));
         set_config_value(key, fmt_num_plain(next));

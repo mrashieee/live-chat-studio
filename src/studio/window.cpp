@@ -1665,10 +1665,10 @@ void build_main_window(GApplication* app)
     auto kv = read_config();
     double chat_font_v = std::clamp(cfg_num(kv, "font_size", 13.0), 8.0, 64.0);
     double chat_scale_v = std::clamp(cfg_num(kv, "scale", 1.0), 0.5, 3.0);
-    double chat_opacity_v = std::clamp(cfg_num(kv, "background_opacity", 0.36), 0.0, 1.0);
+    double chat_opacity_v = std::clamp(cfg_num(kv, "background_opacity", 0.0), 0.0, 1.0);
     double alerts_font_v = std::clamp(cfg_num(kv, "alerts_font_size", chat_font_v), 8.0, 64.0);
     double alerts_scale_v = std::clamp(cfg_num(kv, "alerts_scale", chat_scale_v), 0.5, 3.0);
-    double alerts_opacity_v = std::clamp(cfg_num(kv, "alerts_background_opacity", chat_opacity_v), 0.0, 1.0);
+    double alerts_opacity_v = std::clamp(cfg_num(kv, "alerts_background_opacity", 0.0), 0.0, 1.0);
     double duration_v = std::clamp(cfg_num(kv, "alert_duration", 8.0), 1.0, 300.0);
 
     GdkRGBA yt_color{};
@@ -1682,7 +1682,7 @@ void build_main_window(GApplication* app)
         kick_color = {0.33f, 0.99f, 0.10f, 1.0f};
     double stats_font_v = std::clamp(cfg_num(kv, "stats_font_size", chat_font_v), 8.0, 64.0);
     double stats_scale_v = std::clamp(cfg_num(kv, "stats_scale", chat_scale_v), 0.5, 3.0);
-    double stats_opacity_v = std::clamp(cfg_num(kv, "stats_background_opacity", chat_opacity_v), 0.0, 1.0);
+    double stats_opacity_v = std::clamp(cfg_num(kv, "stats_background_opacity", 0.36), 0.0, 1.0);
 
     AdwApplicationWindow* win = ADW_APPLICATION_WINDOW(adw_application_window_new(GTK_APPLICATION(app)));
     gtk_window_set_default_size(GTK_WINDOW(win), 1120, 800);

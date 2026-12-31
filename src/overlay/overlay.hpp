@@ -85,7 +85,7 @@ inline ResizeCorner drag_resize_corner = ResizeCorner::BottomRight;
 struct OverlayConfig {
     double font_size = 13.0;
     double scale = 1.0;
-    double background_opacity = 0.36;
+    double background_opacity = 0.0;
 };
 
 struct ChatMessage {
@@ -159,12 +159,12 @@ inline double alert_duration_seconds = 8.0;
 inline OverlayConfig overlay_cfg;
 inline double chat_font_size = 13.0;
 inline double chat_scale = 1.0;
-inline double chat_background_opacity = 0.36;
+inline double chat_background_opacity = 0.0;
 
 // Alerts-specific style and filter settings.
 inline double alerts_font_size = 13.0;
 inline double alerts_scale = 1.0;
-inline double alerts_background_opacity = 0.36;
+inline double alerts_background_opacity = 0.0;
 inline double alert_youtube_r = 1.0, alert_youtube_g = 0.82, alert_youtube_b = 0.36;
 inline double alert_twitch_r = 0.80, alert_twitch_g = 0.62, alert_twitch_b = 1.0;
 inline double alert_kick_r = 0.33, alert_kick_g = 0.99, alert_kick_b = 0.10;
