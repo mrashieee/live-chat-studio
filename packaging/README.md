@@ -7,7 +7,7 @@ all package the same `meson install` tree described in `docs/INSTALL.md`.
 | --- | --- | --- |
 | Debian / Ubuntu `.deb` | `debian/` (repo root) | On Debian/Ubuntu: `sudo apt install dpkg-dev debhelper devscripts` then `dpkg-buildpackage -b -us -uc` after installing the Build-Depends from `debian/control` |
 | Fedora / openSUSE `.rpm` | `packaging/rpm/live-chat-overlay.spec` | On Fedora: `rpmbuild` with the BuildRequires from the spec; or run `packaging/rpm/build-rpm.sh` from a clean git tree |
-| Arch Linux | `packaging/arch/PKGBUILD` | Copy into an AUR-style directory with the release tarball as `live-chat-overlay-0.4.0.tar.gz`, then `makepkg -si` |
+| Arch Linux | `packaging/arch/PKGBUILD` | Copy into an AUR-style directory with the release tarball as `live-chat-overlay-0.5.0.tar.gz`, then `makepkg -si` |
 | Flatpak | `packaging/flatpak/dev.rashix.LiveChatStudio.yml` | `flatpak-builder --user --install-deps-from=flathub --repo=repo build-dir packaging/flatpak/dev.rashix.LiveChatStudio.yml` |
 | AppImage | `packaging/appimage/build-appimage.sh` | Run on Ubuntu 24.04 / Debian trixie with build deps + `appimagetool`; script creates `dist/AppDir` and the AppImage |
 | Windows portable ZIP | `packaging/windows/` | Build with MSYS2/MinGW-w64 (or cross-build) then run `packaging/windows/assemble.sh`; see `packaging/windows/README.md` |

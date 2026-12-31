@@ -74,6 +74,15 @@ void load_widget_config()
     catch (...) { widget_goal = 10.0; }
     try { widget_opacity = std::clamp(std::stod(get_widget_field("opacity", "0.36")), 0.0, 1.0); }
     catch (...) { widget_opacity = 0.36; }
+    {
+        std::string radius_default = widget_type == "pip" ? "0" : "12";
+        try {
+            widget_corner_radius =
+                std::clamp(std::stod(get_widget_field("corner_radius", radius_default)), 0.0, 128.0);
+        } catch (...) {
+            widget_corner_radius = widget_type == "pip" ? 0.0 : 12.0;
+        }
+    }
     try { widget_font_size = std::clamp(std::stod(get_widget_field("font_size", "13")), 8.0, 64.0); }
     catch (...) { widget_font_size = 13.0; }
     try { widget_scale = std::clamp(std::stod(get_widget_field("scale", "1.0")), 0.5, 3.0); }
@@ -307,6 +316,14 @@ void widget_set_opacity(double value)
     widget_opacity = std::clamp(value, 0.0, 1.0);
     overlay_cfg.background_opacity = widget_opacity;
     set_widget_field("opacity", fmt_num_plain(widget_opacity));
+    request_render();
+}
+
+void widget_set_corner_radius(double value)
+{
+    widget_corner_radius = std::clamp(value, 0.0, 128.0);
+    set_widget_field("corner_radius", fmt_num_plain(widget_corner_radius));
+    std::fprintf(stderr, "[widget] corner radius: %.0fpx\n", widget_corner_radius);
     request_render();
 }
 

@@ -74,6 +74,7 @@ same way; in PowerShell quote arguments normally and use `.exe`:
 | `pip-reload` | pip | Reconnect/restart the PiP capture source |
 | `toggle-privacy` | all | Toggle hiding the widget from the OBS mirror (and Windows capture exclusion) |
 | `set-layer overlay\|top\|bottom\|background` | all | Change the widget layer live |
+| `set-corner-radius PX` | all | Set the widget corner radius live (0 = square corners, no video edge clipping) |
 | `toggle-edit` | all | Toggle this widget's edit buttons |
 | `reload-widget` | all | Reload title/style/content config |
 | `hide` / `show` / `toggle-visibility` | all | Hide/show without quitting |

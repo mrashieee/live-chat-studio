@@ -2,7 +2,7 @@
 #include "studio.hpp"
 
 #ifndef LIVE_CHAT_OVERLAY_VERSION
-#define LIVE_CHAT_OVERLAY_VERSION "0.4.0"
+#define LIVE_CHAT_OVERLAY_VERSION "0.5.0"
 #endif
 
 static void update_channels_ui();
@@ -1102,8 +1102,58 @@ static AdwPreferencesPage* build_data_page()
                                                     : fs::path(g_get_home_dir()) / ".cache";
     fs::path cache_dir = cache_base / "live-chat-overlay";
     add_path_row("Configuration folder", "config.conf, widgets.conf and geometry files", cfg_dir.string());
-    add_path_row("State folder", "Counters, sessions, history files, widget state and broker.log", state_dir.string());
+    add_path_row("State folder", "Counters, sessions, history files, widget state and application log", state_dir.string());
     add_path_row("Cache folder", "Downloaded emotes and media", cache_dir.string());
+    {
+        fs::path log_path = state_dir / "live-chat-studio.log";
+        AdwActionRow* log_row = ADW_ACTION_ROW(adw_action_row_new());
+        adw_preferences_row_set_title(ADW_PREFERENCES_ROW(log_row), "Application log file");
+        adw_action_row_set_subtitle(log_row,
+            "Version, timestamps and errors from Studio, overlays and the broker. Attach or paste it when reporting an issue.");
+        adw_action_row_set_subtitle_lines(log_row, 2);
+        GtkWidget* copy_btn = gtk_button_new_with_label("Copy");
+        gtk_widget_set_valign(copy_btn, GTK_ALIGN_CENTER);
+        g_signal_connect(copy_btn, "clicked", G_CALLBACK(+[](GtkButton*, gpointer data) {
+            fs::path path = *static_cast<fs::path*>(data);
+            std::ifstream in(path, std::ios::binary);
+            if (!in) {
+                set_status("No log entries yet");
+                return;
+            }
+            std::string text((std::istreambuf_iterator<char>(in)),
+                             std::istreambuf_iterator<char>());
+            if (text.empty()) {
+                set_status("No log entries yet");
+                return;
+            }
+            const size_t limit = 512 * 1024;
+            if (text.size() > limit) {
+                text = "... (earlier entries omitted; full log: " + path.string() + ")\n" +
+                       text.substr(text.size() - limit);
+            }
+            GdkClipboard* clipboard = gdk_display_get_clipboard(gdk_display_get_default());
+            if (clipboard) {
+                gdk_clipboard_set_text(clipboard, text.c_str());
+                set_status("Copied application log to clipboard");
+            } else {
+                set_status("Clipboard is unavailable");
+            }
+        }), new fs::path(log_path));
+        adw_action_row_add_suffix(log_row, copy_btn);
+        GtkWidget* open_btn = gtk_button_new_with_label("Open");
+        gtk_widget_set_valign(open_btn, GTK_ALIGN_CENTER);
+        g_signal_connect(open_btn, "clicked", G_CALLBACK(+[](GtkButton*, gpointer data) {
+            fs::path path = *static_cast<fs::path*>(data);
+            std::error_code ec;
+            fs::create_directories(path.parent_path(), ec);
+            if (!fs::exists(path, ec)) {
+                std::ofstream touch(path, std::ios::app);
+            }
+            open_path(path.string(), false);
+        }), new fs::path(log_path));
+        adw_action_row_add_suffix(log_row, open_btn);
+        adw_preferences_group_add(files_group, GTK_WIDGET(log_row));
+    }
     adw_preferences_page_add(page, files_group);
 
     AdwPreferencesGroup* about_group = ADW_PREFERENCES_GROUP(make_group("About"));

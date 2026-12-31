@@ -97,7 +97,7 @@ generates `loaders.cache`. On Linux, `gdk-pixbuf-query-loaders.exe` and
 Create the ZIP from the parent directory:
 
 ```bash
-cd dist/windows && zip -qr ../live-chat-studio-0.4.0-windows-x64.zip LiveChatStudio
+cd dist/windows && zip -qr ../live-chat-studio-0.5.0-windows-x64.zip LiveChatStudio
 ```
 
 ## OBS plugin (Windows)

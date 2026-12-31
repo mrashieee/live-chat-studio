@@ -304,9 +304,8 @@ static void spawn_broker_windows()
     SetEnvironmentVariableW(L"PYTHONPATH", wbackend.c_str());
     std::error_code ec;
     fs::create_directories(state_dir(), ec);
-    std::string log_path = (state_dir() / "broker.log").string();
     std::vector<std::string> args = {python, "-m", "live_chat_backend.broker"};
-    if (!win_spawn_detached(args, log_path)) {
+    if (!win_spawn_detached(args)) {
         std::fprintf(stderr, "[overlay] failed to start broker: %s\n",
                      python.c_str());
     }
@@ -364,7 +363,7 @@ int ensure_broker_connected()
                 setsid();
                 std::error_code ec;
                 fs::create_directories(state_dir(), ec);
-                std::string log_path = (state_dir() / "broker.log").string();
+                std::string log_path = (state_dir() / "live-chat-studio.log").string();
                 int logfd = open(log_path.c_str(), O_WRONLY | O_CREAT | O_APPEND, 0644);
                 if (logfd >= 0) {
                     dup2(logfd, STDOUT_FILENO);
@@ -543,6 +542,12 @@ void handle_widget_command(const std::string& cmd)
         widget_toggle_privacy();
     else if (cmd.rfind("widget-set-layer ", 0) == 0)
         widget_set_layer(trim_copy(cmd.substr(17)));
+    else if (cmd.rfind("widget-set-corner-radius ", 0) == 0) {
+        try {
+            widget_set_corner_radius(std::stod(trim_copy(cmd.substr(25))));
+        } catch (...) {
+        }
+    }
 }
 
 void handle_stats_command(const std::string& cmd)

@@ -4,9 +4,22 @@ All notable changes to Live Chat Overlay are documented in this file. The
 format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions
 use [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.5.0] - 2026-12-31
 
 ### Added
+
+- Customizable per-widget **Corner radius** (`corner_radius` in `widgets.conf`,
+  0–64 px in Studio, `set-corner-radius PX` CLI). Set 0 for square corners so
+  picture-in-picture videos and widgets are not clipped at the edges; new PiP
+  widgets default to 0 and other widget types to 12.
+- Unified append-only **application log file** at
+  `~/.local/state/live-chat-overlay/live-chat-studio.log` (or the Windows
+  `%USERPROFILE%\.local\state\live-chat-overlay\live-chat-studio.log`). Studio,
+  overlays, widgets and the Python broker append timestamped diagnostics with a
+  versioned session header to the same file. Studio **History & files →
+  Application log file** has **Copy** and **Open** buttons, and the README /
+  issue template point users to attach or paste the log when reporting bugs.
+  `broker.log` is superseded by this shared log.
 
 - Picture-in-picture (`pip`) widget: translucent live window/region capture
   with independent media opacity, `cover`/`contain` fit, pause/reload, privacy

@@ -25,7 +25,7 @@ Windows portable package includes a prebuilt DLL.
 
 The supported Windows distribution is a portable folder, not an installer.
 
-1. Get `live-chat-studio-0.4.0-windows-x64.zip` from the GitHub Releases
+1. Get `live-chat-studio-0.5.0-windows-x64.zip` from the GitHub Releases
    page (or build it below) and extract `LiveChatStudio\` somewhere permanent.
 2. Run `live-chat-studio.exe`. The folder already contains GTK4, libadwaita,
    Cairo/Pango, GdkPixbuf, the Python broker runtime with requests/websockets,

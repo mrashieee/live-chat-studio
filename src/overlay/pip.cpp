@@ -1519,7 +1519,7 @@ void pip_draw_frame(cairo_t* cr, int x, int y, int w, int h, double opacity,
     if (w <= 0 || h <= 0)
         return;
     cairo_save(cr);
-    rounded_rect(cr, x, y, w, h, std::max(4.0, 10.0 * overlay_cfg.scale));
+    rounded_rect(cr, x, y, w, h, std::max(0.0, widget_corner_radius * overlay_cfg.scale));
     cairo_clip(cr);
     if (g_frame.w > 0 && g_frame.h > 0 && !g_frame.pixels.empty()) {
         double sx = static_cast<double>(w) / g_frame.w;

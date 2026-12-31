@@ -182,9 +182,13 @@ widget.goal-1.goal=10
 ```
 
 Common fields: `type`, `title`, `show_title`, `title_pos`, `title_align`,
-`opacity`, `font_size`, `scale`, `text`, `image_path`, `counter_source`,
-`goal`, `countdown_seconds`, `pip_source`, `pip_opacity`, `pip_fit`,
-`pip_loop`, `output_name`, `layer`, `privacy`.
+`opacity`, `corner_radius`, `font_size`, `scale`, `text`, `image_path`,
+`counter_source`, `goal`, `countdown_seconds`, `pip_source`, `pip_opacity`,
+`pip_fit`, `pip_loop`, `output_name`, `layer`, `privacy`.
+
+`corner_radius` is the widget's rounded-corner radius in logical pixels
+(0–128; default `12`, or `0` for `pip` widgets). Set `0` for square corners so
+rounded edges never clip video frames.
 
 Picture-in-picture and per-widget fields:
 

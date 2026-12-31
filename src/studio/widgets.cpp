@@ -126,6 +126,8 @@ void update_widget_def(WidgetUi* ui)
         ui->def.countdown_seconds = gtk_spin_button_get_value(ui->countdown_spin);
     if (ui->opacity_spin)
         ui->def.opacity = gtk_spin_button_get_value(ui->opacity_spin) / 100.0;
+    if (ui->corner_spin)
+        ui->def.corner_radius = gtk_spin_button_get_value(ui->corner_spin);
     if (ui->font_spin)
         ui->def.font_size = gtk_spin_button_get_value(ui->font_spin);
     if (ui->scale_spin)
@@ -258,6 +260,7 @@ static void connect_widget_signals(WidgetUi* ui)
     connect_spin(GTK_WIDGET(ui->goal_spin));
     connect_spin(GTK_WIDGET(ui->countdown_spin));
     connect_spin(GTK_WIDGET(ui->opacity_spin));
+    connect_spin(GTK_WIDGET(ui->corner_spin));
     connect_spin(GTK_WIDGET(ui->font_spin));
     connect_spin(GTK_WIDGET(ui->scale_spin));
     connect_dropdown(GTK_WIDGET(ui->source_dropdown));
@@ -474,6 +477,9 @@ void create_widget_ui(const WidgetDef& def)
     ui->opacity_spin = add_widget_spin(ui, "Background opacity (%)",
                                        "Per-widget feathered panel opacity", 0.0, 100.0, 5.0, 0,
                                        std::round(def.opacity * 100.0));
+    ui->corner_spin = add_widget_spin(ui, "Corner radius (px)",
+                                      "0 = square corners; rounded corners clip video corners",
+                                      0.0, 64.0, 1.0, 0, def.corner_radius);
     ui->font_spin = add_widget_spin(ui, "Font size", "Widget text size before UI scale",
                                     8.0, 64.0, 1.0, 0, def.font_size);
     ui->scale_spin = add_widget_spin(ui, "UI scale", "Widget padding, controls and value scale",
@@ -590,6 +596,7 @@ void add_new_widget(const std::string& type)
         def.opacity = 0.25;
     } else if (type == "pip") {
         def.opacity = 0.0;
+        def.corner_radius = 0.0;
         def.pip_opacity = 0.85;
         def.pip_loop = true;
         def.show_title = false;

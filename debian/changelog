@@ -1,3 +1,11 @@
+live-chat-overlay (0.5.0) unstable; urgency=medium
+
+  * Customizable widget corner radius (0 = square corners) for full-frame video.
+  * Unified versioned application log file in the state directory with Studio
+    Open/Copy controls for GitHub issues and support.
+
+ -- Muhammad Rashid K (Rashocean) <mrashieee@users.noreply.github.com>  Thu, 31 Dec 2026 12:00:00 +0530
+
 live-chat-overlay (0.4.0) unstable; urgency=medium
 
   * Initial Debian packaging.

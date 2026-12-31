@@ -18,6 +18,7 @@ from pathlib import Path
 from .config import active_service_url, config_path, load_config, state_dir
 from .history import HistoryStore
 from .kick import kick_worker
+from .logsetup import init_logging
 from .protocol import PLATFORM_LABELS, SystemThrottle, encode_message
 from .twitch import twitch_worker
 from .youtube import youtube_global_subs_worker, youtube_worker
@@ -305,6 +306,7 @@ def main() -> int:
     parser.add_argument("--quit", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
 
+    init_logging("broker")
     sock_path = broker_socket_path()
     if args.quit:
         return 0 if _send_simple("quit\n") == 0 else 1

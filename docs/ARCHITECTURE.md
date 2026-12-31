@@ -35,9 +35,10 @@ the broker/stats overlay).
   `backend/live_chat_backend/broker.py`.
 - If no endpoint is reachable, the first overlay spawns the broker
   (`bin/live-chat-broker` on Linux, bundled `python/python.exe -m
-  live_chat_backend.broker` on Windows) and logs its output to
-  `~/.local/state/live-chat-overlay/broker.log` on Linux; on Windows it is
-  spawned detached with stdout/stderr sent to the null device.
+  live_chat_backend.broker` on Windows). Broker diagnostics are appended to the
+  shared `~/.local/state/live-chat-overlay/live-chat-studio.log` alongside
+  Studio, overlay and widget sessions; each process writes a versioned header
+  before its timestamped lines.
 - `backend/live_chat_backend/broker.py` takes an exclusive file lock in
   `broker.lock` (`fcntl.flock` on Linux, `msvcrt.locking` on Windows), so
   concurrent overlay starts cannot create duplicate brokers.

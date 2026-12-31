@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Muhammad Rashid K
 #include "overlay.hpp"
 #include "../common/winenv.hpp"
+#include "../common/logfile.hpp"
 
 static void on_signal(int) { g_running = 0; }
 
@@ -37,6 +38,7 @@ static void print_help()
         "  toggle-pip-loop                     Toggle video looping for PiP widgets\n"
         "  toggle-privacy                      Toggle OBS/capture privacy for this widget\n"
         "  set-layer overlay|top|bottom|background\n"
+        "  set-corner-radius PX                Set widget corner radius (0 = square corners)\n"
         "\n"
         "Configuration / broker:\n"
         "  set-config KEY VALUE                 Update config.conf and reload styles\n"
@@ -74,6 +76,9 @@ static int handle_cli(int argc, char** argv)
         else if (cmd == "toggle-privacy") wcmd = "widget-toggle-privacy\n";
         else if (cmd == "set-layer" && argc >= 3) {
             dynamic_cmd = std::string("widget-set-layer ") + argv[2] + "\n";
+            wcmd = dynamic_cmd.c_str();
+        } else if (cmd == "set-corner-radius" && argc >= 3) {
+            dynamic_cmd = std::string("widget-set-corner-radius ") + argv[2] + "\n";
             wcmd = dynamic_cmd.c_str();
         }
         if (wcmd)
@@ -275,6 +280,12 @@ int main(int argc, char** argv)
     sigaction(SIGTERM, &sa, nullptr);
 #endif
 
+    {
+        std::string component = mode_tag();
+        if (widget_mode && !widget_id.empty())
+            component += " " + widget_id;
+        lc_log::redirect_stderr(component);
+    }
     ensure_config_exists();
     load_overlay_config();
     if (widget_mode) {

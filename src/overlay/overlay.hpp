@@ -38,7 +38,7 @@
 #define M_PI 3.14159265358979323846
 #endif
 
-#include <cairo/cairo.h>
+#include <cairo.h>
 #include <pango/pangocairo.h>
 #include <gdk-pixbuf/gdk-pixbuf.h>
 #include <cstdlib>
@@ -251,6 +251,7 @@ inline std::string widget_image_path;
 inline std::string widget_counter_source = "subs";
 inline double widget_goal = 10.0;
 inline double widget_opacity = 0.36;
+inline double widget_corner_radius = 12.0;
 inline double widget_font_size = 13.0;
 inline double widget_scale = 1.0;
 inline std::string widget_font_family = "Sans";
@@ -448,6 +449,7 @@ void widget_increment();
 void widget_decrement();
 void widget_reset_counter();
 void widget_set_opacity(double value);
+void widget_set_corner_radius(double value);
 void widget_advance_timers();
 void render_widget_content(cairo_t* cr, int pad, int top, int content_w, int bottom,
                            int font_size, double scale);

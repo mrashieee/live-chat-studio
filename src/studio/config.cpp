@@ -524,6 +524,10 @@ std::vector<WidgetDef> read_widgets()
         def.text_shadow = !(shadow == "0" || shadow == "false" || shadow == "no" || shadow == "off");
         def.goal = std::max(1.0, to_double(get(id, "goal", "10"), 10.0));
         def.opacity = std::clamp(to_double(get(id, "opacity", "0.36"), 0.36), 0.0, 1.0);
+        def.corner_radius = std::clamp(
+            to_double(get(id, "corner_radius", def.type == "pip" ? "0" : "12"),
+                      def.type == "pip" ? 0.0 : 12.0),
+            0.0, 128.0);
         def.font_size = std::clamp(to_double(get(id, "font_size", "13"), 13.0), 8.0, 64.0);
         def.scale = std::clamp(to_double(get(id, "scale", "1.0"), 1.0), 0.5, 3.0);
         def.countdown_seconds = std::max(1.0, to_double(get(id, "countdown_seconds", "300"), 300.0));
@@ -583,6 +587,7 @@ bool write_widgets(const std::vector<WidgetDef>& defs)
                 << "widget." << d.id << ".text_shadow=" << (d.text_shadow ? "true" : "false") << "\n"
                 << "widget." << d.id << ".goal=" << fmt_num(d.goal, 2) << "\n"
                 << "widget." << d.id << ".opacity=" << fmt_num(d.opacity, 2) << "\n"
+                << "widget." << d.id << ".corner_radius=" << fmt_num(d.corner_radius, 0) << "\n"
                 << "widget." << d.id << ".font_size=" << fmt_num(d.font_size, 2) << "\n"
                 << "widget." << d.id << ".scale=" << fmt_num(d.scale, 2) << "\n"
                 << "widget." << d.id << ".countdown_seconds=" << fmt_num(d.countdown_seconds, 1)

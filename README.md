@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="./LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-72b8ff?style=for-the-badge&amp;labelColor=0b111a" /></a>
-  <img alt="Version 0.4.0" src="https://img.shields.io/badge/version-0.4.0-72b8ff?style=for-the-badge&amp;labelColor=0b111a" />
+  <img alt="Version 0.5.0" src="https://img.shields.io/badge/version-0.5.0-72b8ff?style=for-the-badge&amp;labelColor=0b111a" />
   <img alt="Windows 10/11" src="https://img.shields.io/badge/platform-Windows%2010%2F11-72b8ff?style=for-the-badge&amp;labelColor=0b111a" />
   <img alt="Linux Wayland + X11" src="https://img.shields.io/badge/platform-Linux%20Wayland%20%2B%20X11-72b8ff?style=for-the-badge&amp;labelColor=0b111a" />
   <img alt="Native OBS source plugin" src="https://img.shields.io/badge/OBS-native%20source-65d38a?style=for-the-badge&amp;labelColor=0b111a" />
@@ -119,7 +119,8 @@ from MSYS2/MinGW-w64.
 - Every widget is its own native surface with saved position, size, state,
   opacity and style.
 - Per-widget **layer** (`overlay`, `top`, `bottom`, `background`),
-  **privacy** and **display/monitor override**.
+  **privacy**, **display/monitor override** and **corner radius**
+  (0 = square corners so video edges are never clipped).
 - Live controls in Studio and edit mode; CLI commands for scripting.
 
 ### Picture-in-picture media
@@ -265,7 +266,7 @@ Debian/Ubuntu, Arch, openSUSE and generic Meson instructions.
 ### Windows portable package
 
 1. Download the
-   [Windows x64 ZIP](https://github.com/mrashieee/live-chat-studio/releases/download/v0.4.0/live-chat-studio-0.4.0-windows-x64.zip)
+   [Windows x64 ZIP](https://github.com/mrashieee/live-chat-studio/releases/download/v0.5.0/live-chat-studio-0.5.0-windows-x64.zip)
    from [GitHub Releases](https://github.com/mrashieee/live-chat-studio/releases).
 2. Extract `LiveChatStudio` somewhere permanent and run
    `live-chat-studio.exe`.
@@ -382,7 +383,7 @@ are guarded when closing.
 | **Alerts** | Queue skip/clear and test alerts; duration, style, accent colors; event filters; per-event images and sounds; TTS |
 | **Statistics** | Style, counter scope, per-platform metric switches and goals; stream session start/end/reset; reset all counters |
 | **Widgets** | Add, configure, place, pause/reload, toggle loop/privacy and remove widgets; per-widget display and layer |
-| **History & files** | Open chat/alerts history, export/import configuration bundles, open config/state/cache folders, About |
+| **History & files** | Open chat/alerts history, copy/open the application log file, export/import configuration bundles, open config/state/cache folders, About |
 
 **Apply changes** writes `config.conf` and `widgets.conf` and reloads styles
 live without reconnecting chat unless a stream link changed. Widget fields save
@@ -417,10 +418,13 @@ Valid `--page` values: `overview`, `surfaces`, `channels`, `chat`,
 | `pip` | Picture-in-picture video or live window/region capture with media controls | `pip_source`, `pip_opacity`, `pip_fit`, `pip_loop` |
 
 Every widget has its own `title`, `show_title`, `title_pos` (`above`,
-`below`, `before`, `after`), `title_align`, `opacity`, `font_size`,
-`scale`, `layer`, `privacy` and `output_name` (display override; empty uses
-the global Channels display). Each surface has its own geometry file and runtime
-state.
+`below`, `before`, `after`), `title_align`, `opacity`, `corner_radius`,
+`font_size`, `scale`, `layer`, `privacy` and `output_name` (display override;
+empty uses the global Channels display). `corner_radius` is in logical pixels
+(0–128; Studio exposes 0–64); set it to `0` for square corners. New `pip`
+widgets default to `0` so the full video frame is visible without its corners
+cut; other widget types default to `12`. Each surface has its own geometry
+file and runtime state.
 
 ### PiP sources
 
@@ -446,6 +450,10 @@ state.
   Pause freezes the frame; Reload restarts playback/capture.
 - **Opacity and fit:** `pip_opacity` controls video content transparency
   separately from panel `opacity`; `pip_fit` is `cover` or `contain`.
+- **Corners:** set **Corner radius (px)** to `0` in Studio (or run
+  `live-chat-widget ID set-corner-radius 0`) for square corners and the full
+  video frame. A non-zero radius clips the widget and video to rounded
+  corners; new PiP widgets start at `0`.
 - **Aspect ratio:** video widgets adjust to the loaded video's aspect ratio and
   keep it while resizing. Right-drag resize from any corner keeps the opposite
   corner fixed and, for video, preserves the ratio.
@@ -539,12 +547,27 @@ deterministic loopback TCP ports.
 | `~/.local/state/live-chat-overlay/comments.history.tsv` | Last 1000 chat messages (written by the broker) |
 | `~/.local/state/live-chat-overlay/alerts.history.tsv` | Last 100 special alerts (written by the broker) |
 | `~/.local/state/live-chat-overlay/widget-<id>.conf` | Widget runtime state |
-| `~/.local/state/live-chat-overlay/broker.log` | Broker log when auto-started by an overlay |
+| `~/.local/state/live-chat-overlay/live-chat-studio.log` | Shared application log for Studio, overlays, widgets and broker (versioned session headers, timestamps, errors) |
 | `~/.cache/live-chat-overlay/emotes/` | Downloaded emote images |
 | `~/.cache/live-chat-overlay/media/` | Downloaded URL media |
 
 See [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for every config key,
 default and legacy fallback.
+
+### Log file and reporting issues
+
+The shared log file is `~/.local/state/live-chat-overlay/live-chat-studio.log`
+(`%USERPROFILE%\.local\state\live-chat-overlay\live-chat-studio.log` on
+Windows). Every Studio, overlay, widget and broker session appends a timestamped
+header with the app version, followed by diagnostics and errors, so logs from
+older and newer versions can be compared. The file is never truncated
+automatically.
+
+In Studio open **History & files → Application log file** and press **Copy**
+to paste the log into a GitHub issue, or **Open** to attach the file. When
+reporting a problem, include the app version, what you were doing, and the
+most recent log section (or the whole file). Remove any stream links or other
+sensitive values from the log before posting it publicly.
 
 ## How it works
 
@@ -607,6 +630,7 @@ Windows (`--alerts`, `--stats`, `--media`, `--widget ID`). Run
 ./bin/live-chat-widget pip-1 pip-reload
 ./bin/live-chat-widget pip-1 toggle-privacy
 ./bin/live-chat-widget pip-1 set-layer top
+./bin/live-chat-widget pip-1 set-corner-radius 0   # square corners, full video
 ./bin/live-chat-widget counter-1 toggle-edit
 ./bin/live-chat-widget-slot 1 reset      # reset 1st widget slot regardless of type
 ./bin/live-chat-widget-slot 1 toggle     # toggle slot 1 if it is a timer

@@ -1,6 +1,6 @@
 # Maintainer: Muhammad Rashid K (Rashocean)
 pkgname=live-chat-overlay
-pkgver=0.4.0
+pkgver=0.5.0
 pkgrel=1
 pkgdesc="Wayland and X11 live chat, alerts, statistics and widget overlays"
 arch=('x86_64')

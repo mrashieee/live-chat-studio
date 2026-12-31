@@ -70,8 +70,8 @@ jobs:
           cp packaging/arch/PKGBUILD /tmp/aur/
           tar --exclude-vcs --exclude=./build --exclude=./result --exclude=./.ruff_cache \
             --exclude='*/__pycache__' \
-            --transform "s,^\.,live-chat-overlay-0.4.0," \
-            -czf /tmp/aur/live-chat-overlay-0.4.0.tar.gz .
+            --transform "s,^\.,live-chat-overlay-0.5.0," \
+            -czf /tmp/aur/live-chat-overlay-0.5.0.tar.gz .
           chown -R builder /tmp/aur
           su builder -c 'cd /tmp/aur && makepkg -f'
           mkdir -p dist

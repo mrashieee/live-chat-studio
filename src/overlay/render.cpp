@@ -3,7 +3,11 @@
 
 void rounded_rect(cairo_t* cr, double x, double y, double w, double h, double r)
 {
-    r = std::min(r, std::min(w, h) / 2.0);
+    r = std::clamp(r, 0.0, std::min(w, h) / 2.0);
+    if (r <= 0.01) {
+        cairo_rectangle(cr, x, y, w, h);
+        return;
+    }
     cairo_new_sub_path(cr);
     cairo_arc(cr, x + w - r, y + r, r, -M_PI / 2.0, 0);
     cairo_arc(cr, x + w - r, y + h - r, r, 0, M_PI / 2.0);
@@ -316,7 +320,9 @@ static void paint_overlay_frame(cairo_t* cr)
                 double rh = geom.h - 1.0 - inset * 2.0;
                 if (rw <= 0.0 || rh <= 0.0)
                     break;
-                double radius = std::max(4.0, 20.0 * scale - inset);
+                double radius = widget_mode
+                                    ? std::max(0.0, widget_corner_radius * scale - inset)
+                                    : std::max(4.0, 20.0 * scale - inset);
                 rounded_rect(cr, inset + 0.5, inset + 0.5, rw, rh, radius);
                 cairo_set_source_rgba(cr, 0.05, 0.05, 0.07, layer_alpha);
                 cairo_fill(cr);

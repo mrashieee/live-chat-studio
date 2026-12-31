@@ -38,6 +38,7 @@ struct WidgetDef {
     bool text_shadow = true;
     double goal = 10.0;
     double opacity = 0.36;
+    double corner_radius = 12.0;
     double font_size = 13.0;
     double scale = 1.0;
     double countdown_seconds = 300.0;
@@ -75,6 +76,7 @@ struct WidgetUi {
     GtkSpinButton* goal_spin = nullptr;
     GtkSpinButton* countdown_spin = nullptr;
     GtkSpinButton* opacity_spin = nullptr;
+    GtkSpinButton* corner_spin = nullptr;
     GtkSpinButton* font_spin = nullptr;
     GtkSpinButton* scale_spin = nullptr;
     AdwActionRow* action_row = nullptr;

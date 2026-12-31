@@ -12,7 +12,7 @@
 
       package = pkgs.stdenv.mkDerivation {
         pname = "live-chat-overlay";
-        version = "0.4.0";
+        version = "0.5.0";
 
         src = pkgs.lib.cleanSourceWith {
           src = ./.;

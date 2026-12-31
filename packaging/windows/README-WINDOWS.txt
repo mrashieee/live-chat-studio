@@ -61,7 +61,9 @@ Troubleshooting
 - If alert sounds or spoken alerts do nothing, check the file paths in Alerts
   and make sure Windows PowerShell is available (used for MediaPlayer and
   System.Speech).
-- The broker log is written to %USERPROFILE%\.local\state\live-chat-overlay\broker.log.
+- Logs from Studio, overlays, widgets and the broker are written to
+  %USERPROFILE%\.local\state\live-chat-overlay\live-chat-studio.log.
+  Open History & files -> Application log file in Studio to copy or open it.
 - External optional tools: curl.exe (media URL downloads), tar.exe (config
   export/import). Both ship with current Windows 10/11.
 

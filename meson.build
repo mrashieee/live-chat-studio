@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Muhammad Rashid K
 project('live-chat-overlay', ['cpp', 'c'],
-  version : '0.4.0',
+  version : '0.5.0',
   default_options : ['cpp_std=c++20', 'warning_level=2'])
 
 cairo = dependency('cairo')

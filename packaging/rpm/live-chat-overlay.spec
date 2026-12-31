@@ -1,5 +1,5 @@
 Name:           live-chat-overlay
-Version:        0.4.0
+Version:        0.5.0
 Release:        1%{?dist}
 Summary:        Wayland and X11 live chat, alerts, statistics and widget overlays
 
@@ -75,5 +75,8 @@ plugin for camera-only scenes without screen capture.
 %endif
 
 %changelog
+* Thu Dec 31 2026 Muhammad Rashid K (Rashocean) <mrashieee@users.noreply.github.com> - 0.5.0-1
+- Customizable widget corner radius and unified versioned application log file.
+- Picture-in-picture media controls, per-widget display/layer/privacy controls and first-run setup.
 * Tue Dec 29 2026 Muhammad Rashid K (Rashocean) <mrashieee@users.noreply.github.com> - 0.4.0-1
 - Initial RPM package.
