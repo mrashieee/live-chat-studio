@@ -194,31 +194,24 @@ Screen output discovery uses GDK monitor connectors on Wayland and X11
 ## Watch the promo
 
 <p align="center">
-  <a href="media/promo/live-chat-studio-promo-16x9.mp4"><img src="media/promo/poster-16x9.png" alt="Play the 16:9 Live Chat Studio promo" width="100%" /></a>
+  <a href="media/promo/live-chat-studio-promo-16x9.mp4"><img src="media/promo/thumbnail-16x9.png" alt="Play the 16:9 Live Chat Studio promo" width="100%" /></a>
 </p>
 
-**30-second promo film:** [16:9 MP4](media/promo/live-chat-studio-promo-16x9.mp4) ·
-[9:16 MP4](media/promo/live-chat-studio-promo-9x16.mp4) ·
-[9:16 poster](media/promo/poster-9x16.png) ·
-[looping preview GIF](media/promo/preview.gif)
+**30-second promo film (16:9):**
+[Watch / download MP4](media/promo/live-chat-studio-promo-16x9.mp4) ·
+[Video thumbnail](media/promo/thumbnail-16x9.png) ·
+[Looping preview GIF](media/promo/preview.gif)
 
 The 30-second promo tells the story in two scenarios: a **streamer POV** with
 click-through live chat, alerts and stats over gameplay, then a **gamer POV**
 with a translucent tutorial pinned over the game — including pause, ±10s skip,
 timeline seek and aspect-locked corner resize.
 
-**Video thumbnails:** [thumbnail-16x9.png](media/promo/thumbnail-16x9.png)
-(1920×1080) · [thumbnail-9x16.png](media/promo/thumbnail-9x16.png) (1080×1920)
-— clean cover layouts with non-overlapping labels, tutorial copy and media
-controls.
+**Final scenario ad (16:9):**
+[16:9 poster](media/promo/final-16x9.png)
 
-**Final scenario ad** (16:9 and 9:16):
-[16:9 poster](media/promo/final-16x9.png) ·
-[9:16 poster](media/promo/final-9x16.png)
-
-Platform-support posters:
-[16:9](media/promo/platforms-16x9.png) ·
-[9:16](media/promo/platforms-9x16.png)
+Platform-support poster:
+[16:9](media/promo/platforms-16x9.png)
 
 ## Screenshots
 
