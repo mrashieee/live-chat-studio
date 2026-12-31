@@ -1,5 +1,6 @@
 LIBRARY obs.dll
 EXPORTS
+bfree
 blog
 gs_draw_sprite
 gs_effect_get_param_by_name
@@ -10,6 +11,7 @@ gs_texture_set_image
 obs_data_get_string
 obs_data_set_default_string
 obs_enter_graphics
+obs_find_module_file
 obs_leave_graphics
 obs_properties_add_list
 obs_properties_add_text

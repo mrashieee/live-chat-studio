@@ -164,6 +164,15 @@ if libobs.found()
   libobs_dep = declare_dependency(
     include_directories : include_directories(libobs_include),
     link_args : ['-L' + libobs_libdir, '-lobs'])
+  obs_has_theme_icons = meson.get_compiler('cpp').compiles('''
+#include <obs/obs-module.h>
+int test_obs_theme_icons() {
+  obs_source_info info = {};
+  info.get_dark_icon = nullptr;
+  info.get_light_icon = nullptr;
+  return 0;
+}
+''', args : ['-I' + libobs_include], name : 'OBS source theme icon callbacks')
   obs_install_dir = get_option('obs_plugin_dir')
   if obs_install_dir == ''
     obs_install_dir = join_paths(get_option('libdir'), 'obs-plugins')
@@ -172,6 +181,7 @@ if libobs.found()
     'src/obs/live-chat-overlay.cpp',
     include_directories : include_directories('src/obs', '.'),
     dependencies : [libobs_dep],
+    cpp_args : obs_has_theme_icons ? ['-DHAVE_OBS_SOURCE_ICONS'] : [],
     name_prefix : '',
     install : true,
     install_dir : obs_install_dir)

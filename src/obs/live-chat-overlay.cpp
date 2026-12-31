@@ -414,6 +414,7 @@ static obs_properties_t* source_get_properties(void*)
     return props;
 }
 
+#ifdef HAVE_OBS_SOURCE_ICONS
 static const char* source_get_icon(void*)
 {
     static std::string path;
@@ -426,6 +427,7 @@ static const char* source_get_icon(void*)
     }
     return path.empty() ? nullptr : path.c_str();
 }
+#endif
 
 static struct obs_source_info source_info = {};
 
@@ -444,9 +446,11 @@ bool obs_module_load(void)
     source_info.update = source_update;
     source_info.video_tick = source_video_tick;
     source_info.video_render = source_video_render;
+#ifdef HAVE_OBS_SOURCE_ICONS
     source_info.icon_type = OBS_ICON_TYPE_CUSTOM;
     source_info.get_dark_icon = source_get_icon;
     source_info.get_light_icon = source_get_icon;
+#endif
     obs_register_source(&source_info);
     blog(LOG_INFO, "[live-chat-overlay] OBS source plugin loaded");
     return true;

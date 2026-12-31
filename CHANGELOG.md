@@ -34,7 +34,7 @@ use [Semantic Versioning](https://semver.org/).
   installs the matching asset for Windows portable ZIP, Debian/Ubuntu .deb,
   Fedora/openSUSE RPM, Arch package, AppImage, Nix/NixOS, with manual guidance
   for Flatpak/source installations. Adds `live-chat-studio --check-updates`.
-- Native OBS source plugin now registers its custom icon (app chat-bubble icon) for dark and light OBS themes using `obs_module_file("icon.png")`.
+- Native OBS source plugin now registers its custom icon (app chat-bubble icon, `obs_module_file("icon.png")`) for dark and light OBS themes where the installed libobs supports theme icon callbacks; older libobs builds remain supported.
 - YouTube **Live views** counter in Statistics (live viewer count polled with
   the existing YouTube watch-page refresh).
 - Every Statistics counter can now be used by a counter widget through

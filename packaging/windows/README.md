@@ -123,11 +123,12 @@ cat > /tmp/obs-sdk/include/obs/obsconfig.h <<'EOF'
 #endif
 EOF
 
-# 2. Import library from the 17 exports listed in obs-plugin.def
+# 2. Import library from the 19 exports listed in obs-plugin.def
 x86_64-w64-mingw32-dlltool -d packaging/windows/obs-plugin.def -l /tmp/obs-sdk/libobs.dll.a
 
 # 3. Compile and link the plugin (static C++ runtime; only obs.dll and system DLLs remain)
 x86_64-w64-mingw32-g++ -std=c++17 -O2 -DWIN32_LEAN_AND_MEAN -DNOMINMAX \
+  -DHAVE_OBS_SOURCE_ICONS \
   -I/tmp/obs-sdk/include -Isrc/obs -c src/obs/live-chat-overlay.cpp -o /tmp/obs-sdk/plugin.o
 x86_64-w64-mingw32-g++ -shared -o live-chat-overlay.dll /tmp/obs-sdk/plugin.o \
   /tmp/obs-sdk/libobs.dll.a -static-libgcc -static-libstdc++ -lws2_32
