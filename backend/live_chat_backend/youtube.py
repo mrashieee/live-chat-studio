@@ -105,14 +105,62 @@ def fetch_like_count_from_html(html: str) -> int | None:
     return None
 
 
-def fetch_like_count(session: requests.Session, watch_url: str) -> int | None:
+def parse_view_count(text: str) -> int | None:
+    """Parse a YouTube live viewer phrase such as '1,234 watching now' or '1.2K'."""
+    m = re.search(
+        r"([0-9][0-9.,]*)\s*(thousand|million|billion|[KMB])?", text, re.IGNORECASE
+    )
+    if not m:
+        return None
+    try:
+        value = float(m.group(1).replace(",", ""))
+    except ValueError:
+        return None
+    suffix = (m.group(2) or "").lower()
+    mult = {
+        "k": 1_000,
+        "thousand": 1_000,
+        "m": 1_000_000,
+        "million": 1_000_000,
+        "b": 1_000_000_000,
+        "billion": 1_000_000_000,
+    }.get(suffix, 1)
+    return max(0, int(round(value * mult)))
+
+
+def parse_live_view_count_from_html(html: str) -> int | None:
+    patterns = (
+        r'"videoViewCountRenderer":\{"viewCount":\{"simpleText":"([^"]+)"',
+        r'"videoViewCountRenderer":\{"viewCount":\{"runs":\[\{"text":"([^"]+)"',
+        r'"videoViewCountRenderer":[^{}]*"originalViewCount":"([^"]+)"',
+        r'"viewCount":"([0-9][0-9.,KMB]*)"',
+    )
+    for pattern in patterns:
+        match = re.search(pattern, html, re.IGNORECASE)
+        if match:
+            count = parse_view_count(match.group(1))
+            if count is not None:
+                return count
+    return None
+
+
+def fetch_watch_stats(
+    session: requests.Session, watch_url: str
+) -> tuple[int | None, int | None]:
     try:
         resp = session.get(watch_url, headers=YOUTUBE_HEADERS, timeout=20)
         if resp.status_code != 200:
-            return None
-        return fetch_like_count_from_html(resp.text)
+            return None, None
+        return fetch_like_count_from_html(resp.text), parse_live_view_count_from_html(
+            resp.text
+        )
     except requests.RequestException:
-        return None
+        return None, None
+
+
+def fetch_like_count(session: requests.Session, watch_url: str) -> int | None:
+    likes, _views = fetch_watch_stats(session, watch_url)
+    return likes
 
 
 def youtube_video_id(url: str) -> str | None:
@@ -418,6 +466,9 @@ def youtube_worker(url: str, sink, stop_event=None) -> None:
             if initial_likes is not None:
                 last_likes = initial_likes
                 sink.emit("yt", "likes", "YouTube", str(initial_likes), "")
+            initial_views = parse_live_view_count_from_html(html)
+            if initial_views is not None:
+                sink.emit("yt", "views", "YouTube", str(initial_views), "")
             next_likes_poll = time.time() + 20.0
             poll_url = (
                 "https://www.youtube.com/youtubei/v1/live_chat/get_live_chat"
@@ -442,12 +493,14 @@ def youtube_worker(url: str, sink, stop_event=None) -> None:
             while not (stop_event and stop_event.is_set()):
                 if time.time() >= next_likes_poll:
                     next_likes_poll = time.time() + 20.0
-                    likes = fetch_like_count(session, watch_url)
+                    likes, views = fetch_watch_stats(session, watch_url)
                     if likes is not None:
                         # Broadcast on every poll so overlays that connect late
                         # (or restart) receive the current snapshot too.
                         last_likes = likes
                         sink.emit("yt", "likes", "YouTube", str(likes), "")
+                    if views is not None:
+                        sink.emit("yt", "views", "YouTube", str(views), "")
                 payload = {"context": context, "continuation": token}
                 chat_resp = session.post(
                     poll_url, headers=headers, json=payload, timeout=20

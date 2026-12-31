@@ -107,12 +107,14 @@ struct PlatformStatsConfig {
     bool show_raids = true;
     bool show_superchat = true;
     bool show_likes = true;
+    bool show_views = true;
     bool show_comments = true;
     double sub_goal = 0.0;
     double gift_goal = 0.0;
     double raid_goal = 0.0;
     double superchat_goal = 0.0;
     double likes_goal = 0.0;
+    double views_goal = 0.0;
     double comments_goal = 0.0;
 };
 
@@ -123,6 +125,7 @@ struct StreamCounters {
     long long gifts = 0;
     long long raids = 0;
     long long likes = 0;
+    long long views = 0;
     long long superchat_count = 0;
     double superchat_total = 0.0;
     std::string superchat_currency = "$";
@@ -201,12 +204,14 @@ inline bool stats_show_gifts = true;
 inline bool stats_show_raids = true;
 inline bool stats_show_superchat = true;
 inline bool stats_show_likes = true;
+inline bool stats_show_views = true;
 inline double stats_comments_goal = 0.0;
 inline double stats_sub_goal = 0.0;
 inline double stats_gift_goal = 0.0;
 inline double stats_raid_goal = 0.0;
 inline double stats_superchat_goal = 0.0;
 inline double stats_likes_goal = 0.0;
+inline double stats_views_goal = 0.0;
 inline PlatformStatsConfig platform_stats_cfg[3]; // 0=YouTube, 1=Twitch, 2=Kick
 inline std::string stats_counter_scope = "all"; // all | session | both
 inline bool stats_yt_global_subs = false;
@@ -249,6 +254,8 @@ inline bool widget_show_title = true;
 inline std::string widget_text;
 inline std::string widget_image_path;
 inline std::string widget_counter_source = "subs";
+inline std::string widget_counter_platform = "all";
+inline std::string widget_stat_source = "manual";
 inline double widget_goal = 10.0;
 inline double widget_opacity = 0.36;
 inline double widget_corner_radius = 12.0;
@@ -276,10 +283,10 @@ inline std::chrono::steady_clock::time_point widget_ticker_last_read{};
 inline std::vector<std::string> widget_ticker_source_lines;
 inline std::chrono::steady_clock::time_point widget_clock_last{};
 
-// Picture-in-picture, per-widget privacy and layer selection.
+// Embedded video, per-widget privacy and layer selection.
 inline std::string widget_pip_source;
 inline double widget_pip_opacity = 0.85;
-inline std::string widget_pip_fit = "cover";
+inline std::string widget_pip_fit = "contain";
 inline bool widget_pip_loop = true;
 inline bool widget_pip_paused = false;
 inline std::string widget_layer = "overlay";
@@ -584,7 +591,7 @@ void draw_media_content(cairo_t* cr, int pad, int top, int bottom, int content_w
 bool media_has_content();
 
 // ---------------------------------------------------------------------------
-// pip.cpp
+// Embedded video (video playback and media controls).
 // ---------------------------------------------------------------------------
 void pip_load_config();
 void pip_shutdown();

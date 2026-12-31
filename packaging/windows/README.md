@@ -23,6 +23,7 @@ LiveChatStudio/
   share/fonts/                bundled DejaVuSans fallback
   obs-plugins/64bit/live-chat-overlay.dll
   data/obs-plugins/live-chat-overlay/locale/en-US.ini
+  data/obs-plugins/live-chat-overlay/icon.png
   README-WINDOWS.txt, README.md, docs/, LICENSE, CHANGELOG.md, NOTICE.md
 ```
 
@@ -97,7 +98,7 @@ generates `loaders.cache`. On Linux, `gdk-pixbuf-query-loaders.exe` and
 Create the ZIP from the parent directory:
 
 ```bash
-cd dist/windows && zip -qr ../live-chat-studio-0.5.0-windows-x64.zip LiveChatStudio
+cd dist/windows && zip -qr ../live-chat-studio-0.6.0-windows-x64.zip LiveChatStudio
 ```
 
 ## OBS plugin (Windows)

@@ -1,13 +1,13 @@
 # Maintainer: Muhammad Rashid K (Rashocean)
 pkgname=live-chat-overlay
-pkgver=0.5.0
+pkgver=0.6.0
 pkgrel=1
 pkgdesc="Wayland and X11 live chat, alerts, statistics and widget overlays"
 arch=('x86_64')
 license=('MIT' 'GPL-2.0-or-later')
 depends=('gtk4' 'libadwaita' 'python' 'python-requests' 'python-websockets'
          'cairo' 'pango' 'glib2' 'libevdev' 'gdk-pixbuf2'
-         'gsettings-desktop-schemas' 'wayland' 'libx11' 'libxext' 'libxfixes' 'libxrandr'
+         'gsettings-desktop-schemas' 'wayland' 'libx11' 'libxext' 'libxfixes' 'libxrender' 'libxrandr'
          'libxcomposite')
 makedepends=('meson' 'ninja' 'pkgconf' 'wayland-protocols' 'simde' 'obs-studio')
 options=('!lto')

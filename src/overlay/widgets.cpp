@@ -2,7 +2,7 @@
 #include "overlay.hpp"
 
 static const std::set<std::string> kWidgetTypes = {
-    "counter", "stopwatch", "text", "image", "countdown", "clock", "goal", "ticker", "pip"};
+    "counter", "stopwatch", "text", "image", "countdown", "clock", "goal", "ticker", "video"};
 
 static std::string get_widget_field(const std::string& field, const std::string& fallback = "")
 {
@@ -60,27 +60,40 @@ void load_widget_config()
     if (!widget_mode)
         return;
     widget_type = get_widget_field("type", "counter");
+    if (widget_type == "pip") widget_type = "video";
     if (!kWidgetTypes.count(widget_type))
         widget_type = "counter";
     widget_title = get_widget_field("title", widget_type == "stopwatch" ? "Stopwatch"
                                              : widget_type == "counter" ? "Counter"
-                                             : widget_type == "pip" ? "Picture-in-picture"
+                                             : widget_type == "video" ? "Embedded video"
                                                                     : "");
     widget_show_title = parse_bool_value(get_widget_field("show_title", "true"), true);
     widget_text = get_widget_field("text", "");
     widget_image_path = get_widget_field("image_path", "");
     widget_counter_source = get_widget_field("counter_source", "subs");
+    widget_counter_platform = get_widget_field("counter_platform", "all");
+    if (widget_counter_platform != "all" && widget_counter_platform != "yt" &&
+        widget_counter_platform != "tw" && widget_counter_platform != "kk")
+        widget_counter_platform = "all";
+    widget_stat_source = get_widget_field("stat_source", "manual");
+    {
+        static const std::set<std::string> kStatSources = {
+            "manual", "subs", "gifts", "raids", "superchat",
+            "superchat_count", "likes", "views", "comments"};
+        if (!kStatSources.count(widget_stat_source))
+            widget_stat_source = "manual";
+    }
     try { widget_goal = std::max(1.0, std::stod(get_widget_field("goal", "10"))); }
     catch (...) { widget_goal = 10.0; }
     try { widget_opacity = std::clamp(std::stod(get_widget_field("opacity", "0.36")), 0.0, 1.0); }
     catch (...) { widget_opacity = 0.36; }
     {
-        std::string radius_default = widget_type == "pip" ? "0" : "12";
+        std::string radius_default = widget_type == "video" ? "0" : "12";
         try {
             widget_corner_radius =
                 std::clamp(std::stod(get_widget_field("corner_radius", radius_default)), 0.0, 128.0);
         } catch (...) {
-            widget_corner_radius = widget_type == "pip" ? 0.0 : 12.0;
+            widget_corner_radius = widget_type == "video" ? 0.0 : 12.0;
         }
     }
     try { widget_font_size = std::clamp(std::stod(get_widget_field("font_size", "13")), 8.0, 64.0); }
@@ -108,13 +121,13 @@ void load_widget_config()
         widget_title_align = "left";
     try { widget_countdown_seconds = std::max(1.0, std::stod(get_widget_field("countdown_seconds", "300"))); }
     catch (...) { widget_countdown_seconds = 300.0; }
-    widget_pip_source = trim_copy(get_widget_field("pip_source", ""));
-    try { widget_pip_opacity = std::clamp(std::stod(get_widget_field("pip_opacity", "0.85")), 0.0, 1.0); }
+    widget_pip_source = trim_copy(get_widget_field("video_source", get_widget_field("pip_source", "")));
+    try { widget_pip_opacity = std::clamp(std::stod(get_widget_field("video_opacity", get_widget_field("pip_opacity", "0.85"))), 0.0, 1.0); }
     catch (...) { widget_pip_opacity = 0.85; }
-    widget_pip_fit = get_widget_field("pip_fit", "cover");
+    widget_pip_fit = get_widget_field("video_fit", get_widget_field("pip_fit", "contain"));
     if (widget_pip_fit != "contain" && widget_pip_fit != "cover")
-        widget_pip_fit = "cover";
-    widget_pip_loop = parse_bool_value(get_widget_field("pip_loop", "true"), true);
+        widget_pip_fit = "contain";
+    widget_pip_loop = parse_bool_value(get_widget_field("video_loop", get_widget_field("pip_loop", "true")), true);
     widget_privacy = parse_bool_value(get_widget_field("privacy", "false"), false);
     widget_output_name = trim_copy(get_widget_field("output_name", ""));
     widget_layer = get_widget_field("layer", "overlay");
@@ -225,7 +238,7 @@ void save_widget_state()
 
 void widget_increment()
 {
-    if (!widget_mode || widget_type != "counter")
+    if (!widget_mode || widget_type != "counter" || widget_stat_source != "manual")
         return;
     widget_count++;
     save_widget_state();
@@ -234,7 +247,7 @@ void widget_increment()
 
 void widget_decrement()
 {
-    if (!widget_mode || widget_type != "counter")
+    if (!widget_mode || widget_type != "counter" || widget_stat_source != "manual")
         return;
     if (widget_count > 0)
         widget_count--;
@@ -244,7 +257,7 @@ void widget_decrement()
 
 void widget_reset_counter()
 {
-    if (!widget_mode || widget_type != "counter")
+    if (!widget_mode || widget_type != "counter" || widget_stat_source != "manual")
         return;
     widget_count = 0;
     save_widget_state();
@@ -352,7 +365,7 @@ void widget_advance_timers()
             widget_countdown_last_save = now;
         }
     }
-    if (widget_type == "pip")
+    if (widget_type == "video")
         pip_tick();
     widget_refresh_content_caches(false);
 }
@@ -365,13 +378,14 @@ int widget_timeout_ms()
         return 250;
     if (widget_type == "countdown" && widget_countdown_running)
         return 250;
-    if (widget_type == "pip")
+    if (widget_type == "video")
         return pip_timeout_ms();
     if (widget_type == "clock")
         return 1000;
     if (widget_type == "ticker")
         return 2000;
-    if (widget_type == "goal")
+    if (widget_type == "goal" ||
+        (widget_type == "counter" && widget_stat_source != "manual"))
         return 1000;
     return -1;
 }
@@ -379,7 +393,7 @@ int widget_timeout_ms()
 bool widget_has_primary_controls()
 {
     return widget_mode && (widget_type == "counter" || widget_type == "stopwatch" ||
-                           widget_type == "countdown" || widget_type == "pip");
+                           widget_type == "countdown" || widget_type == "video");
 }
 
 ButtonRect widget_btn1_rect()
@@ -451,7 +465,8 @@ void widget_refresh_content_caches(bool force)
             }
             request_render();
         }
-    } else if (widget_type == "goal") {
+    } else if (widget_type == "goal" ||
+               (widget_type == "counter" && widget_stat_source != "manual")) {
         if (force || now - widget_ticker_last_read >= std::chrono::seconds(1)) {
             widget_ticker_last_read = now;
             counters_loaded = false;
@@ -466,17 +481,61 @@ void widget_refresh_content_caches(bool force)
     }
 }
 
+static const StreamCounters& widget_counter_set()
+{
+    if (widget_counter_platform == "yt") return platform_counters[0];
+    if (widget_counter_platform == "tw") return platform_counters[1];
+    if (widget_counter_platform == "kk") return platform_counters[2];
+    return counters;
+}
+
+static bool widget_uses_global_subs()
+{
+    if (!stats_yt_global_subs)
+        return false;
+    return widget_counter_platform == "all" || widget_counter_platform == "yt";
+}
+
+static double stat_source_value(const StreamCounters& c, const std::string& source)
+{
+    if (source == "gifts") return static_cast<double>(c.gifts);
+    if (source == "raids") return static_cast<double>(c.raids);
+    if (source == "superchat") return c.superchat_total;
+    if (source == "superchat_count") return static_cast<double>(c.superchat_count);
+    if (source == "comments") return static_cast<double>(c.comments);
+    if (source == "likes") return static_cast<double>(c.likes);
+    if (source == "views") return static_cast<double>(c.views);
+    return static_cast<double>(c.subs);
+}
+
 static double goal_widget_value()
 {
-    if (widget_counter_source == "gifts") return static_cast<double>(counters.gifts);
-    if (widget_counter_source == "raids") return static_cast<double>(counters.raids);
-    if (widget_counter_source == "superchat") return counters.superchat_total;
-    if (widget_counter_source == "superchat_count") return static_cast<double>(counters.superchat_count);
-    if (widget_counter_source == "comments") return static_cast<double>(counters.comments);
-    if (widget_counter_source == "likes") return static_cast<double>(counters.likes);
-    if (widget_counter_source == "subs" && stats_yt_global_subs)
-        return static_cast<double>(counters.global_subs);
-    return static_cast<double>(counters.subs);
+    if (widget_counter_source == "subs" && widget_uses_global_subs()) {
+        return static_cast<double>(widget_counter_platform == "yt"
+                                       ? platform_counters[0].global_subs
+                                       : counters.global_subs);
+    }
+    return stat_source_value(widget_counter_set(), widget_counter_source);
+}
+
+static std::string stat_counter_text()
+{
+    const StreamCounters& c = widget_counter_set();
+    if (widget_stat_source == "superchat") {
+        char buf[96];
+        std::snprintf(buf, sizeof(buf), "%s%.2f",
+                      superchat_display_currency(c.superchat_currency).c_str(),
+                      c.superchat_total);
+        return buf;
+    }
+    if (widget_stat_source == "subs" && widget_uses_global_subs()) {
+        long long value = widget_counter_platform == "yt"
+                              ? platform_counters[0].global_subs
+                              : counters.global_subs;
+        return std::to_string(value);
+    }
+    return std::to_string(static_cast<long long>(
+        std::llround(stat_source_value(c, widget_stat_source))));
 }
 
 static PangoLayout* make_widget_title_layout(cairo_t* cr, int font_size, int width)
@@ -628,6 +687,49 @@ static std::string inline_title_wrap(const std::string& value)
     return value;
 }
 
+// Before/After titles share the value line. Shrink the combined line to fit
+// the widget width on one line instead of wrapping the title and clipping the
+// value underneath it.
+static int draw_inline_fit_line(cairo_t* cr, const std::string& text, int x, int y,
+                                int width, int start_px, double r, double g, double b,
+                                double a, bool bold)
+{
+    int px = std::max(8, start_px);
+    int natural = 0;
+    int th = 0;
+    PangoLayout* layout = nullptr;
+    for (;;) {
+        if (layout)
+            g_object_unref(layout);
+        layout = pango_cairo_create_layout(cr);
+        PangoFontDescription* desc = pango_font_description_from_string(
+            (std::string("Sans ") + (bold ? "Bold " : "") + std::to_string(px)).c_str());
+        pango_layout_set_font_description(layout, desc);
+        pango_font_description_free(desc);
+        pango_layout_set_text(layout, text.c_str(), -1);
+        pango_layout_get_pixel_size(layout, &natural, &th);
+        if (natural <= width || px <= 9)
+            break;
+        int next = static_cast<int>(std::floor(
+            px * static_cast<double>(std::max(1, width)) / std::max(1, natural)));
+        px = std::max(9, std::min(px - 1, next));
+    }
+    if (natural > width) {
+        pango_layout_set_width(layout, width * PANGO_SCALE);
+        pango_layout_set_ellipsize(layout, PANGO_ELLIPSIZE_END);
+        pango_layout_set_text(layout, text.c_str(), -1);
+    }
+    cairo_move_to(cr, x, y);
+    outline_pango_layout(cr, layout, 1.35);
+    cairo_set_source_rgba(cr, r, g, b, a);
+    cairo_move_to(cr, x, y);
+    pango_cairo_show_layout(cr, layout);
+    int tw = 0;
+    pango_layout_get_pixel_size(layout, &tw, &th);
+    g_object_unref(layout);
+    return th;
+}
+
 void render_widget_content(cairo_t* cr, int pad, int top, int content_w, int bottom,
                            int font_size, double scale)
 {
@@ -658,7 +760,7 @@ void render_widget_content(cairo_t* cr, int pad, int top, int content_w, int bot
         }
     }
 
-    if (widget_type == "pip") {
+    if (widget_type == "video") {
         pip_draw_frame(cr, x, y, w, std::max(10, content_bottom - y),
                        widget_pip_opacity, widget_pip_fit);
     } else if (widget_type == "image") {
@@ -683,24 +785,14 @@ void render_widget_content(cairo_t* cr, int pad, int top, int content_w, int bot
         int value_px = std::min(std::max(12, static_cast<int>(std::lround(font_size * 2.2))),
                                 std::max(12, w / 3));
         if (inline_title) {
-            int natural = 0, th = 0;
-            PangoLayout* probe = pango_cairo_create_layout(cr);
-            PangoFontDescription* pd = pango_font_description_from_string(
-                ("Sans Bold " + std::to_string(value_px)).c_str());
-            pango_layout_set_font_description(probe, pd);
-            pango_font_description_free(pd);
-            pango_layout_set_text(probe, time_text.c_str(), -1);
-            pango_layout_get_pixel_size(probe, &natural, &th);
-            g_object_unref(probe);
-            int fit_px = natural > w && natural > 0
-                             ? std::max(10, static_cast<int>(value_px * static_cast<double>(w) / natural))
-                             : value_px;
-            value_px = fit_px;
+            y += draw_inline_fit_line(cr, time_text, x, y, w, value_px,
+                                      0.98, 0.98, 1.0, 0.98, true);
+        } else {
+            char vfont[32];
+            std::snprintf(vfont, sizeof(vfont), "Sans %d", value_px);
+            y += draw_widget_value_line(cr, time_text, x, y, w, vfont,
+                                        0.98, 0.98, 1.0, 0.98, true, align_to_title);
         }
-        char vfont[32];
-        std::snprintf(vfont, sizeof(vfont), "Sans %d", value_px);
-        y += draw_widget_value_line(cr, time_text, x, y, w, vfont,
-                                    0.98, 0.98, 1.0, 0.98, true, align_to_title);
         char dfont[32];
         std::snprintf(dfont, sizeof(dfont), "Sans %d", std::max(8, font_size - 2));
         if (y < content_bottom)
@@ -734,17 +826,22 @@ void render_widget_content(cairo_t* cr, int pad, int top, int content_w, int bot
         double fraction = widget_goal > 0.0 ? std::clamp(value / widget_goal, 0.0, 1.0) : 0.0;
         char value_buf[96];
         if (widget_counter_source == "superchat") {
-            std::string cur = superchat_display_currency(counters.superchat_currency);
+            std::string cur = superchat_display_currency(widget_counter_set().superchat_currency);
             std::snprintf(value_buf, sizeof(value_buf), "%s%.2f / %s%.0f",
                           cur.c_str(), value, cur.c_str(), widget_goal);
         } else
             std::snprintf(value_buf, sizeof(value_buf), "%.0f / %.0f", value, widget_goal);
         std::string value_text = inline_title ? inline_title_wrap(value_buf) : std::string(value_buf);
         int value_px = std::max(12, static_cast<int>(std::lround(font_size * 1.5)));
-        char vfont[32];
-        std::snprintf(vfont, sizeof(vfont), "Sans %d", value_px);
-        y += draw_widget_value_line(cr, value_text, x, y, w, vfont,
-                                    0.98, 0.98, 1.0, 0.98, true, align_to_title);
+        if (inline_title) {
+            y += draw_inline_fit_line(cr, value_text, x, y, w, value_px,
+                                      0.98, 0.98, 1.0, 0.98, true);
+        } else {
+            char vfont[32];
+            std::snprintf(vfont, sizeof(vfont), "Sans %d", value_px);
+            y += draw_widget_value_line(cr, value_text, x, y, w, vfont,
+                                        0.98, 0.98, 1.0, 0.98, true, align_to_title);
+        }
         y += std::max(5, static_cast<int>(std::lround(6.0 * scale)));
         int bar_h = std::max(5, static_cast<int>(std::lround(8.0 * scale)));
         if (y + bar_h <= content_bottom) {
@@ -765,15 +862,22 @@ void render_widget_content(cairo_t* cr, int pad, int top, int content_w, int bot
             value = format_stopwatch(widget_stopwatch_total());
         else if (widget_type == "countdown")
             value = format_stopwatch(widget_countdown_total());
+        else if (widget_type == "counter" && widget_stat_source != "manual")
+            value = stat_counter_text();
         else
             value = std::to_string(widget_count);
         if (inline_title)
             value = inline_title_wrap(value);
         int value_px = std::max(12, static_cast<int>(std::lround(font_size * 1.7)));
-        char vfont[32];
-        std::snprintf(vfont, sizeof(vfont), "Sans %d", value_px);
-        draw_widget_value_line(cr, value, x, y, w, vfont,
-                               0.98, 0.98, 1.0, 0.98, true, align_to_title);
+        if (inline_title) {
+            draw_inline_fit_line(cr, value, x, y, w, value_px,
+                                 0.98, 0.98, 1.0, 0.98, true);
+        } else {
+            char vfont[32];
+            std::snprintf(vfont, sizeof(vfont), "Sans %d", value_px);
+            draw_widget_value_line(cr, value, x, y, w, vfont,
+                                   0.98, 0.98, 1.0, 0.98, true, align_to_title);
+        }
     }
 
     if (has_title && below_title_y >= 0)

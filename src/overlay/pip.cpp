@@ -227,16 +227,22 @@ void start_video_process()
 {
     if (g_video_started || g_video_eof)
         return;
-    if (trim_copy(widget_pip_source).rfind("video:", 0) != 0) {
-        g_is_video = false;
-        return;
-    }
-    std::string spec = trim_copy(widget_pip_source.substr(6));
-    if (spec.empty()) {
+    std::string raw_source = trim_copy(widget_pip_source);
+    if (raw_source.rfind("video:", 0) == 0)
+        raw_source = trim_copy(raw_source.substr(6));
+    if (raw_source.empty()) {
         g_video_eof = true;
-        set_error("Set a video path or URL after video:");
+        set_error("Set a video file path or URL in Studio");
         return;
     }
+    if (raw_source.rfind("region:", 0) == 0 || raw_source.rfind("window:", 0) == 0 ||
+        raw_source.rfind("x11:", 0) == 0 || raw_source.rfind("hwnd:", 0) == 0 ||
+        raw_source == "screen" || raw_source == "output") {
+        g_video_eof = true;
+        set_error("Embedded video needs a file path or direct video URL (window/region capture was removed)");
+        return;
+    }
+    std::string spec = raw_source;
     bool is_url = spec.rfind("http://", 0) == 0 || spec.rfind("https://", 0) == 0 ||
                   spec.rfind("rtsp://", 0) == 0 || spec.rfind("rtmp://", 0) == 0;
     std::string path = spec;
@@ -1280,8 +1286,15 @@ bool tick_linux()
         return tick_x11_capture(false);
     std::string trimmed = trim_copy(widget_pip_source);
     if (trimmed.rfind("window:", 0) == 0 || trimmed.rfind("x11:", 0) == 0 ||
-        trimmed.rfind("hwnd:", 0) == 0)
-        return tick_x11_capture(true);
+        trimmed.rfind("hwnd:", 0) == 0) {
+        bool ok = tick_x11_capture(true);
+        if (!ok && trimmed.rfind("window:", 0) == 0) {
+            set_error("Wayland: window capture by title needs an XWayland/X11 window. "
+                      "Native Wayland windows cannot be selected; use region:x,y,w,h "
+                      "while the window is visible, or video:path.");
+        }
+        return ok;
+    }
     return tick_wayland_capture();
 }
 
@@ -1431,7 +1444,7 @@ void seek_video_relative(double delta)
 } // namespace
 
 // ---------------------------------------------------------------------------
-// Shared PiP API
+// Embedded video API
 // ---------------------------------------------------------------------------
 
 void pip_shutdown()
@@ -1448,8 +1461,8 @@ void pip_load_config()
     g_error.clear();
     g_capture_ok = false;
     g_source_seen = widget_pip_source;
-    g_is_video = widget_mode && widget_type == "pip" &&
-                 trim_copy(widget_pip_source).rfind("video:", 0) == 0;
+    g_is_video = widget_mode && widget_type == "video" &&
+                 !trim_copy(widget_pip_source).empty();
     g_video_duration = 0.0;
     g_video_position = 0.0;
     g_video_pending_seek = 0.0;
@@ -1471,7 +1484,7 @@ void pip_load_config()
 
 void pip_tick()
 {
-    if (!widget_mode || widget_type != "pip")
+    if (!widget_mode || widget_type != "video")
         return;
     bool preview_while_paused = g_is_video && g_paused && g_video_seek_preview;
     if (g_paused && !preview_while_paused)
@@ -1486,6 +1499,10 @@ void pip_tick()
         pip_load_config();
         if (!g_is_video)
             g_source_seen = widget_pip_source;
+    }
+    if (!g_is_video) {
+        set_error("Embedded video: set a local video path or direct URL in Studio");
+        return;
     }
     if (g_is_video) {
         if (!g_video_started && !g_video_eof)
@@ -1506,7 +1523,7 @@ void pip_tick()
 
 int pip_timeout_ms()
 {
-    if (!widget_mode || widget_type != "pip")
+    if (!widget_mode || widget_type != "video")
         return -1;
     if (g_paused)
         return (g_is_video && g_video_seek_preview) ? 40 : 500;
@@ -1544,11 +1561,11 @@ void pip_draw_frame(cairo_t* cr, int x, int y, int w, int h, double opacity,
     } else {
         std::string msg;
         if (widget_pip_source.empty())
-            msg = "Picture-in-picture: set a source in Studio (video:path, region:x,y,w,h or window:Discord)";
+            msg = "Embedded video: set a local video path or direct URL in Studio";
         else if (!g_error.empty())
             msg = g_error;
         else
-            msg = "Starting capture...";
+            msg = "Starting video...";
         draw_plain_text(cr, msg, x + 8, y + 8, std::max(10, w - 16), "Sans 10",
                         0.90, 0.92, 0.97, 0.88);
     }
@@ -1557,7 +1574,7 @@ void pip_draw_frame(cairo_t* cr, int x, int y, int w, int h, double opacity,
 
 void widget_toggle_pip_pause()
 {
-    if (!widget_mode || widget_type != "pip")
+    if (!widget_mode || widget_type != "video")
         return;
     if (g_is_video) {
         if (g_video_eof) {
@@ -1593,7 +1610,7 @@ void widget_toggle_pip_loop()
     if (!widget_mode)
         return;
     widget_pip_loop = !widget_pip_loop;
-    set_widget_field("pip_loop", widget_pip_loop ? "true" : "false");
+    set_widget_field("video_loop", widget_pip_loop ? "true" : "false");
     if (pip_is_video()) {
         g_paused = false;
         widget_pip_paused = false;
@@ -1612,7 +1629,7 @@ void widget_pip_reload()
 
 bool pip_is_video()
 {
-    return widget_mode && widget_type == "pip" && g_is_video;
+    return widget_mode && widget_type == "video" && g_is_video;
 }
 
 double pip_video_aspect()

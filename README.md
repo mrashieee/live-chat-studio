@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="./LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-72b8ff?style=for-the-badge&amp;labelColor=0b111a" /></a>
-  <img alt="Version 0.5.0" src="https://img.shields.io/badge/version-0.5.0-72b8ff?style=for-the-badge&amp;labelColor=0b111a" />
+  <img alt="Version 0.6.0" src="https://img.shields.io/badge/version-0.6.0-72b8ff?style=for-the-badge&amp;labelColor=0b111a" />
   <img alt="Windows 10/11" src="https://img.shields.io/badge/platform-Windows%2010%2F11-72b8ff?style=for-the-badge&amp;labelColor=0b111a" />
   <img alt="Linux Wayland + X11" src="https://img.shields.io/badge/platform-Linux%20Wayland%20%2B%20X11-72b8ff?style=for-the-badge&amp;labelColor=0b111a" />
   <img alt="Native OBS source plugin" src="https://img.shields.io/badge/OBS-native%20source-65d38a?style=for-the-badge&amp;labelColor=0b111a" />
@@ -19,7 +19,7 @@
 **Live Chat Studio** is a native, local-first overlay suite for streamers and
 gamers. It combines **YouTube Live, Twitch and Kick** chat, animated event
 alerts, per-platform statistics, a flexible widget builder and translucent
-picture-in-picture video into click-through surfaces that sit directly on your
+embedded video into click-through surfaces that sit directly on your
 desktop.
 
 It runs on **Windows 10/11**, **Linux Wayland** (via `wlr-layer-shell`) and
@@ -54,7 +54,7 @@ from MSYS2/MinGW-w64.
 - [Requirements](#requirements)
 - [Quick start](#quick-start)
 - [Live Chat Studio guide](#live-chat-studio-guide)
-- [Widgets and picture-in-picture](#widgets-and-picture-in-picture)
+- [Widgets and embedded video](#widgets-and-embedded-video)
 - [Multiple displays](#multiple-displays)
 - [OBS Studio source plugin](#obs-studio-source-plugin)
 - [Configuration and files](#configuration-and-files)
@@ -73,7 +73,7 @@ from MSYS2/MinGW-w64.
   with alerts, goals and live stats over your game while keeping your mouse
   click-through to the game.
 - **Playing with a tutorial or call pinned on screen.** Play a local or URL
-  video in a resizable picture-in-picture widget, keep it translucent over a
+  video in a resizable embedded video widget, keep it translucent over a
   game, and pause, skip 10 seconds, seek or loop it in edit mode.
 - **Camera-only OBS scenes.** Add the native OBS source for chat, alerts, stats
   or a widget to a scene without capturing your desktop or using a browser
@@ -105,7 +105,7 @@ from MSYS2/MinGW-w64.
 ### Statistics
 - Per-platform sections for YouTube, Twitch and Kick with independent show
   switches, goals and progress bars.
-- **YouTube:** Subscribers, Gifted Memberships, Super Chats, Likes and Chats.
+- **YouTube:** Subscribers, Gifted Memberships, Super Chats, Likes, Live views and Chats.
 - **Twitch and Kick:** Subs, Gifts, Raids and Chats.
 - All-time, current stream session, or both counter scopes; sessions archive to
   `sessions.tsv`.
@@ -115,7 +115,7 @@ from MSYS2/MinGW-w64.
 ### Overlay Maker widgets
 - **Counter**, **stopwatch**, **static text**, **image/GIF**, **countdown**,
   **clock**, **goal progress**, **recent-event ticker** and
-  **picture-in-picture**.
+  **embedded video**.
 - Every widget is its own native surface with saved position, size, state,
   opacity and style.
 - Per-widget **layer** (`overlay`, `top`, `bottom`, `background`),
@@ -123,15 +123,14 @@ from MSYS2/MinGW-w64.
   (0 = square corners so video edges are never clipped).
 - Live controls in Studio and edit mode; CLI commands for scripting.
 
-### Picture-in-picture media
-- **Video playback:** play a local file or URL with `video:/path/or/url`
-  (requires `ffmpeg` and `ffprobe` on `PATH`).
-- **Live capture:** capture a window title or screen region on Windows/X11,
-  or an output region on Wayland via `wlr-screencopy`.
+### Embedded video media
+- **Embedded video widget:** play a local file or direct URL (`/path/video.mp4`,
+  `https://...`, HLS `.m3u8`, or with the optional `video:` prefix). Requires
+  `ffmpeg` and `ffprobe` on `PATH`; playback is video-only/silent.
 - **Media controls in edit mode:** play/pause, −10s/+10s skip, current and
   total time, draggable seek timeline, loop toggle and reload.
 - **Independent opacity** for video content and panel background, plus
-  `cover`/`contain` fit.
+  `contain` (default, full frame) or `cover` fit.
 - **Aspect-ratio lock** on load and while resizing; corner-aware right-drag
   resize keeps the opposite corner fixed.
 - **Translucency, privacy and layers** work like every other widget.
@@ -159,6 +158,7 @@ from MSYS2/MinGW-w64.
   scenes without screen capture or a browser source.
 - Per-surface shared-memory frame mirror on Linux and Windows.
 - Hidden overlays keep feeding OBS while invisible on the desktop.
+- OBS keeps the clean overlay frame: edit-mode buttons, handles and labels are shown only on the desktop, never in the OBS source mirror.
 - Private widgets clear their OBS mirror to transparent; on Windows they also
   use `WDA_EXCLUDEFROMCAPTURE`.
 
@@ -234,7 +234,7 @@ Platform-support poster:
   fonts, the Python broker runtime with `requests`/`websockets`, and the
   Windows OBS plugin DLL.
 - Optional: **OBS Studio 33+** for the native OBS source plugin.
-- Optional runtime tools: `ffmpeg` + `ffprobe` on `PATH` for PiP video
+- Optional runtime tools: `ffmpeg` + `ffprobe` on `PATH` for embedded video
   playback, `curl.exe` (built into Windows 10/11) for URL media, and
   PowerShell (built in) for alert sounds and TTS.
 - Build-from-source requirements are in [docs/INSTALL.md](docs/INSTALL.md#windows-1011-x64)
@@ -249,11 +249,11 @@ Platform-support poster:
   flakes are the easiest route; distro packages are listed for Debian/Ubuntu,
   Fedora, Arch and openSUSE. X11 support uses `libX11`, `libXfixes` and
   `libXext`, with optional `libXrandr` for output selection and
-  `libXcomposite` for hidden-window PiP capture.
+  `libXcomposite` for optional X11 window capture support.
 - Python 3 with `requests` and `websockets` for the broker (bundled/wrapped
   by the Nix package and Windows package).
 - Optional runtime tools, only when the related feature is used:
-  - `ffmpeg` + `ffprobe` — PiP video playback (`video:/path/or/url`)
+  - `ffmpeg` + `ffprobe` — embedded video playback (`video:/path/or/url`)
   - `curl` — download URL media for alert images and Media widgets
   - `pw-play`, `paplay` or `mpv` — alert sounds
   - `spd-say` — spoken alerts (TTS)
@@ -269,7 +269,7 @@ Debian/Ubuntu, Arch, openSUSE and generic Meson instructions.
 ### Windows portable package
 
 1. Download the
-   [Windows x64 ZIP](https://github.com/mrashieee/live-chat-studio/releases/download/v0.5.0/live-chat-studio-0.5.0-windows-x64.zip)
+   [Windows x64 ZIP](https://github.com/mrashieee/live-chat-studio/releases/download/v0.6.0/live-chat-studio-0.6.0-windows-x64.zip)
    from [GitHub Releases](https://github.com/mrashieee/live-chat-studio/releases).
 2. Extract `LiveChatStudio` somewhere permanent and run
    `live-chat-studio.exe`.
@@ -395,7 +395,7 @@ are guarded when closing.
 | **Alerts** | Queue skip/clear and test alerts; duration, style, accent colors; event filters; per-event images and sounds; TTS |
 | **Statistics** | Style, counter scope, per-platform metric switches and goals; stream session start/end/reset; reset all counters |
 | **Widgets** | Add, configure, place, pause/reload, toggle loop/privacy and remove widgets; per-widget display and layer |
-| **History & files** | Open chat/alerts history, copy/open the application log file, export/import configuration bundles, open config/state/cache folders, About |
+| **History & files** | Open chat/alerts history, copy/open the application log file, export/import configuration bundles, open config/state/cache folders, check/install app updates, About |
 
 **Apply changes** writes `config.conf` and `widgets.conf` and reloads styles
 live without reconnecting chat unless a stream link changed. Widget fields save
@@ -408,67 +408,69 @@ Useful Studio options:
 ```bash
 ./bin/live-chat-studio --page alerts       # open directly to a page
 ./bin/live-chat-studio --history alerts    # open alerts history directly
+./bin/live-chat-studio --check-updates     # print latest release / detected port and exit
 ```
 
 Valid `--page` values: `overview`, `surfaces`, `channels`, `chat`,
 `alerts`, `stats`, `widgets`, `data`.
 
-## Widgets and picture-in-picture
+## Widgets and embedded video
 
 ### Widget types
 
 | Type | What it shows | Key fields |
 | --- | --- | --- |
-| `counter` | Manual integer with −/+ controls in edit mode | none |
+| `counter` | Manual integer with −/+ controls in edit mode, or any Statistics counter (`stat_source` + `counter_platform`) | `stat_source`, `counter_platform` |
 | `stopwatch` | Elapsed time with start/pause/reset | none |
 | `text` | Static wrapped text | `text`, `font_family`, `text_align`, `text_color`, `text_shadow` |
 | `image` | Image/GIF media with contain fit | `image_path` |
 | `countdown` | Remaining time, stops at zero | `countdown_seconds` |
 | `clock` | Live local time and date | none |
-| `goal` | Progress bar (`current / target`) for Subs, Gifts, Raids, Super Chats, Likes or Chats | `counter_source`, `goal` |
+| `goal` | Progress bar (`current / target`) for Subs, Gifts, Raids, Super Chats, Likes, Live views or Chats, per platform or combined | `counter_source`, `counter_platform`, `goal` |
 | `ticker` | Latest chat or alert history lines | `counter_source` |
-| `pip` | Picture-in-picture video or live window/region capture with media controls | `pip_source`, `pip_opacity`, `pip_fit`, `pip_loop` |
+| `video` | Embedded local/URL video with media controls | `video_source`, `video_opacity`, `video_fit`, `video_loop` |
 
 Every widget has its own `title`, `show_title`, `title_pos` (`above`,
 `below`, `before`, `after`), `title_align`, `opacity`, `corner_radius`,
 `font_size`, `scale`, `layer`, `privacy` and `output_name` (display override;
 empty uses the global Channels display). `corner_radius` is in logical pixels
-(0–128; Studio exposes 0–64); set it to `0` for square corners. New `pip`
-widgets default to `0` so the full video frame is visible without its corners
-cut; other widget types default to `12`. Each surface has its own geometry
-file and runtime state.
+(0–128; Studio exposes 0–64); set it to `0` for square corners. The embedded
+`video` widget defaults to `0` so the full video frame is visible without its
+corners cut; other widget types default to `12`. Each surface has its own
+geometry file and runtime state.
 
-### PiP sources
+The old window/region capture PiP widget was removed in 0.6.0. Existing
+`type=pip` widget configs are migrated to `video`; old `pip_source`/`pip_fit`/
+`pip_opacity`/`pip_loop` keys are read as fallbacks and rewritten as
+`video_*` on the next Studio save. A migrated source that is not a video path
+or URL shows a clear error instead of attempting capture.
 
-- `video:/path/to/video.mp4` or `video:https://...` — play video in the
-  widget. Requires `ffmpeg` and `ffprobe` on `PATH`. Playback is
-  video-only/silent. Local files loop by default; turn off **Loop video** in
-  Studio or run `live-chat-widget ID toggle-pip-loop` to stop on the last frame
-  and replay from the start when Play is pressed.
-- `window:Discord` — capture a window whose title contains `Discord`
-  (case-insensitive). Windows uses `PrintWindow` with screen fallback; X11
-  uses XComposite for redirected windows when available, with window/screen
-  fallback; on Wayland this is best-effort for XWayland windows.
-- `region:x,y,w,h` — capture a rectangle. On Wayland coordinates are relative
-  to the selected output and use `wlr-screencopy`; on X11 and Windows they are
-  desktop coordinates. `screen`/`output` captures the whole target output.
-- Small window IDs can be used directly: `hwnd:0x...` on Windows and
-  `x11:0x...` on X11/XWayland.
+### Embedded video sources
 
-### PiP controls and behaviour
+- **Local file:** `/home/me/clip.mp4` or `file:///home/me/clip.mp4`
+- **Direct URL:** `https://example.com/clip.mp4`, HLS `.m3u8`, RTSP/RTMP URL
+- **Optional prefix:** `video:/path/or/url` is still accepted but no longer
+  required.
+- Requires `ffmpeg` and `ffprobe` on `PATH`. Playback is video-only/silent.
+  Local files loop by default; turn off **Loop video** in Studio or run
+  `live-chat-widget ID toggle-video-loop` to stop on the last frame and replay
+  with Play.
+
+### Embedded video controls and behaviour
 
 - **Edit mode media bar:** play/pause, −10s and +10s skip, current/total time,
   draggable seek timeline with live preview, and privacy from the top controls.
-  Pause freezes the frame; Reload restarts playback/capture.
-- **Opacity and fit:** `pip_opacity` controls video content transparency
-  separately from panel `opacity`; `pip_fit` is `cover` or `contain`.
+  Pause freezes the frame; Reload restarts playback.
+- **Opacity and fit:** `video_opacity` controls video content transparency
+  separately from panel `opacity`; `video_fit` is `contain` (default, full
+  frame) or `cover`.
 - **Corners:** set **Corner radius (px)** to `0` in Studio (or run
   `live-chat-widget ID set-corner-radius 0`) for square corners and the full
   video frame. A non-zero radius clips the widget and video to rounded
-  corners; new PiP widgets start at `0`.
+  corners; new `video` widgets start at `0`.
 - **Aspect ratio:** video widgets adjust to the loaded video's aspect ratio and
   keep it while resizing. Right-drag resize from any corner keeps the opposite
-  corner fixed and, for video, preserves the ratio.
+  corner fixed, and for video preserves the ratio.
 - **Privacy:** `privacy=true` clears the widget's OBS source mirror to
   transparent. On Windows it also excludes the window from screen capture with
   `WDA_EXCLUDEFROMCAPTURE`. Linux desktop-capture exclusion is not
@@ -477,11 +479,6 @@ file and runtime state.
   `background`. Wayland applies the exact layer-shell layer; Windows maps
   top/overlay to always-on-top and bottom/background to lowered; X11 raises or
   lowers the override-redirect window.
-
-Wayland `region:` capture reflects what is currently visible on that output;
-it cannot capture a window hidden behind another window. For a Discord call on
-the same output, keep the call window visible on another output or use
-X11/Windows window capture.
 
 ## Multiple displays
 
@@ -637,18 +634,40 @@ Windows (`--alerts`, `--stats`, `--media`, `--widget ID`). Run
 ./bin/live-chat-widget counter-1 increment
 ./bin/live-chat-widget stopwatch-1 toggle-stopwatch
 ./bin/live-chat-widget countdown-1 toggle-countdown
-./bin/live-chat-widget pip-1 toggle-pip-pause
-./bin/live-chat-widget pip-1 toggle-pip-loop
-./bin/live-chat-widget pip-1 pip-reload
-./bin/live-chat-widget pip-1 toggle-privacy
-./bin/live-chat-widget pip-1 set-layer top
-./bin/live-chat-widget pip-1 set-corner-radius 0   # square corners, full video
+./bin/live-chat-widget video-1 toggle-video-pause
+./bin/live-chat-widget video-1 toggle-video-loop
+./bin/live-chat-widget video-1 reload-video
+./bin/live-chat-widget video-1 toggle-privacy
+./bin/live-chat-widget video-1 set-layer top
+./bin/live-chat-widget video-1 set-corner-radius 0   # square corners, full video
 ./bin/live-chat-widget counter-1 toggle-edit
 ./bin/live-chat-widget-slot 1 reset      # reset 1st widget slot regardless of type
 ./bin/live-chat-widget-slot 1 toggle     # toggle slot 1 if it is a timer
 ```
 
 Full command reference: [docs/CLI.md](docs/CLI.md).
+
+## In-app updates
+
+**History & files → App updates** (or the header menu **Check for updates**)
+checks GitHub Releases on demand. Nothing is sent automatically; only the
+manual Check button contacts the GitHub API. The updater detects the install
+port and selects the matching release asset:
+
+| Port | Update action |
+| --- | --- |
+| Windows portable ZIP | Downloads the ZIP, replaces the app folder after Studio exits and relaunches it |
+| Debian / Ubuntu `.deb` | Downloads the amd64 package and installs it with `pkexec apt-get` |
+| Fedora / openSUSE `.rpm` | Downloads the x86_64 RPM and installs it with `pkexec dnf` / `zypper` |
+| Arch Linux package | Downloads the x86_64 pkg.tar.zst and installs it with `pkexec pacman -U` |
+| AppImage (when published) | Downloads the new AppImage and replaces the running file |
+| Nix / NixOS | Builds `github:mrashieee/live-chat-studio` and updates the `live-chat-overlay` profile entry |
+| Flatpak / source checkout | Shows the release page and the appropriate manual update command |
+
+For package-manager ports a system authentication dialog may appear. After a
+successful install, use **Restart Studio**. `live-chat-studio --check-updates`
+prints the current version, detected port, latest tag and selected asset
+without changing anything.
 
 ## Optional desktop shortcuts
 
@@ -659,7 +678,10 @@ commands in your compositor or window manager if you want them. The built-in
 | Command | Action |
 | --- | --- |
 | `live-chat-overlay toggle-edit-all` | Toggle edit mode on all overlays and widgets |
+| `live-chat-overlay edit-on` / `edit-off` | Explicitly enable/disable edit mode for one overlay (use `--alerts`, `--stats`, or `live-chat-widget ID`) |
+| `live-chat-overlay edit-on-all` / `edit-off-all` | Explicitly enable/disable edit mode on every overlay and widget |
 | `live-chat-overlay toggle-visibility-all` | Hide/show all overlays and widgets |
+| `live-chat-overlay toggle-visibility` / `live-chat-alerts toggle-visibility` / `live-chat-stats toggle-visibility` | Hide/show one overlay while it keeps running and updating counters |
 | `live-chat-overlay opacity-down` / `opacity-up` | Lower/raise chat panel opacity by 5% |
 | `live-chat-alerts opacity-down` / `opacity-up` | Lower/raise alerts panel opacity by 5% |
 | `live-chat-stats opacity-down` / `opacity-up` | Lower/raise stats panel opacity by 5% |
@@ -673,22 +695,25 @@ Examples by desktop:
 ```kdl
 # Niri (config.kdl)
 binds {
-    Mod+Alt+E     { spawn "live-chat-overlay" "toggle-edit-all"; }
-    Mod+Alt+Minus { spawn "live-chat-overlay" "opacity-down"; }
-    Mod+Alt+Equal { spawn "live-chat-overlay" "opacity-up"; }
+    Mod+Alt+E       { spawn "live-chat-overlay" "edit-on-all"; }
+    Mod+Alt+Shift+E { spawn "live-chat-overlay" "edit-off-all"; }
+    Mod+Alt+Minus   { spawn "live-chat-overlay" "opacity-down"; }
+    Mod+Alt+Equal   { spawn "live-chat-overlay" "opacity-up"; }
 }
 ```
 
 ```ini
 # Hyprland (hyprland.conf)
-bind = SUPER ALT, E, exec, live-chat-overlay toggle-edit-all
+bind = SUPER ALT, E, exec, live-chat-overlay edit-on-all
+bind = SUPER ALT SHIFT, E, exec, live-chat-overlay edit-off-all
 bind = SUPER ALT, minus, exec, live-chat-overlay opacity-down
 bind = SUPER ALT, equal, exec, live-chat-overlay opacity-up
 ```
 
 ```text
 # Sway (~/.config/sway/config)
-bindsym $mod+Alt+e exec live-chat-overlay toggle-edit-all
+bindsym $mod+Alt+e exec live-chat-overlay edit-on-all
+bindsym $mod+Alt+Shift+e exec live-chat-overlay edit-off-all
 bindsym $mod+Alt+minus exec live-chat-overlay opacity-down
 bindsym $mod+Alt+equal exec live-chat-overlay opacity-up
 ```
@@ -751,7 +776,7 @@ import library for `obs.dll`, then pass the DLL as `OBS_PLUGIN_DLL` to
 backend/live_chat_backend/   broker, config, protocol, history, emotes, platforms
 src/overlay/                 overlay executable modules (Wayland, X11 and Win32 backends)
 src/overlay/win32.cpp        Windows layered window, edit-mode input, DPI/monitor selection
-src/overlay/pip.cpp          picture-in-picture video/capture, media controls, aspect lock
+src/overlay/pip.cpp          embedded video playback, media controls, aspect lock
 src/common/winenv.hpp        runtime environment setup for the Windows package
 src/studio/                  Adwaita Studio modules
 src/obs/                     native OBS source plugin and shared frame-mirror header
@@ -797,10 +822,9 @@ and [Windows/X11 platform notes](research/2026-12-30-platform-support-windows-x1
   overlay modes, bundled Python broker, fake chat, alerts demo, media, widget
   IPC, hide/show, OBS mirror updates while hidden and the Windows OBS plugin
   DLL against OBS 33.1 API stubs.
-- PiP verification covers video playback, pause/resume, ±10s skip, timeline
-  seek, loop on/off, aspect lock, corner resize and privacy mirror clearing on
-  Linux Xvfb; Windows GDI region/window capture under Wine + Xvfb; and Wayland
-  `wlr-screencopy` on Niri.
+- Embedded-video verification covers video playback, pause/resume, ±10s skip,
+  timeline seek, loop on/off, aspect lock, corner resize and privacy mirror
+  clearing on Linux Xvfb.
 - Real Windows 10/11 hardware, real multi-monitor hardware and the OBS GUI
   remain manual QA steps; report platform-specific issues on the issue tracker.
 
@@ -824,11 +848,10 @@ and [Windows/X11 platform notes](research/2026-12-30-platform-support-windows-x1
 - **Multi-monitor:** changing the global output or a widget's Display restarts
   the affected surfaces. Dragging across display boundaries is intentionally
   not supported. Missing display names fall back with a warning.
-- **PiP video:** `video:` requires `ffmpeg` and `ffprobe` on `PATH` and is
-  video-only; audio is not routed into the overlay. `window:` capture is
-  native on Windows and X11 and best-effort for XWayland windows on Wayland.
-  Wayland `region:` capture reflects what is visible on the selected output
-  with `wlr-screencopy`; it cannot capture a hidden window.
+- **Embedded video:** requires `ffmpeg` and `ffprobe` on `PATH` and is
+  video-only; audio is not routed into the overlay. Window/region capture was
+  removed in 0.6.0 because native Wayland windows cannot be captured reliably
+  by Niri; use a video file/URL or a dedicated recorder instead.
 - **Privacy:** per-widget privacy clears the OBS source mirror on all
   platforms; Windows additionally excludes private widgets from screen capture
   with `WDA_EXCLUDEFROMCAPTURE`. Linux desktop screen-capture exclusion is not

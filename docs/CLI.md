@@ -35,6 +35,7 @@ same way; in PowerShell quote arguments normally and use `.exe`:
 | Command | Description |
 | --- | --- |
 | `toggle-edit` / `toggle-edit-all` | Toggle edit/placement mode |
+| `edit-on` / `edit-off` (+ `-all`, aliases `enable-edit`/`disable-edit`) | Explicitly enable or disable placement/edit mode for one overlay or every overlay and widget |
 | `toggle-visibility` / `hide` / `show` (+ `-all`) | Toggle visibility without stopping |
 | `reset-geometry` / `reset-geometry-all` | Delete saved geometry and apply defaults |
 | `reload-style` / `reload-style-all` | Reload config and repaint without reconnecting chat |
@@ -74,13 +75,14 @@ unless a percent is passed, for example `opacity-up 10`.
 | `increment` / `decrement` / `reset` | counter | Change manual counter |
 | `toggle-stopwatch` / `reset-stopwatch` | stopwatch | Start/pause or zero |
 | `toggle-countdown` / `reset-countdown` | countdown | Start/pause or restore duration |
-| `toggle-pip-pause` | pip | Freeze or resume picture-in-picture capture/video; in edit mode Pip video shows play/pause, -10s/+10s buttons and a draggable seek bar |
-| `toggle-pip-loop` | pip | Turn video looping on/off (restarts the video with the new loop setting) |
-| `pip-reload` | pip | Reconnect/restart the PiP capture source |
+| `toggle-video-pause` | video | Freeze or resume embedded video; in edit mode the media bar shows play/pause, -10s/+10s and a draggable seek bar (old `toggle-pip-pause` alias accepted) |
+| `toggle-video-loop` | video | Turn video looping on/off (restarts the video with the new loop setting; old `toggle-pip-loop` alias accepted) |
+| `reload-video` | video | Restart the embedded video or reload its URL (old `pip-reload` alias accepted) |
 | `toggle-privacy` | all | Toggle hiding the widget from the OBS mirror (and Windows capture exclusion) |
 | `set-layer overlay\|top\|bottom\|background` | all | Change the widget layer live |
 | `set-corner-radius PX` | all | Set the widget corner radius live (0 = square corners, no video edge clipping) |
 | `toggle-edit` | all | Toggle this widget's edit buttons |
+| `edit-on` / `edit-off` | all | Explicitly enable or disable this widget's edit buttons |
 | `reload-widget` | all | Reload title/style/content config |
 | `hide` / `show` / `toggle-visibility` | all | Hide/show without quitting |
 | `quit` | all | Close and save widget state |

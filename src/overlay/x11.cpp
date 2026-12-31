@@ -286,7 +286,7 @@ void handle_button_press(const XButtonEvent& ev)
             widget_toggle_stopwatch();
         else if (widget_type == "countdown")
             widget_toggle_countdown();
-        else if (widget_type == "pip")
+        else if (widget_type == "video")
             widget_toggle_pip_pause();
         return;
     }
@@ -298,7 +298,7 @@ void handle_button_press(const XButtonEvent& ev)
             widget_reset_stopwatch();
         else if (widget_type == "countdown")
             widget_reset_countdown();
-        else if (widget_type == "pip")
+        else if (widget_type == "video")
             widget_toggle_privacy();
         return;
     }

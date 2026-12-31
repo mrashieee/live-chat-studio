@@ -194,9 +194,9 @@ void open_history_window(bool alerts)
                              alerts ? "Last 100 special alerts"
                                     : "Last 1000 chat messages"));
 
-    GtkWidget* refresh_btn = gtk_button_new_with_label("Refresh");
-    GtkWidget* clear_btn = gtk_button_new_with_label("Clear");
-    gtk_widget_add_css_class(clear_btn, "destructive-action");
+    GtkWidget* refresh_btn = make_content_button("Refresh", "view-refresh-symbolic");
+    GtkWidget* clear_btn = make_content_button("Clear", "edit-delete-symbolic",
+                                               "destructive-action");
     g_signal_connect(refresh_btn, "clicked", G_CALLBACK(+[](GtkButton*, gpointer data) {
         refresh_history_window(static_cast<HistoryWindow*>(data));
     }), hw);
@@ -267,7 +267,7 @@ std::vector<std::string> recent_history_lines(bool alerts, size_t count)
 
 void add_history_button(AdwActionRow* row, bool alerts)
 {
-    GtkWidget* btn = gtk_button_new_with_label("Open");
+    GtkWidget* btn = make_content_button("Open", "folder-open-symbolic");
     gtk_widget_set_valign(btn, GTK_ALIGN_CENTER);
     g_signal_connect(btn, "clicked", G_CALLBACK(+[](GtkButton*, gpointer data) {
         open_history_window(GPOINTER_TO_INT(data) != 0);

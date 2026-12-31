@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Muhammad Rashid K
 #include "studio.hpp"
+#include "updater.hpp"
 #include "../common/winenv.hpp"
 #include "../common/logfile.hpp"
 
@@ -78,6 +79,10 @@ int main(int argc, char** argv)
 #ifdef _WIN32
     setup_windows_runtime_env();
 #endif
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--check-updates") == 0)
+            return updates_cli_check();
+    }
     lc_log::redirect_stderr("studio");
     // The default GTK GL/NGL renderer leaves tiny white speckle artifacts when
     // switching pages inside the preferences stack on some Wayland/Mesa

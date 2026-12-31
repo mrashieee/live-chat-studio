@@ -84,8 +84,8 @@ History files use a timestamp column followed by the same five base64 fields.
 | `alerts.cpp` | Alert filtering, queue, fade/slide transition, images, sound/TTS, queue commands, alert renderer |
 | `stats.cpp` | Statistics rows, goals/progress bars and scope formatting |
 | `media.cpp` | URL media download/cache, image decode/animation, media renderer, alert image animation |
-| `pip.cpp` | Picture-in-picture capture (Win32 GDI window/region, X11 XComposite/region, Wayland `wlr-screencopy`), PiP pause/reload, per-widget layer/privacy application |
-| `widgets.cpp` | Widget config/state, counters/stopwatches/countdowns, text/image/clock/goal/ticker/pip renderers |
+| `pip.cpp` | Embedded video playback through `ffmpeg`/`ffprobe` (legacy internal capture helpers remain unreachable), video controls, per-widget layer/privacy application |
+| `widgets.cpp` | Widget config/state, counters/stopwatches/countdowns, text/image/clock/goal/ticker/video renderers |
 
 The modules share the state declared inline in `overlay.hpp`. No module starts
 threads; all rendering and IPC handling happens on the single active backend
@@ -207,7 +207,8 @@ instead of `meson install`: `live-chat-studio.exe` and
 `gspawn-win64-helper*.exe`, `backend/`, `python/`, `etc/fonts/`,
 `lib/gdk-pixbuf-2.0/`, `share/glib-2.0/schemas`, `share/icons`,
 `share/fonts`, `obs-plugins/64bit/live-chat-overlay.dll` and
-`data/obs-plugins/live-chat-overlay/locale/en-US.ini`. Studio and overlays
+`data/obs-plugins/live-chat-overlay/locale/en-US.ini` and
+`data/obs-plugins/live-chat-overlay/icon.png`. Studio and overlays
 resolve bundle paths relative to their executable directory via
 `project_root()`.
 

@@ -471,7 +471,7 @@ bool parse_chat_line(const std::string& line)
     if (msg.platform.empty() || msg.author.empty())
         return false;
 
-    if (msg.kind == "likes" || msg.kind == "subs_total") {
+    if (msg.kind == "likes" || msg.kind == "subs_total" || msg.kind == "views") {
         if (stats_mode) {
             update_counters(msg);
             request_render();
@@ -532,11 +532,14 @@ void handle_widget_command(const std::string& cmd)
         widget_toggle_countdown();
     else if (cmd.rfind("widget-reset", 0) == 0)
         widget_reset_counter();
-    else if (cmd.rfind("widget-toggle-pip-pause", 0) == 0)
+    else if (cmd.rfind("widget-toggle-video-pause", 0) == 0 ||
+             cmd.rfind("widget-toggle-pip-pause", 0) == 0)
         widget_toggle_pip_pause();
-    else if (cmd.rfind("widget-toggle-pip-loop", 0) == 0)
+    else if (cmd.rfind("widget-toggle-video-loop", 0) == 0 ||
+             cmd.rfind("widget-toggle-pip-loop", 0) == 0)
         widget_toggle_pip_loop();
-    else if (cmd.rfind("widget-pip-reload", 0) == 0)
+    else if (cmd.rfind("widget-video-reload", 0) == 0 ||
+             cmd.rfind("widget-pip-reload", 0) == 0)
         widget_pip_reload();
     else if (cmd.rfind("widget-toggle-privacy", 0) == 0)
         widget_toggle_privacy();
@@ -732,6 +735,12 @@ void handle_socket_event()
             hidden = false;
             hidden_committed = false;
             request_render();
+        } else if (c.rfind("edit-on", 0) == 0) {
+            edit_toggled = true;
+            update_interactive();
+        } else if (c.rfind("edit-off", 0) == 0) {
+            edit_toggled = false;
+            update_interactive();
         } else if (c.rfind("toggle-edit", 0) == 0) {
             edit_toggled = !edit_toggled;
             update_interactive();

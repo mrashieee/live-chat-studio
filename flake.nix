@@ -12,7 +12,7 @@
 
       package = pkgs.stdenv.mkDerivation {
         pname = "live-chat-overlay";
-        version = "0.5.0";
+        version = "0.6.0";
 
         src = pkgs.lib.cleanSourceWith {
           src = ./.;
@@ -46,6 +46,7 @@
           libx11
           libxext
           libxfixes
+          libxrender
           libxrandr
           libxcomposite
           python
@@ -109,6 +110,7 @@
           libx11
           libxext
           libxfixes
+          libxrender
           libxrandr
           libxcomposite
           python

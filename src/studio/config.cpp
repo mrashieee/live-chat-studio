@@ -419,7 +419,7 @@ void mark_config_dirty(bool dirty)
     g_config_dirty = dirty;
     if (!g_apply_button)
         return;
-    gtk_button_set_label(GTK_BUTTON(g_apply_button), dirty ? "Apply changes *" : "Apply changes");
+    set_content_button_label(g_apply_button, dirty ? "Apply changes *" : "Apply changes");
     gtk_widget_set_tooltip_text(g_apply_button,
         dirty ? "There are unsaved changes"
               : "Save config and apply styles live without reconnecting chat");
@@ -509,9 +509,10 @@ std::vector<WidgetDef> read_widgets()
         WidgetDef def;
         def.id = id;
         std::string type = get(id, "type", "counter");
+        if (type == "pip") type = "video";
         if (type == "counter" || type == "stopwatch" || type == "text" || type == "image" ||
             type == "countdown" || type == "clock" || type == "goal" || type == "ticker" ||
-            type == "pip")
+            type == "video")
             def.type = type;
         def.title = get(id, "title", def.type == "stopwatch" ? "Stopwatch"
                                        : def.type == "counter" ? "Counter" : "");
@@ -530,6 +531,17 @@ std::vector<WidgetDef> read_widgets()
         def.text = get(id, "text", "");
         def.image_path = get(id, "image_path", "");
         def.counter_source = get(id, "counter_source", "subs");
+        def.counter_platform = get(id, "counter_platform", "all");
+        if (def.counter_platform != "all" && def.counter_platform != "yt" &&
+            def.counter_platform != "tw" && def.counter_platform != "kk")
+            def.counter_platform = "all";
+        def.stat_source = get(id, "stat_source", "manual");
+        if (def.stat_source != "manual" && def.stat_source != "subs" &&
+            def.stat_source != "gifts" && def.stat_source != "raids" &&
+            def.stat_source != "superchat" && def.stat_source != "superchat_count" &&
+            def.stat_source != "likes" && def.stat_source != "views" &&
+            def.stat_source != "comments")
+            def.stat_source = "manual";
         def.font_family = get(id, "font_family", "Sans");
         def.text_align = get(id, "text_align", "left");
         def.text_color = get(id, "text_color", "#f5f5fa");
@@ -540,18 +552,18 @@ std::vector<WidgetDef> read_widgets()
         def.goal = std::max(1.0, to_double(get(id, "goal", "10"), 10.0));
         def.opacity = std::clamp(to_double(get(id, "opacity", "0.36"), 0.36), 0.0, 1.0);
         def.corner_radius = std::clamp(
-            to_double(get(id, "corner_radius", def.type == "pip" ? "0" : "12"),
-                      def.type == "pip" ? 0.0 : 12.0),
+            to_double(get(id, "corner_radius", def.type == "video" ? "0" : "12"),
+                      def.type == "video" ? 0.0 : 12.0),
             0.0, 128.0);
         def.font_size = std::clamp(to_double(get(id, "font_size", "13"), 13.0), 8.0, 64.0);
         def.scale = std::clamp(to_double(get(id, "scale", "1.0"), 1.0), 0.5, 3.0);
         def.countdown_seconds = std::max(1.0, to_double(get(id, "countdown_seconds", "300"), 300.0));
-        def.pip_source = get(id, "pip_source", "");
-        def.pip_opacity = std::clamp(to_double(get(id, "pip_opacity", "0.85"), 0.85), 0.0, 1.0);
-        def.pip_fit = get(id, "pip_fit", "cover");
+        def.pip_source = get(id, "video_source", get(id, "pip_source", ""));
+        def.pip_opacity = std::clamp(to_double(get(id, "video_opacity", get(id, "pip_opacity", "0.85")), 0.85), 0.0, 1.0);
+        def.pip_fit = get(id, "video_fit", get(id, "pip_fit", "contain"));
         if (def.pip_fit != "contain" && def.pip_fit != "cover")
-            def.pip_fit = "cover";
-        std::string ploop = get(id, "pip_loop", "true");
+            def.pip_fit = "contain";
+        std::string ploop = get(id, "video_loop", get(id, "pip_loop", "true"));
         std::transform(ploop.begin(), ploop.end(), ploop.begin(),
                        [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
         def.pip_loop = !(ploop == "0" || ploop == "false" || ploop == "no" || ploop == "off");
@@ -596,6 +608,8 @@ bool write_widgets(const std::vector<WidgetDef>& defs)
                 << "widget." << d.id << ".text=" << d.text << "\n"
                 << "widget." << d.id << ".image_path=" << d.image_path << "\n"
                 << "widget." << d.id << ".counter_source=" << d.counter_source << "\n"
+                << "widget." << d.id << ".counter_platform=" << d.counter_platform << "\n"
+                << "widget." << d.id << ".stat_source=" << d.stat_source << "\n"
                 << "widget." << d.id << ".font_family=" << d.font_family << "\n"
                 << "widget." << d.id << ".text_align=" << d.text_align << "\n"
                 << "widget." << d.id << ".text_color=" << d.text_color << "\n"
@@ -607,10 +621,10 @@ bool write_widgets(const std::vector<WidgetDef>& defs)
                 << "widget." << d.id << ".scale=" << fmt_num(d.scale, 2) << "\n"
                 << "widget." << d.id << ".countdown_seconds=" << fmt_num(d.countdown_seconds, 1)
                 << "\n"
-                << "widget." << d.id << ".pip_source=" << d.pip_source << "\n"
-                << "widget." << d.id << ".pip_opacity=" << fmt_num(d.pip_opacity, 2) << "\n"
-                << "widget." << d.id << ".pip_fit=" << d.pip_fit << "\n"
-                << "widget." << d.id << ".pip_loop=" << (d.pip_loop ? "true" : "false") << "\n"
+                << "widget." << d.id << ".video_source=" << d.pip_source << "\n"
+                << "widget." << d.id << ".video_opacity=" << fmt_num(d.pip_opacity, 2) << "\n"
+                << "widget." << d.id << ".video_fit=" << d.pip_fit << "\n"
+                << "widget." << d.id << ".video_loop=" << (d.pip_loop ? "true" : "false") << "\n"
                 << "widget." << d.id << ".output_name=" << d.output_name << "\n"
                 << "widget." << d.id << ".layer=" << d.layer << "\n"
                 << "widget." << d.id << ".privacy=" << (d.privacy ? "true" : "false") << "\n";
@@ -1103,8 +1117,8 @@ void refresh_states()
             val = "latest history lines";
         } else if (ui->def.type == "image") {
             val = ui->def.image_path.empty() ? "no image selected" : fs::path(ui->def.image_path).filename().string();
-        } else if (ui->def.type == "pip") {
-            val = ui->def.pip_source.empty() ? "no capture source" : ui->def.pip_source;
+        } else if (ui->def.type == "video") {
+            val = ui->def.pip_source.empty() ? "no video source" : ui->def.pip_source;
         } else {
             val = ui->def.text.empty() ? "empty text" : "text";
         }

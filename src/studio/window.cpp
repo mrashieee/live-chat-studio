@@ -1,8 +1,9 @@
 // Copyright (c) 2026 Muhammad Rashid K
 #include "studio.hpp"
+#include "updater.hpp"
 
 #ifndef LIVE_CHAT_OVERLAY_VERSION
-#define LIVE_CHAT_OVERLAY_VERSION "0.5.0"
+#define LIVE_CHAT_OVERLAY_VERSION "0.6.0"
 #endif
 
 static void update_channels_ui();
@@ -346,11 +347,23 @@ static void connect_dirty_signal(GtkWidget* widget, const char* signal)
 }
 
 static GtkWidget* add_row_button(AdwActionRow* row, const char* label, GCallback cb,
-                                 gpointer data, bool suggested = false)
+                                 gpointer data, bool suggested = false,
+                                 const char* icon_override = nullptr)
 {
-    GtkWidget* btn = gtk_button_new_with_label(label);
-    if (suggested)
-        gtk_widget_add_css_class(btn, "suggested-action");
+    std::string l = label ? label : "";
+    std::transform(l.begin(), l.end(), l.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    const char* icon = icon_override;
+    if (!icon) {
+        if (l == "open") icon = "folder-open-symbolic";
+        else if (l == "chats") icon = "text-x-generic-symbolic";
+        else if (l == "alerts") icon = "preferences-system-notifications-symbolic";
+        else if (l.find("export") != std::string::npos) icon = "document-save-symbolic";
+        else if (l.find("import") != std::string::npos) icon = "document-open-symbolic";
+        else if (l == "about") icon = "help-about-symbolic";
+        else if (l == "add") icon = "list-add-symbolic";
+    }
+    GtkWidget* btn = make_content_button(label, icon, suggested ? "suggested-action" : nullptr);
     gtk_widget_set_valign(btn, GTK_ALIGN_CENTER);
     g_signal_connect(btn, "clicked", cb, data);
     adw_action_row_add_suffix(row, btn);
@@ -371,7 +384,7 @@ static AdwActionRow* make_overview_channel_row(AdwPreferencesGroup* group, const
     gtk_widget_set_valign(suffix, GTK_ALIGN_CENTER);
     *out_pill = make_status_pill("Not linked");
     gtk_box_append(GTK_BOX(suffix), *out_pill);
-    GtkWidget* edit = gtk_button_new_with_label("Edit");
+    GtkWidget* edit = make_content_button("Edit", "document-edit-symbolic");
     gtk_widget_set_valign(edit, GTK_ALIGN_CENTER);
     g_signal_connect(edit, "clicked", G_CALLBACK(+[](GtkButton*, gpointer) {
         show_page("channels");
@@ -412,12 +425,12 @@ static AdwPreferencesPage* build_overview_page()
         "Fast controls for live placement, visibility, alert previews and history.");
 
     AdwActionRow* setup_row = ADW_ACTION_ROW(adw_action_row_new());
-    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(setup_row), "Setup & quick guide");
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(setup_row), "Setup and quick guide");
     adw_action_row_set_subtitle(setup_row,
         "How to use it, opacity controls, shortcuts for each system, services and overlays");
     add_row_button(setup_row, "Open", G_CALLBACK(+[](GtkButton*, gpointer) {
         open_setup_dialog();
-    }), nullptr);
+    }), nullptr, false, "help-browser-symbolic");
     adw_preferences_group_add(actions, GTK_WIDGET(setup_row));
 
     AdwActionRow* place_row = ADW_ACTION_ROW(adw_action_row_new());
@@ -466,7 +479,7 @@ static AdwPreferencesPage* build_overview_page()
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(shortcut_row), "Keyboard shortcuts");
     adw_action_row_set_subtitle_lines(shortcut_row, 0);
     adw_action_row_set_subtitle(shortcut_row,
-        "Open Setup & quick guide for Niri, Hyprland, Sway, GNOME, KDE and Windows bindings, including opacity-up / opacity-down for every overlay.");
+        "Open Setup and quick guide for Niri, Hyprland, Sway, GNOME, KDE and Windows bindings, including opacity-up / opacity-down for every overlay.");
     adw_preferences_group_add(shortcuts, GTK_WIDGET(shortcut_row));
     adw_preferences_page_add(page, shortcuts);
 
@@ -501,7 +514,7 @@ static AdwPreferencesPage* build_surfaces_page()
              "One animated special event alert at a time, hidden when idle",
              "live-chat-alerts", &g_sw_alerts, &g_alerts_state_label);
     add_proc("Statistics overlay",
-             "Subs, Gifts, Raids, Super Chat, Likes and Chats per platform",
+             "Subs, Gifts, Raids, Super Chat, Likes, Live views and Chats per platform",
              "live-chat-stats", &g_sw_stats, &g_stats_state_label);
     {
         AdwActionRow* row = ADW_ACTION_ROW(adw_action_row_new());
@@ -516,17 +529,29 @@ static AdwPreferencesPage* build_surfaces_page()
     adw_preferences_page_add(page, proc_group);
 
     AdwPreferencesGroup* place_group = ADW_PREFERENCES_GROUP(make_group("Placement and visibility"));
-    AdwActionRow* edit_row = ADW_ACTION_ROW(adw_action_row_new());
-    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(edit_row), "Edit and place overlays");
-    adw_action_row_set_subtitle(edit_row,
-        "In edit mode: left-drag move, right-drag resize, OP -/+ opacity, red X closes.");
-    adw_action_row_set_subtitle_lines(edit_row, 2);
-    add_action_button(edit_row, "Chat", "toggle-edit", false, "Toggled chat overlay edit mode");
-    add_action_button(edit_row, "Alerts", "--alerts toggle-edit", false, "Toggled alerts overlay edit mode");
-    add_action_button(edit_row, "Stats", "--stats toggle-edit", false, "Toggled stats overlay edit mode");
-    add_action_button(edit_row, "All", "toggle-edit-all", true,
-                      "Toggled edit mode on all overlays and widgets");
-    adw_preferences_group_add(place_group, GTK_WIDGET(edit_row));
+    AdwActionRow* edit_on_row = ADW_ACTION_ROW(adw_action_row_new());
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(edit_on_row), "Enable edit mode");
+    adw_action_row_set_subtitle(edit_on_row,
+        "Show placement controls on one overlay or all running overlays/widgets. Drag to move, right-drag to resize, OP -/+ opacity, red X closes.");
+    adw_action_row_set_subtitle_lines(edit_on_row, 2);
+    add_action_button(edit_on_row, "Chat", "edit-on", false, "Enabled chat overlay edit mode");
+    add_action_button(edit_on_row, "Alerts", "--alerts edit-on", false, "Enabled alerts overlay edit mode");
+    add_action_button(edit_on_row, "Stats", "--stats edit-on", false, "Enabled stats overlay edit mode");
+    add_action_button(edit_on_row, "All", "edit-on-all", true,
+                      "Enabled edit mode on all overlays and widgets");
+    adw_preferences_group_add(place_group, GTK_WIDGET(edit_on_row));
+
+    AdwActionRow* edit_off_row = ADW_ACTION_ROW(adw_action_row_new());
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(edit_off_row), "Disable edit mode");
+    adw_action_row_set_subtitle(edit_off_row,
+        "Turn placement controls off for one overlay or all overlays/widgets without changing which surfaces are running.");
+    adw_action_row_set_subtitle_lines(edit_off_row, 2);
+    add_action_button(edit_off_row, "Chat", "edit-off", false, "Disabled chat overlay edit mode");
+    add_action_button(edit_off_row, "Alerts", "--alerts edit-off", false, "Disabled alerts overlay edit mode");
+    add_action_button(edit_off_row, "Stats", "--stats edit-off", false, "Disabled stats overlay edit mode");
+    add_action_button(edit_off_row, "All", "edit-off-all", false,
+                      "Disabled edit mode on all overlays and widgets");
+    adw_preferences_group_add(place_group, GTK_WIDGET(edit_off_row));
 
     AdwActionRow* visibility_row = ADW_ACTION_ROW(adw_action_row_new());
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(visibility_row), "Hide or show overlays");
@@ -537,6 +562,20 @@ static AdwPreferencesPage* build_surfaces_page()
     add_action_button(visibility_row, "Reset positions", "reset-geometry-all", false,
                       "Reset overlay positions and sizes to defaults");
     adw_preferences_group_add(place_group, GTK_WIDGET(visibility_row));
+
+    AdwActionRow* per_overlay_vis = ADW_ACTION_ROW(adw_action_row_new());
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(per_overlay_vis),
+        "Hide or show one overlay");
+    adw_action_row_set_subtitle(per_overlay_vis,
+        "Toggle a single overlay while it keeps running in the background. Hide Statistics when not needed; counter widgets keep updating.");
+    adw_action_row_set_subtitle_lines(per_overlay_vis, 2);
+    add_action_button(per_overlay_vis, "Chat", "toggle-visibility", false,
+                      "Toggled chat overlay visibility");
+    add_action_button(per_overlay_vis, "Alerts", "--alerts toggle-visibility", false,
+                      "Toggled alerts overlay visibility");
+    add_action_button(per_overlay_vis, "Statistics", "--stats toggle-visibility", false,
+                      "Toggled statistics overlay visibility");
+    adw_preferences_group_add(place_group, GTK_WIDGET(per_overlay_vis));
     adw_preferences_page_add(page, place_group);
 
     AdwPreferencesGroup* broker_group = ADW_PREFERENCES_GROUP(make_group("Shared broker"));
@@ -738,7 +777,7 @@ static AdwPreferencesPage* build_alerts_page(const std::map<std::string, std::st
     gtk_widget_set_valign(kind_dd, GTK_ALIGN_CENTER);
     g_alert_test_kind = GTK_DROP_DOWN(kind_dd);
     adw_action_row_add_suffix(test_row, kind_dd);
-    GtkWidget* test_btn = gtk_button_new_with_label("Test");
+    GtkWidget* test_btn = make_content_button("Test", "media-playback-start-symbolic");
     add_button_to_row(test_row, test_btn);
     g_signal_connect(test_btn, "clicked", G_CALLBACK(on_alert_test_clicked), nullptr);
     adw_preferences_group_add(queue_group, GTK_WIDGET(test_row));
@@ -954,6 +993,7 @@ static AdwPreferencesPage* build_stats_page(const std::map<std::string, std::str
             {"gifts", "gift", "Gifted Memberships", "stats_show_gifts", "stats_gift_goal"},
             {"superchat", "superchat", "Super Chats", "stats_show_superchat", "stats_superchat_goal"},
             {"likes", "likes", "Likes", "stats_show_likes", "stats_likes_goal"},
+            {"views", "views", "Live views", "stats_show_views", "stats_views_goal"},
             {"comments", "comments", "Chats", "stats_show_comments", "stats_comments_goal"},
         });
     std::vector<MetricSpec> twitch_kick_specs = {
@@ -1009,15 +1049,14 @@ static AdwPreferencesPage* build_widgets_page()
     AdwActionRow* add_row = ADW_ACTION_ROW(adw_action_row_new());
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(add_row), "Widget type");
     adw_action_row_set_subtitle(add_row,
-        "Counter, stopwatch, text, image/GIF, countdown, clock, goal, ticker or picture-in-picture");
+        "Counter, stopwatch, text, image/GIF, countdown, clock, goal, ticker or embedded video");
     const char* types[] = {"Counter", "Stopwatch", "Text", "Media (image/GIF)", "Countdown", "Clock",
-                           "Goal", "Ticker", "Picture-in-picture", nullptr};
+                           "Goal", "Ticker", "Embedded video", nullptr};
     GtkWidget* dd = gtk_drop_down_new_from_strings(types);
     gtk_widget_set_valign(dd, GTK_ALIGN_CENTER);
     g_new_widget_type = GTK_DROP_DOWN(dd);
     adw_action_row_add_suffix(add_row, dd);
-    GtkWidget* add_btn = gtk_button_new_with_label("Add");
-    gtk_widget_add_css_class(add_btn, "suggested-action");
+    GtkWidget* add_btn = make_content_button("Add", "list-add-symbolic", "suggested-action");
     gtk_widget_set_valign(add_btn, GTK_ALIGN_CENTER);
     g_signal_connect(add_btn, "clicked", G_CALLBACK(on_add_widget), nullptr);
     adw_action_row_add_suffix(add_row, add_btn);
@@ -1093,7 +1132,7 @@ static AdwPreferencesPage* build_data_page()
         AdwActionRow* row = ADW_ACTION_ROW(adw_action_row_new());
         adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), title);
         adw_action_row_set_subtitle(row, subtitle);
-        GtkWidget* btn = gtk_button_new_with_label("Open");
+        GtkWidget* btn = make_content_button("Open", "folder-open-symbolic");
         gtk_widget_set_valign(btn, GTK_ALIGN_CENTER);
         g_object_set_data_full(G_OBJECT(btn), "open-path", g_strdup(path.c_str()), g_free);
         g_signal_connect(btn, "clicked", G_CALLBACK(+[](GtkButton* button, gpointer data) {
@@ -1121,7 +1160,7 @@ static AdwPreferencesPage* build_data_page()
         adw_action_row_set_subtitle(log_row,
             "Version, timestamps and errors from Studio, overlays and the broker. Attach or paste it when reporting an issue.");
         adw_action_row_set_subtitle_lines(log_row, 2);
-        GtkWidget* copy_btn = gtk_button_new_with_label("Copy");
+        GtkWidget* copy_btn = make_content_button("Copy", "edit-copy-symbolic");
         gtk_widget_set_valign(copy_btn, GTK_ALIGN_CENTER);
         g_signal_connect(copy_btn, "clicked", G_CALLBACK(+[](GtkButton*, gpointer data) {
             fs::path path = *static_cast<fs::path*>(data);
@@ -1150,7 +1189,7 @@ static AdwPreferencesPage* build_data_page()
             }
         }), new fs::path(log_path));
         adw_action_row_add_suffix(log_row, copy_btn);
-        GtkWidget* open_btn = gtk_button_new_with_label("Open");
+        GtkWidget* open_btn = make_content_button("Open", "folder-open-symbolic");
         gtk_widget_set_valign(open_btn, GTK_ALIGN_CENTER);
         g_signal_connect(open_btn, "clicked", G_CALLBACK(+[](GtkButton*, gpointer data) {
             fs::path path = *static_cast<fs::path*>(data);
@@ -1165,6 +1204,8 @@ static AdwPreferencesPage* build_data_page()
         adw_preferences_group_add(files_group, GTK_WIDGET(log_row));
     }
     adw_preferences_page_add(page, files_group);
+
+    adw_preferences_page_add(page, build_update_group());
 
     AdwPreferencesGroup* about_group = ADW_PREFERENCES_GROUP(make_group("About"));
     AdwActionRow* about_row = ADW_ACTION_ROW(adw_action_row_new());
@@ -1283,15 +1324,23 @@ static GtkWidget* make_header_menu_button()
     gtk_widget_set_margin_bottom(box, 6);
     gtk_widget_set_margin_start(box, 6);
     gtk_widget_set_margin_end(box, 6);
-    GtkWidget* about_btn = gtk_button_new_with_label("About Live Chat Overlay");
-    gtk_widget_add_css_class(about_btn, "flat");
+    GtkWidget* updates_btn = make_content_button("Check for updates",
+        "software-update-available-symbolic", "flat");
+    g_signal_connect(updates_btn, "clicked", G_CALLBACK(+[](GtkButton*, gpointer data) {
+        gtk_popover_popdown(GTK_POPOVER(data));
+        show_page("data");
+        updates_check_async();
+    }), popover);
+    gtk_box_append(GTK_BOX(box), updates_btn);
+    GtkWidget* about_btn = make_content_button("About Live Chat Overlay",
+        "help-about-symbolic", "flat");
     g_signal_connect(about_btn, "clicked", G_CALLBACK(+[](GtkButton*, gpointer data) {
         gtk_popover_popdown(GTK_POPOVER(data));
         open_about_window();
     }), popover);
     gtk_box_append(GTK_BOX(box), about_btn);
-    GtkWidget* cfg_btn = gtk_button_new_with_label("Open configuration folder");
-    gtk_widget_add_css_class(cfg_btn, "flat");
+    GtkWidget* cfg_btn = make_content_button("Open configuration folder",
+        "folder-open-symbolic", "flat");
     g_signal_connect(cfg_btn, "clicked", G_CALLBACK(+[](GtkButton*, gpointer data) {
         gtk_popover_popdown(GTK_POPOVER(data));
         open_path(config_path().parent_path().string(), true);
@@ -1493,7 +1542,7 @@ void open_setup_dialog()
 
     AdwDialog* dialog = ADW_DIALOG(adw_dialog_new());
     ui->dialog = dialog;
-    adw_dialog_set_title(dialog, ui->first_run ? "Welcome to Live Chat Studio" : "Setup & quick guide");
+    adw_dialog_set_title(dialog, ui->first_run ? "Welcome to Live Chat Studio" : "Setup and quick guide");
     adw_dialog_set_content_width(dialog, 720);
     adw_dialog_set_content_height(dialog, 780);
 
@@ -1508,7 +1557,7 @@ void open_setup_dialog()
     add_guide_row(steps_exp, "1. Connect a channel",
         "Channels → paste a YouTube, Twitch or Kick link and switch it on. Public chat needs no login or API key.");
     add_guide_row(steps_exp, "2. Choose overlays",
-        "Chat, Alerts, Statistics or Widgets. Only the selected overlays start; use this guide any time from Overview → Setup & quick guide.");
+        "Chat, Alerts, Statistics or Widgets. Only the selected overlays start; use this guide any time from Overview → Setup and quick guide.");
     add_guide_row(steps_exp, "3. Start",
         "Press Start selected overlays below, or flip the unlabeled master switch at the top-left of Studio.");
     add_guide_row(steps_exp, "4. Place and adjust",
@@ -1536,36 +1585,39 @@ void open_setup_dialog()
     add_guide_row(opacity_exp, "By keyboard shortcut",
         "Bind live-chat-overlay opacity-down and opacity-up. For the other surfaces use live-chat-alerts or live-chat-stats before opacity-down / opacity-up.");
     add_guide_row(opacity_exp, "Note",
-        "PiP widgets have a separate Media opacity for video content, plus Background opacity for the panel.");
+        "Embedded video widgets have a separate Media opacity for video content, plus Background opacity for the panel.");
     adw_expander_row_set_expanded(opacity_exp, TRUE);
 
     AdwExpanderRow* keys_exp = add_expander(guide, "Keyboard shortcuts by system",
         "Optional examples: edit placement, hide/show and opacity down/up");
     add_guide_row(keys_exp, "Commands",
-        "Edit all: live-chat-overlay toggle-edit-all\nHide/show: live-chat-overlay toggle-visibility-all\nChat opacity: live-chat-overlay opacity-down / opacity-up\nAlerts opacity: live-chat-alerts opacity-down / opacity-up\nStats opacity: live-chat-stats opacity-down / opacity-up\nIf the command is not on PATH, use its full path (for example ~/.nix-profile/bin/live-chat-overlay).");
+        "Edit mode on/off: live-chat-overlay edit-on / edit-off\nEdit mode all: live-chat-overlay edit-on-all / edit-off-all\nPer overlay edit: live-chat-alerts edit-on/off, live-chat-stats edit-on/off, live-chat-widget ID edit-on/off\nHide/show all: live-chat-overlay toggle-visibility-all\nHide/show one: live-chat-overlay toggle-visibility / live-chat-alerts toggle-visibility / live-chat-stats toggle-visibility\nChat opacity: live-chat-overlay opacity-down / opacity-up\nAlerts opacity: live-chat-alerts opacity-down / opacity-up\nStats opacity: live-chat-stats opacity-down / opacity-up\nIf the command is not on PATH, use its full path (for example ~/.nix-profile/bin/live-chat-overlay).");
     add_guide_row(keys_exp, "Niri",
         R"(In config.kdl:
 binds {
-    Mod+Alt+E     { spawn "live-chat-overlay" "toggle-edit-all"; }
-    Mod+Alt+Minus { spawn "live-chat-overlay" "opacity-down"; }
-    Mod+Alt+Equal { spawn "live-chat-overlay" "opacity-up"; }
+    Mod+Alt+E       { spawn "live-chat-overlay" "edit-on-all"; }
+    Mod+Alt+Shift+E { spawn "live-chat-overlay" "edit-off-all"; }
+    Mod+Alt+Minus   { spawn "live-chat-overlay" "opacity-down"; }
+    Mod+Alt+Equal   { spawn "live-chat-overlay" "opacity-up"; }
 })");
     add_guide_row(keys_exp, "Hyprland",
         R"(In hyprland.conf:
-bind = SUPER ALT, E, exec, live-chat-overlay toggle-edit-all
+bind = SUPER ALT, E, exec, live-chat-overlay edit-on-all
+bind = SUPER ALT SHIFT, E, exec, live-chat-overlay edit-off-all
 bind = SUPER ALT, minus, exec, live-chat-overlay opacity-down
 bind = SUPER ALT, equal, exec, live-chat-overlay opacity-up)");
     add_guide_row(keys_exp, "Sway",
         R"(In ~/.config/sway/config:
-bindsym $mod+Alt+e exec live-chat-overlay toggle-edit-all
+bindsym $mod+Alt+e exec live-chat-overlay edit-on-all
+bindsym $mod+Alt+Shift+e exec live-chat-overlay edit-off-all
 bindsym $mod+Alt+minus exec live-chat-overlay opacity-down
 bindsym $mod+Alt+equal exec live-chat-overlay opacity-up)");
     add_guide_row(keys_exp, "GNOME",
-        "Settings → Keyboard → Custom Shortcuts → +. Set the command to live-chat-overlay opacity-down (repeat with opacity-up, toggle-edit-all and toggle-visibility-all).");
+        "Settings → Keyboard → Custom Shortcuts → +. Set the command to live-chat-overlay opacity-down (repeat with opacity-up, edit-on-all, edit-off-all and toggle-visibility-all).");
     add_guide_row(keys_exp, "KDE Plasma",
         "System Settings → Shortcuts → Custom Shortcuts → New → Global Shortcut → Command/URL. Set the action to live-chat-overlay opacity-down (repeat for opacity-up).");
     add_guide_row(keys_exp, "Windows 10/11",
-        "Create a shortcut to live-chat-overlay.exe opacity-down (or use your keyboard software), then set Shortcut key in its Properties. Repeat for opacity-up and toggle-edit-all.");
+        "Create a shortcut to live-chat-overlay.exe edit-on-all (or use your keyboard software), then set Shortcut key in its Properties. Repeat for edit-off-all, opacity-up and opacity-down.");
     adw_expander_row_set_expanded(keys_exp, TRUE);
     adw_preferences_page_add(page, guide);
 
@@ -1629,11 +1681,12 @@ bindsym $mod+Alt+equal exec live-chat-overlay opacity-up)");
     gtk_widget_set_margin_end(actions, 12);
     GtkWidget* spacer = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
     gtk_widget_set_hexpand(spacer, TRUE);
-    GtkWidget* save_btn = gtk_button_new_with_label(
-        ui->first_run ? "Save without starting" : "Save & stop overlays");
-    GtkWidget* start_btn = gtk_button_new_with_label(
-        ui->first_run ? "Start selected overlays" : "Save & restart selected");
-    gtk_widget_add_css_class(start_btn, "suggested-action");
+    GtkWidget* save_btn = make_content_button(
+        ui->first_run ? "Save without starting" : "Save & stop overlays",
+        "document-save-symbolic");
+    GtkWidget* start_btn = make_content_button(
+        ui->first_run ? "Start selected overlays" : "Save & restart selected",
+        "media-playback-start-symbolic", "suggested-action");
     g_signal_connect(save_btn, "clicked", G_CALLBACK(+[](GtkButton*, gpointer data) {
         finish_setup_dialog(static_cast<SetupDialogUi*>(data), false);
     }), ui);
@@ -1703,7 +1756,7 @@ void build_main_window(GApplication* app)
     g_signal_connect(all_sw, "notify::active", G_CALLBACK(on_all_overlays_toggled), nullptr);
     adw_header_bar_pack_start(header, all_sw);
 
-    GtkWidget* edit_both = gtk_button_new_with_label("Edit all");
+    GtkWidget* edit_both = make_content_button("Edit all", "document-edit-symbolic");
     gtk_widget_set_tooltip_text(edit_both, "Toggle placement/edit mode on all overlays and widgets");
     g_signal_connect(edit_both, "clicked", G_CALLBACK(on_edit_both), nullptr);
     adw_header_bar_pack_start(header, edit_both);
@@ -1711,8 +1764,8 @@ void build_main_window(GApplication* app)
     GtkWidget* menu_btn = make_header_menu_button();
     adw_header_bar_pack_end(header, menu_btn);
 
-    GtkWidget* apply_btn = gtk_button_new_with_label("Apply changes");
-    gtk_widget_add_css_class(apply_btn, "suggested-action");
+    GtkWidget* apply_btn = make_content_button("Apply changes",
+        "object-select-symbolic", "suggested-action");
     gtk_widget_set_tooltip_text(apply_btn,
         "Save config and apply styles live without reconnecting chat");
     g_signal_connect(apply_btn, "clicked", G_CALLBACK(on_apply), nullptr);
@@ -1789,7 +1842,7 @@ void build_main_window(GApplication* app)
              "Per-platform counters, goals, counter scope and stream sessions.",
              build_stats_page(kv));
     add_page("widgets", "Widgets",
-             "Build independent counter, timer, text, media, goal, ticker and picture-in-picture overlays.",
+             "Build independent counter, timer, text, media, goal, ticker and embedded video overlays.",
              build_widgets_page());
     add_page("data", "History & files",
              "Browse chat and alert history, back up configuration and open local files.",

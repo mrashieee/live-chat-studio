@@ -3,7 +3,7 @@ Section: sound
 Priority: optional
 Maintainer: Muhammad Rashid K (Rashocean) <mrashieee@users.noreply.github.com>
 Build-Depends: debhelper-compat (= 13), meson, ninja-build, pkgconf, libwayland-bin,
- libwayland-dev, wayland-protocols, libx11-dev, libxext-dev, libxfixes-dev, libxrandr-dev,
+ libwayland-dev, wayland-protocols, libx11-dev, libxext-dev, libxfixes-dev, libxrender-dev, libxrandr-dev,
  libxcomposite-dev, libcairo2-dev,
  libpango1.0-dev, libglib2.0-dev, libevdev-dev, libgdk-pixbuf-2.0-dev,
  libgtk-4-dev, libadwaita-1-dev, gsettings-desktop-schemas-dev, libobs-dev

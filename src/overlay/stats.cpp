@@ -166,6 +166,8 @@ static void build_platform_section(std::vector<StatRow>& rows, int idx)
         add_superchat_stat(metrics, all, session, pc.show_superchat, pc.superchat_goal);
         add_count_stat(metrics, pc.show_likes, "Likes", all.likes, session.likes,
                        pc.likes_goal, 1.0, 0.45, 0.55);
+        add_single_count_stat(metrics, pc.show_views, "Live views", all.views,
+                              pc.views_goal, 0.55, 0.78, 1.0);
     }
     add_count_stat(metrics, pc.show_comments, "Chats", all.comments, session.comments,
                    pc.comments_goal, 0.78, 0.84, 0.94);

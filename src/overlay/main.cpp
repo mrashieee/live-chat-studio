@@ -17,6 +17,8 @@ static void print_help()
         "\n"
         "Overlay control:\n"
         "  toggle-edit | toggle-edit-all        Toggle placement/edit mode\n"
+        "  edit-on | edit-off                   Enable/disable placement/edit mode explicitly\n"
+        "  edit-on-all | edit-off-all           Enable/disable edit mode on every overlay/widget\n"
         "  toggle-visibility | hide | show      Toggle an overlay (use *-all for every overlay)\n"
         "  reload-style | reload-style-all      Reload style config without reconnecting chat\n"
         "  reset-geometry | reset-geometry-all  Restore default position and size\n"
@@ -34,8 +36,8 @@ static void print_help()
         "Widgets (use with --widget ID):\n"
         "  increment | decrement | reset\n"
         "  toggle-stopwatch | reset-stopwatch | toggle-countdown | reset-countdown\n"
-        "  toggle-pip-pause | pip-reload       Freeze/resume or restart PiP capture\n"
-        "  toggle-pip-loop                     Toggle video looping for PiP widgets\n"
+        "  toggle-video-pause | reload-video  Freeze/resume or restart embedded video\n"
+        "  toggle-video-loop                  Toggle looping for embedded video widgets\n"
         "  toggle-privacy                      Toggle OBS/capture privacy for this widget\n"
         "  set-layer overlay|top|bottom|background\n"
         "  set-corner-radius PX                Set widget corner radius (0 = square corners)\n"
@@ -71,9 +73,9 @@ static int handle_cli(int argc, char** argv)
         else if (cmd == "reset-stopwatch") wcmd = "widget-reset-stopwatch\n";
         else if (cmd == "toggle-countdown") wcmd = "widget-toggle-countdown\n";
         else if (cmd == "reset-countdown") wcmd = "widget-reset-countdown\n";
-        else if (cmd == "toggle-pip-pause") wcmd = "widget-toggle-pip-pause\n";
-        else if (cmd == "toggle-pip-loop") wcmd = "widget-toggle-pip-loop\n";
-        else if (cmd == "pip-reload") wcmd = "widget-pip-reload\n";
+        else if (cmd == "toggle-video-pause" || cmd == "toggle-pip-pause") wcmd = "widget-toggle-video-pause\n";
+        else if (cmd == "toggle-video-loop" || cmd == "toggle-pip-loop") wcmd = "widget-toggle-video-loop\n";
+        else if (cmd == "reload-video" || cmd == "pip-reload") wcmd = "widget-video-reload\n";
         else if (cmd == "toggle-privacy") wcmd = "widget-toggle-privacy\n";
         else if (cmd == "set-layer" && argc >= 3) {
             dynamic_cmd = std::string("widget-set-layer ") + argv[2] + "\n";
@@ -86,6 +88,8 @@ static int handle_cli(int argc, char** argv)
             return send_ipc_command(wcmd);
     }
 
+    if (cmd == "edit-on" || cmd == "enable-edit") return send_ipc_command("edit-on\n");
+    if (cmd == "edit-off" || cmd == "disable-edit") return send_ipc_command("edit-off\n");
     if (cmd == "toggle-edit") return send_ipc_command("toggle-edit\n");
     if (cmd == "quit") return send_ipc_command("quit\n");
     if (cmd == "toggle-visibility") return send_ipc_command("toggle-visibility\n");
@@ -94,6 +98,10 @@ static int handle_cli(int argc, char** argv)
     if (cmd == "reload-style" || cmd == "reload") return send_ipc_command("reload-style\n");
     if (cmd == "reset-geometry") return send_ipc_command("reset-geometry\n");
 
+    if (cmd == "edit-on-all" || cmd == "enable-edit-all")
+        return send_to_all_overlays("edit-on\n");
+    if (cmd == "edit-off-all" || cmd == "disable-edit-all")
+        return send_to_all_overlays("edit-off\n");
     if (cmd == "toggle-edit-all")
         return send_to_all_overlays("toggle-edit\n");
     if (cmd == "reload-style-all" || cmd == "reload-all")

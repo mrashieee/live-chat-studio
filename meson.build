@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Muhammad Rashid K
 project('live-chat-overlay', ['cpp', 'c'],
-  version : '0.5.0',
+  version : '0.6.0',
   default_options : ['cpp_std=c++20', 'warning_level=2'])
 
 cairo = dependency('cairo')
@@ -86,12 +86,13 @@ else
   x11 = dependency('x11', required : false)
   xfixes = dependency('xfixes', required : false)
   xext = dependency('xext', required : false)
+  xrender = dependency('xrender', required : false)
   xrandr = dependency('xrandr', required : false)
   xcomposite = dependency('xcomposite', required : false)
   overlay_deps = [wayland_client, cairo, pangocairo, glib, evdev, gdk_pixbuf]
   overlay_cpp_args = []
-  if x11.found() and xfixes.found() and xext.found()
-    overlay_deps += [x11, xfixes, xext]
+  if x11.found() and xfixes.found() and xext.found() and xrender.found()
+    overlay_deps += [x11, xfixes, xext, xrender]
     overlay_cpp_args += ['-DHAVE_X11']
     if xrandr.found()
       overlay_deps += xrandr
@@ -136,6 +137,7 @@ studio_sources = [
   'src/studio/ui_helpers.cpp',
   'src/studio/history.cpp',
   'src/studio/widgets.cpp',
+  'src/studio/updater.cpp',
   'src/studio/window.cpp',
 ]
 if is_windows
@@ -174,6 +176,7 @@ if libobs.found()
     install : true,
     install_dir : obs_install_dir)
   install_data('src/obs/data/locale/en-US.ini',
+    'src/obs/data/icon.png',
     install_dir : join_paths(get_option('datadir'), 'obs', 'obs-plugins', 'live-chat-overlay'))
 else
   message('libobs not found: skipping native OBS plugin (install OBS development headers to build it)')

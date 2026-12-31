@@ -223,7 +223,7 @@ void render_controls(cairo_t* cr, int pad, double scale)
             cairo_move_to(cr, c2x, c2y - warm);
             cairo_line_to(cr, c2x, c2y + warm);
             cairo_stroke(cr);
-        } else if (widget_type == "pip") {
+        } else if (widget_type == "video") {
             if (!widget_pip_paused) {
                 double bw = warm * 0.65;
                 cairo_rectangle(cr, c1x - warm * 0.85, c1y - warm, bw, warm * 2.0);
@@ -266,7 +266,7 @@ void render_controls(cairo_t* cr, int pad, double scale)
 
     char pct[32];
     double shown_opacity = media_mode ? media_opacity
-                          : (widget_mode && widget_type == "pip") ? widget_pip_opacity
+                          : (widget_mode && widget_type == "video") ? widget_pip_opacity
                                                                    : overlay_cfg.background_opacity;
     std::snprintf(pct, sizeof(pct), "OP %d%%",
                   static_cast<int>(std::lround(shown_opacity * 100.0)));
@@ -274,7 +274,7 @@ void render_controls(cairo_t* cr, int pad, double scale)
     draw_plain_text(cr, pct, static_cast<int>(lx),
                     static_cast<int>(minus_r.y + 5.0 * scale), 0,
                     "Sans 9", 0.90, 0.90, 0.94, 0.86, true);
-    if (widget_mode && widget_type == "pip" && pip_is_video())
+    if (widget_mode && widget_type == "video" && pip_is_video())
         pip_draw_media_controls(cr, pad, scale);
 }
 
@@ -285,8 +285,11 @@ void render_controls(cairo_t* cr, int pad, double scale)
 // Paints one complete frame into an already-scaled Cairo context. The caller
 // owns the target buffer and may copy it to the OBS shared-memory mirror before
 // attaching it to Wayland (or clearing it when the overlay is hidden).
-static void paint_overlay_frame(cairo_t* cr)
+static void paint_overlay_frame(cairo_t* cr, bool clean_obs_mirror)
 {
+    const bool saved_interactive = interactive;
+    if (clean_obs_mirror)
+        interactive = false;
     cairo_set_operator(cr, CAIRO_OPERATOR_SOURCE);
     cairo_set_source_rgba(cr, 0, 0, 0, 0);
     cairo_paint(cr);
@@ -349,6 +352,8 @@ static void paint_overlay_frame(cairo_t* cr)
         if (interactive)
             render_controls(cr, pad, scale);
     }
+    if (clean_obs_mirror)
+        interactive = saved_interactive;
 }
 
 static void publish_visible_frame(const void* pixels, int width, int height, int stride)
@@ -377,11 +382,18 @@ void render()
             return;
         }
         cairo_t* cr = cairo_create(cs);
-        cairo_scale(cr, surface_scale, surface_scale);
-        paint_overlay_frame(cr);
-        cairo_destroy(cr);
-        cairo_surface_flush(cs);
+        auto draw_frame = [&](bool clean_mirror) {
+            cairo_save(cr);
+            cairo_scale(cr, surface_scale, surface_scale);
+            paint_overlay_frame(cr, clean_mirror);
+            cairo_restore(cr);
+            cairo_surface_flush(cs);
+        };
+        draw_frame(true);
         publish_visible_frame(pixels.data(), buf_w, buf_h, buf_w * 4);
+        if (interactive)
+            draw_frame(false);
+        cairo_destroy(cr);
         cairo_surface_destroy(cs);
         win32_present(pixels.data(), buf_w, buf_h, buf_w * 4, hidden);
         return;
@@ -400,11 +412,18 @@ void render()
             return;
         }
         cairo_t* cr = cairo_create(cs);
-        cairo_scale(cr, surface_scale, surface_scale);
-        paint_overlay_frame(cr);
-        cairo_destroy(cr);
-        cairo_surface_flush(cs);
+        auto draw_frame = [&](bool clean_mirror) {
+            cairo_save(cr);
+            cairo_scale(cr, surface_scale, surface_scale);
+            paint_overlay_frame(cr, clean_mirror);
+            cairo_restore(cr);
+            cairo_surface_flush(cs);
+        };
+        draw_frame(true);
         publish_visible_frame(pixels.data(), buf_w, buf_h, buf_w * 4);
+        if (interactive)
+            draw_frame(false);
+        cairo_destroy(cr);
         cairo_surface_destroy(cs);
         x11_present(pixels.data(), buf_w, buf_h, buf_w * 4, hidden);
         return;
@@ -424,10 +443,17 @@ void render()
         static_cast<unsigned char*>(buffer->data), CAIRO_FORMAT_ARGB32,
         buf_w, buf_h, buf_w * 4);
     cairo_t* cr = cairo_create(cs);
-    cairo_scale(cr, surface_scale, surface_scale);
+    auto draw_frame = [&](bool clean_mirror) {
+        cairo_save(cr);
+        cairo_scale(cr, surface_scale, surface_scale);
+        paint_overlay_frame(cr, clean_mirror);
+        cairo_restore(cr);
+    };
 
-    paint_overlay_frame(cr);
+    draw_frame(true);
     publish_visible_frame(buffer->data, buf_w, buf_h, buf_w * 4);
+    if (interactive)
+        draw_frame(false);
 
     if (hidden) {
         if (!hidden_committed) {

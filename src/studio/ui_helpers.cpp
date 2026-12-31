@@ -98,12 +98,108 @@ AdwActionRow* make_color_row(const char* title, const char* subtitle,
     return row;
 }
 
+GtkWidget* make_content_button(const char* label, const char* icon_name,
+                               const char* css_class)
+{
+    GtkWidget* btn = gtk_button_new();
+    GtkWidget* box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+    gtk_widget_set_halign(box, GTK_ALIGN_CENTER);
+    GtkWidget* lbl = nullptr;
+    if (icon_name && *icon_name) {
+        GtkWidget* img = gtk_image_new_from_icon_name(icon_name);
+        gtk_widget_set_valign(img, GTK_ALIGN_CENTER);
+        gtk_box_append(GTK_BOX(box), img);
+    }
+    if (label && *label) {
+        lbl = gtk_label_new(label);
+        gtk_box_append(GTK_BOX(box), lbl);
+    }
+    gtk_button_set_child(GTK_BUTTON(btn), box);
+    if (lbl)
+        g_object_set_data(G_OBJECT(btn), "content-label", lbl);
+    if (css_class && *css_class)
+        gtk_widget_add_css_class(btn, css_class);
+    gtk_widget_set_valign(btn, GTK_ALIGN_CENTER);
+    return btn;
+}
+
+void set_content_button_label(GtkWidget* button, const char* label)
+{
+    if (!button || !label)
+        return;
+    GtkWidget* lbl = static_cast<GtkWidget*>(g_object_get_data(G_OBJECT(button), "content-label"));
+    if (lbl)
+        gtk_label_set_text(GTK_LABEL(lbl), label);
+    else
+        gtk_button_set_label(GTK_BUTTON(button), label);
+}
+
+static std::string label_lower(std::string s)
+{
+    std::transform(s.begin(), s.end(), s.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return s;
+}
+
+static const char* action_icon_for(const char* label, const char* cli_arg)
+{
+    std::string l = label_lower(label ? label : "");
+    std::string c = cli_arg ? cli_arg : "";
+    if (c.find("toggle-visibility") != std::string::npos || c.find("visibility") != std::string::npos)
+        return "view-conceal-symbolic";
+    if (c.find("edit-on") != std::string::npos || c.find("toggle-edit") != std::string::npos ||
+        c.find("edit-off") != std::string::npos)
+        return c.find("edit-off") != std::string::npos ? "object-select-symbolic"
+                                                       : "document-edit-symbolic";
+    if (c.find("alert-test") != std::string::npos || l.find("test") != std::string::npos)
+        return "media-playback-start-symbolic";
+    if (c.find("alert-clear") != std::string::npos || l == "clear" || l == "remove")
+        return "edit-delete-symbolic";
+    if (c.find("alert-skip") != std::string::npos || l == "skip")
+        return "media-skip-forward-symbolic";
+    if (c.find("broker-reload") != std::string::npos || l.find("reload") != std::string::npos)
+        return "view-refresh-symbolic";
+    if (c.find("reset") != std::string::npos || l.find("reset") != std::string::npos)
+        return "edit-undo-symbolic";
+    if (c.find("session-start") != std::string::npos || l == "start")
+        return "media-playback-start-symbolic";
+    if (c.find("session-end") != std::string::npos || l.find("end") != std::string::npos)
+        return "media-playback-stop-symbolic";
+    if (l == "open")
+        return "folder-open-symbolic";
+    if (l == "chats")
+        return "text-x-generic-symbolic";
+    if (l == "alerts")
+        return "preferences-system-notifications-symbolic";
+    if (l.find("export") != std::string::npos)
+        return "document-save-symbolic";
+    if (l.find("import") != std::string::npos)
+        return "document-open-symbolic";
+    if (l == "about")
+        return "help-about-symbolic";
+    if (l.find("add") != std::string::npos)
+        return "list-add-symbolic";
+    if (l.find("copy") != std::string::npos)
+        return "edit-copy-symbolic";
+    if (l.find("hide") != std::string::npos || l.find("show") != std::string::npos)
+        return "view-conceal-symbolic";
+    if (l.find("edit") != std::string::npos)
+        return "document-edit-symbolic";
+    return nullptr;
+}
+
 void add_action_button(AdwActionRow* row, const char* label, const char* cli_arg,
                               bool suggested, const char* ok_status)
 {
-    GtkWidget* btn = gtk_button_new_with_label(label);
-    if (suggested)
-        gtk_widget_add_css_class(btn, "suggested-action");
+    std::string l = label ? label : "";
+    std::string ll = l;
+    std::transform(ll.begin(), ll.end(), ll.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    bool destructive = ll == "clear" || ll == "reset all" || ll == "remove" ||
+                       ll == "end + archive";
+    const char* css = suggested ? "suggested-action"
+                      : destructive ? "destructive-action" : nullptr;
+    GtkWidget* btn = make_content_button(label, action_icon_for(label, cli_arg), css);
     gtk_widget_set_valign(btn, GTK_ALIGN_CENTER);
     g_object_set_data_full(G_OBJECT(btn), "cli-arg", g_strdup(cli_arg), g_free);
     g_object_set_data_full(G_OBJECT(btn), "ok-status", g_strdup(ok_status), g_free);
@@ -373,7 +469,8 @@ void attach_file_picker(AdwEntryRow* entry, const char* title, bool folder)
 {
     if (!entry)
         return;
-    GtkWidget* button = gtk_button_new_with_label(folder ? "Folder..." : "Browse...");
+    GtkWidget* button = make_content_button(folder ? "Folder..." : "Browse...",
+                                            "folder-open-symbolic");
     gtk_widget_set_valign(button, GTK_ALIGN_CENTER);
     g_object_set_data_full(G_OBJECT(button), "pick-title", g_strdup(title), g_free);
     g_object_set_data(G_OBJECT(button), "pick-folder", GINT_TO_POINTER(folder ? 1 : 0));

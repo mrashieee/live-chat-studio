@@ -102,6 +102,7 @@ if [[ -n "${OBS_PLUGIN_DLL:-}" && -f "${OBS_PLUGIN_DLL}" ]]; then
   mkdir -p "$out/obs-plugins/64bit" "$out/data/obs-plugins/live-chat-overlay/locale"
   cp "${OBS_PLUGIN_DLL}" "$out/obs-plugins/64bit/live-chat-overlay.dll"
   cp "$repo/src/obs/data/locale/en-US.ini" "$out/data/obs-plugins/live-chat-overlay/locale/"
+  cp "$repo/src/obs/data/icon.png" "$out/data/obs-plugins/live-chat-overlay/icon.png"
 fi
 
 # Documentation.

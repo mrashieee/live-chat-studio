@@ -1,5 +1,5 @@
 Name:           live-chat-overlay
-Version:        0.5.0
+Version:        0.6.0
 Release:        1%{?dist}
 Summary:        Wayland and X11 live chat, alerts, statistics and widget overlays
 
@@ -15,6 +15,7 @@ BuildRequires:  wayland-protocols-devel
 BuildRequires:  libX11-devel
 BuildRequires:  libXext-devel
 BuildRequires:  libXfixes-devel
+BuildRequires:  libXrender-devel
 BuildRequires:  libXrandr-devel
 BuildRequires:  libXcomposite-devel
 BuildRequires:  cairo-devel
@@ -73,9 +74,12 @@ plugin for camera-only scenes without screen capture.
 %if 0%{?fedora} || 0%{?suse_version}
 %{_libdir}/obs-plugins/live-chat-overlay-obs.so
 %{_datadir}/obs/obs-plugins/live-chat-overlay/en-US.ini
+%{_datadir}/obs/obs-plugins/live-chat-overlay/icon.png
 %endif
 
 %changelog
+* Thu Dec 31 2026 Muhammad Rashid K (Rashocean) <mrashieee@users.noreply.github.com> - 0.6.0-1
+- Embedded video widget replacing PiP, in-app updates, live views, widget counters, OBS icon and UI fixes.
 * Thu Dec 31 2026 Muhammad Rashid K (Rashocean) <mrashieee@users.noreply.github.com> - 0.5.0-1
 - Customizable widget corner radius and unified versioned application log file.
 - Picture-in-picture media controls, per-widget display/layer/privacy controls and first-run setup.

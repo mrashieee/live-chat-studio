@@ -103,6 +103,7 @@ Global style/scope keys:
 | `stats_background_opacity` | `0.36` | Stats panel opacity |
 | `stats_counter_scope` | `all` | `all`, `session`, or `both` |
 | `stats_yt_global_subs` | `false` | Show the YouTube channel's total subscriber count polled from YouTube instead of subs counted during the overlay session. Also applies to `subs` Goal widgets. |
+| `stats_show_views` / `stats_views_goal` | `true` / `0` | Legacy default visibility and target for the YouTube Live views counter; per-platform keys are `stats_yt_show_views` and `stats_yt_views_goal`. |
 | `superchat_currency` | empty | Currency symbol/code shown for Super Chat totals and goals (e.g. `$`, `₹`, `€`, `£`). Empty auto-detects from Super Chat badges. Studio writes this key on Apply. |
 
 Per-platform counters are controlled separately. The overlay renders a section
@@ -111,7 +112,7 @@ and its link (`youtube_url`, `twitch_url`, `kick_url`) is non-empty:
 
 | Platform code | Link | Metrics shown |
 | --- | --- | --- |
-| `yt` | `youtube_url` | Subscribers, Gifted Memberships, Super Chat, Likes, Chats |
+| `yt` | `youtube_url` | Subscribers, Gifted Memberships, Super Chat, Likes, Live views, Chats |
 | `tw` | `twitch_url` | Subs, Gifts, Raids, Chats |
 | `kk` | `kick_url` | Subs, Gifts, Raids, Chats |
 
@@ -183,33 +184,33 @@ widget.goal-1.goal=10
 
 Common fields: `type`, `title`, `show_title`, `title_pos`, `title_align`,
 `opacity`, `corner_radius`, `font_size`, `scale`, `text`, `image_path`,
-`counter_source`, `goal`, `countdown_seconds`, `pip_source`, `pip_opacity`,
-`pip_fit`, `pip_loop`, `output_name`, `layer`, `privacy`.
+`counter_source`, `counter_platform`, `stat_source`, `goal`, `countdown_seconds`,
+`video_source`, `video_opacity`, `video_fit`, `video_loop`, `output_name`, `layer`, `privacy`.
 
 `corner_radius` is the widget's rounded-corner radius in logical pixels
-(0–128; default `12`, or `0` for `pip` widgets). Set `0` for square corners so
+(0–128; default `12`, or `0` for `video` widgets and migrated `pip` configs). Set `0` for square corners so
 rounded edges never clip video frames.
 
-Picture-in-picture and per-widget fields:
+Embedded video and per-widget fields:
 
 | Key | Default | Description |
 | --- | --- | --- |
-| `pip_source` | empty | Source for `pip` widgets: `video:/path/or/url` (needs `ffmpeg`/`ffprobe`; silent, local files loop), `region:x,y,w,h`, `window:TITLE`, `hwnd:0x...` (Windows), `x11:0x...` (X11/XWayland), or `screen`/`output` |
-| `pip_opacity` | `0.85` | Video/capture content opacity (0.0–1.0); independent of panel `opacity` |
-| `pip_fit` | `cover` | `cover` (crop fill) or `contain` (letterbox) |
-| `pip_loop` | `true` | Loop local video files; set `false` to stop at the end (press Play to replay) |
+| `video_source` | empty | Local video path, `file://` URL or direct HTTP(S)/HLS/RTSP/RTMP URL; optional `video:` prefix. Needs `ffmpeg`/`ffprobe`; silent. Legacy `pip_source` is read as a fallback. |
+| `video_opacity` | `0.85` | Video content opacity (0.0–1.0); independent of panel `opacity` |
+| `video_fit` | `contain` | `contain` (letterbox, full frame) or `cover` (crop fill) |
+| `video_loop` | `true` | Loop local video files; set `false` to stop at the end (press Play to replay) |
 | `output_name` | empty | Per-widget display override (output/monitor name); empty uses global `output_name` from `config.conf`; changing it restarts the widget |
 | `layer` | `overlay` | `overlay`, `top`, `bottom` or `background`; Wayland layer-shell layer, approximated on Windows/X11 |
 | `privacy` | `false` | Hide this widget from the OBS source mirror; Windows also excludes it from screen capture via `WDA_EXCLUDEFROMCAPTURE` |
+| `stat_source` | `manual` | `counter` widget source: `manual` keeps the +/− button counter; or `subs`, `gifts`, `raids`, `superchat`, `superchat_count`, `likes`, `views`, `comments` mirrors a Statistics counter |
+| `counter_platform` | `all` | Platform for `goal` and statistical `counter` widgets: `all` (combined total), `yt`, `tw` or `kk` |
 
-`video:` playback runs `ffmpeg` as a child process and reads raw BGRA frames;
+Video playback runs `ffmpeg` as a child process and reads raw BGRA frames;
 play/pause stops and resumes reading (which backpressures ffmpeg), Reload
-restarts the process. Video audio is not routed into the overlay. `region:` coordinates are logical coordinates on the selected output on
-Wayland (captured with `wlr-screencopy`) and desktop coordinates on X11 and
-Windows. `window:TITLE` matches a case-insensitive title substring; Windows
-uses `PrintWindow` with screen fallback, X11 uses XComposite for redirected
-windows when built with `libXcomposite`, and Wayland tries XWayland windows
-only as a best-effort fallback. A minimised window cannot be captured.
+restarts the process. Video audio is not routed into the overlay. Local paths,
+`file://` URLs and direct HTTP(S)/HLS/RTSP/RTMP URLs are accepted with or
+without the `video:` prefix. The old PiP window/region capture source is no
+longer available.
 
 - `title_pos`: `above` (above the value, default), `below` (below the value),
   `before` (same-line prefix) or `after` (same-line suffix). Before/after titles
@@ -224,7 +225,7 @@ only as a best-effort fallback. A minimised window cannot be captured.
   (`true`/`false`).
 
 - `type`: `counter`, `stopwatch`, `text`, `image`, `countdown`, `clock`,
-  `goal`, `ticker`, `pip`.
+  `goal`, `ticker`, `video`. Old `type=pip` configs are migrated to `video`.
 - `counter_source` for `goal`: `subs`, `gifts`, `raids`, `superchat`,
   `likes`, `comments`. The widget renders `current / target` with a bar. `comments` is displayed as Chats in Studio.
 - `counter_source` for `ticker`: `comments` or `alerts`.

@@ -12,5 +12,6 @@ fi
 dest="${XDG_CONFIG_HOME:-$HOME/.config}/obs-studio/plugins/live-chat-overlay"
 install -Dm755 "$src" "$dest/bin/64bit/live-chat-overlay.so"
 install -Dm644 "$root/src/obs/data/locale/en-US.ini" "$dest/data/locale/en-US.ini"
+install -Dm644 "$root/src/obs/data/icon.png" "$dest/data/icon.png"
 echo "Installed OBS plugin: $dest/bin/64bit/live-chat-overlay.so"
 echo "Restart OBS, then add source: + > Live Chat Overlay"

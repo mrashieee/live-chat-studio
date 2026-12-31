@@ -25,12 +25,12 @@ Overlays are click-through by default. Use Edit all or Edit on Surfaces to
 move/resize them, adjust opacity or hide them. Hidden overlays keep feeding the
 OBS source plugin and reappear with Show all.
 
-Widgets also include a Picture-in-picture widget: capture a window (for example
-window:Discord) or region (region:x,y,w,h), or play a video with
-video:C:\path\to\video.mp4 (needs ffmpeg.exe and ffprobe.exe on PATH). Set media
-opacity and loop, use the edit-mode play/pause, -10s/+10s skip and timeline,
-reload or mark it private. Every widget can choose its layer and be hidden from
-the OBS source mirror; Windows also excludes private widgets from screen capture.
+Widgets also include an Embedded video widget: play a local video such as
+C:\path\to\video.mp4 or a direct video URL (needs ffmpeg.exe and ffprobe.exe on
+PATH). Set media opacity, contain/cover fit and loop, use the edit-mode
+play/pause, -10s/+10s skip and timeline, reload or mark it private. Every
+widget can choose its layer and be hidden from the OBS source mirror; Windows
+also excludes private widgets from screen capture.
 
 Windows controls
 ----------------

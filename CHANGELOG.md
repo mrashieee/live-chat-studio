@@ -4,7 +4,23 @@ All notable changes to Live Chat Overlay are documented in this file. The
 format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions
 use [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.6.0] - 2026-12-31
+
+### Removed
+
+- Removed the PiP window/region capture widget. Native Wayland windows cannot
+  be captured reliably on Niri; PiP is gone from Studio. Old `type=pip` widget
+  configs are migrated to `video`, with legacy `pip_*` keys read as fallbacks
+  and rewritten as `video_*` on the next Studio save.
+
+### Added
+
+- New **Embedded video** widget (`type=video`): plays local files or direct
+  video/HLS/RTSP/RTMP URLs, with an optional `video:` prefix (plain paths and
+  URLs work), media controls in edit mode (play/pause, -10s/+10s, seek
+  timeline), loop, contain/cover fit, independent video opacity, corner
+  radius, privacy, layer and display controls. Requires `ffmpeg`/`ffprobe`;
+  playback is video-only/silent.
 
 ### Changed
 
@@ -13,6 +29,19 @@ use [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- In-app **App updates** section in History & files and header menu **Check for
+  updates**: checks GitHub Releases on demand, detects the install port and
+  installs the matching asset for Windows portable ZIP, Debian/Ubuntu .deb,
+  Fedora/openSUSE RPM, Arch package, AppImage, Nix/NixOS, with manual guidance
+  for Flatpak/source installations. Adds `live-chat-studio --check-updates`.
+- Native OBS source plugin now registers its custom icon (app chat-bubble icon) for dark and light OBS themes using `obs_module_file("icon.png")`.
+- YouTube **Live views** counter in Statistics (live viewer count polled with
+  the existing YouTube watch-page refresh).
+- Every Statistics counter can now be used by a counter widget through
+  `stat_source` (`manual`, `subs`, `gifts`, `raids`, `superchat`,
+  `superchat_count`, `likes`, `views`, `comments`). Goal and statistical
+  counter widgets can target a platform (`counter_platform`: `all`, `yt`,
+  `tw`, `kk`) so each Statistics row can be mirrored individually.
 - Installed builds resolve their package root correctly, so Studio
   starts overlays and the Python broker from the installed prefix instead of
   only from a source checkout.
@@ -24,8 +53,25 @@ use [Semantic Versioning](https://semver.org/).
   opacity value, and optional keyboard shortcut bindings for Niri, Hyprland,
   Sway, GNOME, KDE Plasma and Windows.
 
+### Changed
+
+- Studio buttons now use semantic Adwaita styles and matching symbolic icons:
+  primary actions (Apply, Start, Install, Restart, Add) use `suggested-action`,
+  destructive actions (Clear, Reset all, Remove, End and archive) use
+  `destructive-action`, release links are flat, and the rest are neutral
+  secondary buttons with content-aware icons (refresh, edit, hide, folder,
+  save/import, copy, play/pause, reset and delete).
+
 ### Fixed
 
+- OBS source mirror frames no longer contain edit-mode controls (OP -/+,
+  close, widget buttons or extra edit padding); edit controls remain on the
+  desktop only while OBS receives the clean overlay content.
+- Edit mode can be set explicitly instead of only toggled: per overlay/widget
+  `edit-on`, `edit-off`, and global `edit-on-all`, `edit-off-all` (with
+  `enable-edit`/`disable-edit` aliases), plus explicit Enable/Disable edit
+  rows in Studio Surfaces. This avoids accidentally turning some surfaces off
+  while enabling a newly started widget.
 - Studio refreshes its style controls when overlay edit-mode OP -/+ buttons or
   CLI shortcuts change `config.conf`, so there is one shared opacity value and
   stale Studio values no longer overwrite overlay changes.

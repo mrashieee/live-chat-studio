@@ -217,7 +217,7 @@ static void default_geometry()
         geom.x = std::max(24, output_w - geom.w - 24);
         geom.y = std::max(24, output_h - geom.h - 60);
     } else if (widget_mode) {
-        if (widget_type == "pip") {
+        if (widget_type == "video") {
             geom.w = 420;
             geom.h = 260;
         } else {
@@ -232,7 +232,7 @@ static void default_geometry()
                 break;
             }
         }
-        if (widget_type == "pip") {
+        if (widget_type == "video") {
             geom.x = std::max(24, output_w - geom.w - 40);
             geom.y = std::max(24, output_h - geom.h - 60);
         } else {
@@ -468,12 +468,14 @@ void ensure_config_exists()
         "stats_show_raids=true\n"
         "stats_show_superchat=true\n"
         "stats_show_likes=true\n"
+        "stats_show_views=true\n"
         "stats_comments_goal=0\n"
         "stats_sub_goal=0\n"
         "stats_gift_goal=0\n"
         "stats_raid_goal=0\n"
         "stats_superchat_goal=0\n"
         "stats_likes_goal=0\n"
+        "stats_views_goal=0\n"
         "media_path=\n"
         "media_fit=contain\n"
         "media_opacity=1.0\n"
@@ -635,12 +637,14 @@ void load_overlay_config()
     stats_show_raids = get_bool("stats_show_raids", true);
     stats_show_superchat = get_bool("stats_show_superchat", true);
     stats_show_likes = get_bool("stats_show_likes", true);
+    stats_show_views = get_bool("stats_show_views", true);
     stats_comments_goal = std::max(0.0, get_dbl("stats_comments_goal", 0.0));
     stats_sub_goal = std::max(0.0, get_dbl("stats_sub_goal", 0.0));
     stats_gift_goal = std::max(0.0, get_dbl("stats_gift_goal", 0.0));
     stats_raid_goal = std::max(0.0, get_dbl("stats_raid_goal", 0.0));
     stats_superchat_goal = std::max(0.0, get_dbl("stats_superchat_goal", 0.0));
     stats_likes_goal = std::max(0.0, get_dbl("stats_likes_goal", 0.0));
+    stats_views_goal = std::max(0.0, get_dbl("stats_views_goal", 0.0));
 
     // Per-platform counter settings. Missing keys inherit the legacy aggregate
     // values above so existing configs keep working.
@@ -651,12 +655,14 @@ void load_overlay_config()
         pc.show_raids = get_bool("stats_" + p + "_show_raids", stats_show_raids);
         pc.show_superchat = get_bool("stats_" + p + "_show_superchat", stats_show_superchat);
         pc.show_likes = get_bool("stats_" + p + "_show_likes", stats_show_likes);
+        pc.show_views = get_bool("stats_" + p + "_show_views", stats_show_views);
         pc.show_comments = get_bool("stats_" + p + "_show_comments", stats_show_comments);
         pc.sub_goal = std::max(0.0, get_dbl("stats_" + p + "_sub_goal", stats_sub_goal));
         pc.gift_goal = std::max(0.0, get_dbl("stats_" + p + "_gift_goal", stats_gift_goal));
         pc.raid_goal = std::max(0.0, get_dbl("stats_" + p + "_raid_goal", stats_raid_goal));
         pc.superchat_goal = std::max(0.0, get_dbl("stats_" + p + "_superchat_goal", stats_superchat_goal));
         pc.likes_goal = std::max(0.0, get_dbl("stats_" + p + "_likes_goal", stats_likes_goal));
+        pc.views_goal = std::max(0.0, get_dbl("stats_" + p + "_views_goal", stats_views_goal));
         pc.comments_goal = std::max(0.0, get_dbl("stats_" + p + "_comments_goal", stats_comments_goal));
         platform_stats_cfg[idx] = pc;
     };
@@ -786,9 +792,9 @@ void adjust_background_opacity(double delta)
         request_render();
         return;
     }
-    if (widget_mode && widget_type == "pip") {
+    if (widget_mode && widget_type == "video") {
         widget_pip_opacity = std::clamp(widget_pip_opacity + delta, 0.0, 1.0);
-        set_widget_field("pip_opacity", fmt_num_plain(widget_pip_opacity));
+        set_widget_field("video_opacity", fmt_num_plain(widget_pip_opacity));
         std::fprintf(stderr, "[widget] media opacity: %.0f%%\n", widget_pip_opacity * 100.0);
         request_render();
         return;

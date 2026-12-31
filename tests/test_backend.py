@@ -17,7 +17,9 @@ from live_chat_backend.config import (  # noqa: E402
     service_enabled,
 )
 from live_chat_backend.youtube import (  # noqa: E402
+    parse_live_view_count_from_html,
     parse_subscriber_count,
+    parse_view_count,
     parse_youtube_action,
     youtube_video_id,
 )
@@ -42,6 +44,20 @@ def test_subscriber_parsing() -> None:
     assert parse_subscriber_count("1.2K subscribers") == 1_200
     assert parse_subscriber_count("15.8 million subscribers, 123 videos") == 15_800_000
     assert parse_subscriber_count("no numbers here") is None
+
+
+def test_view_count_parsing() -> None:
+    assert parse_view_count("1,234 watching now") == 1234
+    assert parse_view_count("1.2K watching now") == 1200
+    assert parse_view_count("2.5 million watching now") == 2_500_000
+    assert parse_view_count("no viewers here") is None
+    html = (
+        '({"videoViewCountRenderer":{"viewCount":{"simpleText":"1,234 watching now"},'
+        '"isLive":true}})'
+    )
+    assert parse_live_view_count_from_html(html) == 1234
+    assert parse_live_view_count_from_html('{"viewCount":"4321"}') == 4321
+    assert parse_live_view_count_from_html("no count") is None
 
 
 def test_video_ids() -> None:
@@ -134,6 +150,7 @@ def test_service_enabled() -> None:
 def main() -> int:
     tests = [
         test_subscriber_parsing,
+        test_view_count_parsing,
         test_video_ids,
         test_youtube_action_parsing,
         test_load_config,

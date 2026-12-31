@@ -32,6 +32,8 @@ struct WidgetDef {
     std::string text;
     std::string image_path;
     std::string counter_source = "subs";
+    std::string counter_platform = "all";
+    std::string stat_source = "manual";
     std::string font_family = "Sans";
     std::string text_align = "left";
     std::string text_color = "#f5f5fa";
@@ -44,7 +46,7 @@ struct WidgetDef {
     double countdown_seconds = 300.0;
     std::string pip_source;
     double pip_opacity = 0.85;
-    std::string pip_fit = "cover";
+    std::string pip_fit = "contain";
     bool pip_loop = true;
     std::string output_name;
     std::string layer = "overlay";
@@ -59,6 +61,7 @@ struct WidgetUi {
     AdwEntryRow* text_entry = nullptr;
     AdwEntryRow* image_entry = nullptr;
     GtkDropDown* source_dropdown = nullptr;
+    GtkDropDown* platform_dropdown = nullptr;
     AdwEntryRow* font_family_entry = nullptr;
     GtkDropDown* align_dropdown = nullptr;
     GtkDropDown* title_pos_dropdown = nullptr;
@@ -293,6 +296,9 @@ AdwActionRow* make_entry_row(const char* title, const char* subtitle,
                              const std::string& value, AdwEntryRow** out_entry);
 void add_action_button(AdwActionRow* row, const char* label, const char* cli_arg,
                        bool suggested, const char* ok_status);
+GtkWidget* make_content_button(const char* label, const char* icon_name,
+                               const char* css_class = nullptr);
+void set_content_button_label(GtkWidget* button, const char* label);
 std::string pretty_overlay_name(const std::string& wrapper);
 void add_process_switch(AdwActionRow* row, const char* wrapper, GtkSwitch** out_switch);
 void add_widgets_process_switch(AdwActionRow* row, GtkSwitch** out_switch);

@@ -225,7 +225,7 @@ static void pointer_button(void*, wl_pointer*, uint32_t, uint32_t, uint32_t butt
                 widget_toggle_stopwatch();
             else if (widget_type == "countdown")
                 widget_toggle_countdown();
-            else if (widget_type == "pip")
+            else if (widget_type == "video")
                 widget_toggle_pip_pause();
             return;
         }
@@ -237,7 +237,7 @@ static void pointer_button(void*, wl_pointer*, uint32_t, uint32_t, uint32_t butt
                 widget_reset_stopwatch();
             else if (widget_type == "countdown")
                 widget_reset_countdown();
-            else if (widget_type == "pip")
+            else if (widget_type == "video")
                 widget_toggle_privacy();
             return;
         }

@@ -1,12 +1,24 @@
 // Copyright (c) 2026 Muhammad Rashid K
 #include "studio.hpp"
 
-static const char* const kGoalSources[] = {"subs", "gifts", "raids", "superchat", "likes", "comments", nullptr};
-static const char* const kGoalSourceLabels[] = {"Subs", "Gifts", "Raids", "Super Chat", "Likes", "Chats", nullptr};
+static const char* const kGoalSources[] = {"subs", "gifts", "raids", "superchat",
+                                             "superchat_count", "likes", "views", "comments", nullptr};
+static const char* const kGoalSourceLabels[] = {"Subscribers / Subs", "Gifted Memberships / Gifts",
+                                                 "Raids", "Super Chat total", "Super Chat count",
+                                                 "Likes", "Live views", "Chats", nullptr};
+static const char* const kCounterSources[] = {"manual", "subs", "gifts", "raids", "superchat",
+                                               "superchat_count", "likes", "views", "comments", nullptr};
+static const char* const kCounterSourceLabels[] = {"Manual (+ / - buttons)", "Subscribers / Subs",
+                                                    "Gifted Memberships / Gifts", "Raids",
+                                                    "Super Chat total", "Super Chat count",
+                                                    "Likes", "Live views", "Chats", nullptr};
+static const char* const kCounterPlatforms[] = {"all", "yt", "tw", "kk", nullptr};
+static const char* const kCounterPlatformLabels[] = {"All platforms (combined)", "YouTube",
+                                                      "Twitch", "Kick", nullptr};
 static const char* const kTickerSources[] = {"comments", "alerts", nullptr};
 static const char* const kTickerSourceLabels[] = {"Chats", "Alerts", nullptr};
 static const char* const kWidgetTypes[] = {"counter", "stopwatch", "text", "image", "countdown",
-                                           "clock", "goal", "ticker", "pip", nullptr};
+                                           "clock", "goal", "ticker", "video", nullptr};
 
 static std::string widget_type_label(const std::string& type)
 {
@@ -18,7 +30,7 @@ static std::string widget_type_label(const std::string& type)
     if (type == "clock") return "Clock";
     if (type == "goal") return "Goal";
     if (type == "ticker") return "Ticker";
-    if (type == "pip") return "Picture-in-picture";
+    if (type == "video") return "Embedded video";
     return type;
 }
 
@@ -32,7 +44,7 @@ static const char* widget_type_icon(const std::string& type)
     if (type == "clock") return "preferences-system-time-symbolic";
     if (type == "goal") return "emblem-ok-symbolic";
     if (type == "ticker") return "view-list-symbolic";
-    if (type == "pip") return "video-display-symbolic";
+    if (type == "video") return "video-display-symbolic";
     return "applications-graphics-symbolic";
 }
 
@@ -46,7 +58,7 @@ static std::string default_title_for(const std::string& type)
     if (type == "clock") return "Clock";
     if (type == "goal") return "Goal";
     if (type == "ticker") return "Recent chat";
-    if (type == "pip") return "Picture-in-picture";
+    if (type == "video") return "Embedded video";
     return "";
 }
 
@@ -112,13 +124,19 @@ void update_widget_def(WidgetUi* ui)
         guint idx = gtk_drop_down_get_selected(ui->source_dropdown);
         if (ui->def.type == "ticker") {
             const char* const* items = kTickerSources;
-            std::string value = items[idx <= 1 ? idx : 0];
-            ui->def.counter_source = value;
+            ui->def.counter_source = items[idx <= 1 ? idx : 0];
+        } else if (ui->def.type == "counter") {
+            const char* const* items = kCounterSources;
+            ui->def.stat_source = items[idx <= 8 ? idx : 0];
         } else {
             const char* const* items = kGoalSources;
-            std::string value = items[idx <= 5 ? idx : 0];
-            ui->def.counter_source = value;
+            ui->def.counter_source = items[idx <= 7 ? idx : 0];
         }
+    }
+    if (ui->platform_dropdown) {
+        guint idx = gtk_drop_down_get_selected(ui->platform_dropdown);
+        const char* const* items = kCounterPlatforms;
+        ui->def.counter_platform = items[idx <= 3 ? idx : 0];
     }
     if (ui->goal_spin)
         ui->def.goal = gtk_spin_button_get_value(ui->goal_spin);
@@ -138,7 +156,7 @@ void update_widget_def(WidgetUi* ui)
         ui->def.pip_opacity = gtk_spin_button_get_value(ui->pip_opacity_spin) / 100.0;
     if (ui->pip_fit_dropdown) {
         guint idx = gtk_drop_down_get_selected(ui->pip_fit_dropdown);
-        ui->def.pip_fit = idx == 1 ? "contain" : "cover";
+        ui->def.pip_fit = idx == 1 ? "cover" : "contain";
     }
     if (ui->pip_loop_switch)
         ui->def.pip_loop = gtk_switch_get_active(ui->pip_loop_switch);
@@ -230,6 +248,11 @@ static void on_widget_field_changed(GtkWidget*, gpointer data)
     refresh_states();
 }
 
+static void on_widget_field_notify(GObject*, GParamSpec*, gpointer data)
+{
+    on_widget_field_changed(nullptr, data);
+}
+
 static void connect_widget_signals(WidgetUi* ui)
 {
     auto connect_entry = [&](GtkWidget* w) {
@@ -238,7 +261,7 @@ static void connect_widget_signals(WidgetUi* ui)
     };
     auto connect_switch = [&](GtkWidget* w) {
         if (w)
-            g_signal_connect(w, "notify::active", G_CALLBACK(on_widget_field_changed), ui);
+            g_signal_connect(w, "notify::active", G_CALLBACK(on_widget_field_notify), ui);
     };
     auto connect_spin = [&](GtkWidget* w) {
         if (w)
@@ -246,7 +269,7 @@ static void connect_widget_signals(WidgetUi* ui)
     };
     auto connect_dropdown = [&](GtkWidget* w) {
         if (w)
-            g_signal_connect(w, "notify::selected", G_CALLBACK(on_widget_field_changed), ui);
+            g_signal_connect(w, "notify::selected", G_CALLBACK(on_widget_field_notify), ui);
     };
     connect_entry(GTK_WIDGET(ui->title_entry));
     connect_entry(GTK_WIDGET(ui->text_entry));
@@ -255,7 +278,7 @@ static void connect_widget_signals(WidgetUi* ui)
     connect_switch(GTK_WIDGET(ui->show_switch));
     connect_switch(GTK_WIDGET(ui->text_shadow_switch));
     if (ui->text_color_button)
-        g_signal_connect(ui->text_color_button, "notify::rgba", G_CALLBACK(on_widget_field_changed), ui);
+        g_signal_connect(ui->text_color_button, "notify::rgba", G_CALLBACK(on_widget_field_notify), ui);
     connect_dropdown(GTK_WIDGET(ui->align_dropdown));
     connect_spin(GTK_WIDGET(ui->goal_spin));
     connect_spin(GTK_WIDGET(ui->countdown_spin));
@@ -316,11 +339,28 @@ void on_widget_button(GtkButton* button, gpointer data)
 static GtkWidget* add_widget_button(AdwActionRow* row, WidgetUi* ui, const char* label,
                                     const char* action, bool suggested)
 {
-    GtkWidget* btn = gtk_button_new_with_label(label);
-    if (suggested)
-        gtk_widget_add_css_class(btn, "suggested-action");
-    if (std::string(action) == "remove")
-        gtk_widget_add_css_class(btn, "destructive-action");
+    std::string act = action ? action : "";
+    const char* icon = "document-edit-symbolic";
+    if (act == "increment") icon = "list-add-symbolic";
+    else if (act == "decrement") icon = "list-remove-symbolic";
+    else if (act == "reset" || act == "reset-stopwatch" || act == "reset-countdown")
+        icon = "edit-undo-symbolic";
+    else if (act == "toggle-stopwatch" || act == "toggle-countdown" ||
+             act == "toggle-video-pause" || act == "toggle-pip-pause")
+        icon = "media-playback-start-symbolic";
+    else if (act == "toggle-video-loop" || act == "toggle-pip-loop")
+        icon = "media-playlist-repeat-symbolic";
+    else if (act == "reload-video" || act == "pip-reload")
+        icon = "view-refresh-symbolic";
+    else if (act == "toggle-privacy")
+        icon = "view-conceal-symbolic";
+    else if (act == "toggle-edit")
+        icon = "document-edit-symbolic";
+    else if (act == "remove")
+        icon = "edit-delete-symbolic";
+    const char* css = suggested ? "suggested-action"
+                      : act == "remove" ? "destructive-action" : nullptr;
+    GtkWidget* btn = make_content_button(label, icon, css);
     gtk_widget_set_valign(btn, GTK_ALIGN_CENTER);
     g_object_set_data_full(G_OBJECT(btn), "action", g_strdup(action), g_free);
     g_signal_connect(btn, "clicked", G_CALLBACK(on_widget_button), ui);
@@ -396,42 +436,65 @@ void create_widget_ui(const WidgetDef& def)
     } else if (def.type == "image") {
         add_widget_entry(ui, "Image or GIF path / URL", def.image_path, &ui->image_entry);
         attach_file_picker(ui->image_entry, "Choose image or GIF for widget", false);
-    } else if (def.type == "pip") {
+    } else if (def.type == "video") {
         AdwActionRow* hint_row = ADW_ACTION_ROW(adw_action_row_new());
-        adw_preferences_row_set_title(ADW_PREFERENCES_ROW(hint_row), "Capture source");
+        adw_preferences_row_set_title(ADW_PREFERENCES_ROW(hint_row), "Embedded video source");
         adw_action_row_set_subtitle(hint_row,
-            "video:/path/or/url (ffmpeg), region:x,y,w,h (selected output/screen), or window:Discord (X11/Windows, XWayland best effort)");
+            "Local path (for example /home/me/tutorial.mp4) or direct URL (https://..., HLS m3u8). A video: prefix is optional. Requires ffmpeg and ffprobe; playback is video-only/silent.");
         adw_action_row_set_subtitle_lines(hint_row, 3);
         add_widget_row(ui, hint_row);
-        add_widget_entry(ui, "Source", def.pip_source, &ui->pip_entry);
-        const char* fits[] = {"Cover (fill and crop)", "Contain (show full frame)", nullptr};
+        add_widget_entry(ui, "Video path or URL", def.pip_source, &ui->pip_entry);
+        const char* fits[] = {"Contain (show full frame)", "Cover (fill and crop)", nullptr};
         AdwActionRow* fit_row = make_dropdown_row_options(
-            "Media fit", "How the captured video fills the widget frame", fits,
+            "Video fit", "How the embedded video fills the widget frame", fits,
             &ui->pip_fit_dropdown);
-        gtk_drop_down_set_selected(ui->pip_fit_dropdown,
-                                   index_of(fits, def.pip_fit == "contain" ? "Contain (show full frame)"
-                                                                           : "Cover (fill and crop)", 0));
+        gtk_drop_down_set_selected(ui->pip_fit_dropdown, def.pip_fit == "cover" ? 1 : 0);
         add_widget_row(ui, fit_row);
         ui->pip_opacity_spin = add_widget_spin(
-            ui, "Media opacity (%)", "Transparency of the video/capture content",
+            ui, "Video opacity (%)", "Transparency of the embedded video content",
             0.0, 100.0, 5.0, 0, std::round(def.pip_opacity * 100.0));
         AdwActionRow* loop_row = make_switch_row(
             "Loop video", "Restart from the beginning when a local video ends",
             def.pip_loop, &ui->pip_loop_switch);
         add_widget_row(ui, loop_row);
-    } else if (def.type == "goal") {
+    } else if (def.type == "counter" || def.type == "goal") {
         AdwActionRow* source_row = ADW_ACTION_ROW(adw_action_row_new());
-        adw_preferences_row_set_title(ADW_PREFERENCES_ROW(source_row), "Goal counter source");
-        GtkWidget* dd = gtk_drop_down_new_from_strings(kGoalSourceLabels);
+        adw_preferences_row_set_title(ADW_PREFERENCES_ROW(source_row),
+            def.type == "counter" ? "Counter source" : "Goal counter source");
+        GtkWidget* dd = gtk_drop_down_new_from_strings(
+            def.type == "counter" ? kCounterSourceLabels : kGoalSourceLabels);
         gtk_drop_down_set_selected(GTK_DROP_DOWN(dd),
-                                   index_of(kGoalSources, def.counter_source, 0));
+            index_of(def.type == "counter" ? kCounterSources : kGoalSources,
+                     def.type == "counter" ? def.stat_source : def.counter_source, 0));
         gtk_widget_set_valign(dd, GTK_ALIGN_CENTER);
         adw_action_row_add_suffix(source_row, dd);
         ui->source_dropdown = GTK_DROP_DOWN(dd);
         add_widget_row(ui, source_row);
-        ui->goal_spin = add_widget_spin(ui, "Goal target",
-                                        "Counter value that fills the progress bar",
-                                        1.0, 10000000.0, 1.0, 0, def.goal);
+
+        AdwActionRow* platform_row = ADW_ACTION_ROW(adw_action_row_new());
+        adw_preferences_row_set_title(ADW_PREFERENCES_ROW(platform_row), "Counter platform");
+        adw_action_row_set_subtitle(platform_row,
+            "Use a platform row from Statistics, or All platforms for the combined total");
+        GtkWidget* pdd = gtk_drop_down_new_from_strings(kCounterPlatformLabels);
+        gtk_drop_down_set_selected(GTK_DROP_DOWN(pdd),
+                                   index_of(kCounterPlatforms, def.counter_platform, 0));
+        gtk_widget_set_valign(pdd, GTK_ALIGN_CENTER);
+        adw_action_row_add_suffix(platform_row, pdd);
+        ui->platform_dropdown = GTK_DROP_DOWN(pdd);
+        add_widget_row(ui, platform_row);
+
+        AdwActionRow* hint_row = ADW_ACTION_ROW(adw_action_row_new());
+        adw_preferences_row_set_title(ADW_PREFERENCES_ROW(hint_row), "Live statistics source");
+        adw_action_row_set_subtitle(hint_row,
+            "Subscribers, Gifts, Raids, Super Chat, Likes, Live views (YouTube) and Chats read the same counters as the Statistics overlay. Keep the Statistics overlay running to update them; manual counters do not need it.");
+        adw_action_row_set_subtitle_lines(hint_row, 3);
+        add_widget_row(ui, hint_row);
+
+        if (def.type == "goal") {
+            ui->goal_spin = add_widget_spin(ui, "Goal target",
+                                            "Counter value that fills the progress bar",
+                                            1.0, 10000000.0, 1.0, 0, def.goal);
+        }
     } else if (def.type == "ticker") {
         AdwActionRow* source_row = ADW_ACTION_ROW(adw_action_row_new());
         adw_preferences_row_set_title(ADW_PREFERENCES_ROW(source_row), "History source");
@@ -523,27 +586,31 @@ void create_widget_ui(const WidgetDef& def)
 
     AdwActionRow* controls_row = ADW_ACTION_ROW(adw_action_row_new());
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(controls_row), "Widget controls");
-    const char* controls_hint = def.type == "counter" ? "Edit value or placement"
+    const char* controls_hint = def.type == "counter"
+                                  ? (def.stat_source == "manual" ? "Edit value or placement"
+                                                                 : "Live statistics counter, placement or removal")
                               : (def.type == "stopwatch" || def.type == "countdown")
                                   ? "Run, reset or place"
-                              : def.type == "pip"
-                                  ? "Playback, loop, privacy, placement or removal"
+                              : def.type == "video"
+                                  ? "Video playback, loop, privacy, placement or removal"
                                   : "Place or remove";
     adw_action_row_set_subtitle(controls_row, controls_hint);
     if (def.type == "counter") {
-        add_widget_button(controls_row, ui, "+1", "increment", true);
-        add_widget_button(controls_row, ui, "-1", "decrement", false);
-        add_widget_button(controls_row, ui, "Reset", "reset", false);
+        if (def.stat_source == "manual") {
+            add_widget_button(controls_row, ui, "+1", "increment", true);
+            add_widget_button(controls_row, ui, "-1", "decrement", false);
+            add_widget_button(controls_row, ui, "Reset", "reset", false);
+        }
     } else if (def.type == "stopwatch") {
         add_widget_button(controls_row, ui, "Start / Pause", "toggle-stopwatch", true);
         add_widget_button(controls_row, ui, "Reset", "reset-stopwatch", false);
     } else if (def.type == "countdown") {
         add_widget_button(controls_row, ui, "Start / Pause", "toggle-countdown", true);
         add_widget_button(controls_row, ui, "Reset", "reset-countdown", false);
-    } else if (def.type == "pip") {
-        add_widget_button(controls_row, ui, "Play / Pause", "toggle-pip-pause", true);
-        add_widget_button(controls_row, ui, "Loop", "toggle-pip-loop", false);
-        add_widget_button(controls_row, ui, "Reload", "pip-reload", false);
+    } else if (def.type == "video") {
+        add_widget_button(controls_row, ui, "Play / Pause", "toggle-video-pause", true);
+        add_widget_button(controls_row, ui, "Loop", "toggle-video-loop", false);
+        add_widget_button(controls_row, ui, "Reload", "reload-video", false);
         add_widget_button(controls_row, ui, "Privacy", "toggle-privacy", false);
     }
     add_widget_button(controls_row, ui, "Edit", "toggle-edit", false);
@@ -594,10 +661,11 @@ void add_new_widget(const std::string& type)
         // Images are drawn without a panel unless the widget is in edit mode;
         // keep opacity modest so edit mode remains readable.
         def.opacity = 0.25;
-    } else if (type == "pip") {
+    } else if (type == "video") {
         def.opacity = 0.0;
         def.corner_radius = 0.0;
         def.pip_opacity = 0.85;
+        def.pip_fit = "contain";
         def.pip_loop = true;
         def.show_title = false;
         def.scale = 1.0;

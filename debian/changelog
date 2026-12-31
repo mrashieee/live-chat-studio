@@ -1,3 +1,11 @@
+live-chat-overlay (0.6.0) unstable; urgency=medium
+
+  * Release 0.6.0: Embedded video widget replacing PiP, in-app updates for all
+    ports, YouTube Live views and widget counter sources, explicit edit-mode
+    commands, OBS icon and clean OBS mirror, quick start guide and UI polish.
+
+ -- Muhammad Rashid K (Rashocean) <mrashieee@users.noreply.github.com>  Thu, 31 Dec 2026 23:30:00 +0530
+
 live-chat-overlay (0.5.0) unstable; urgency=medium
 
   * Customizable widget corner radius (0 = square corners) for full-frame video.

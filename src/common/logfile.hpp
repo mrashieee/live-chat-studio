@@ -12,7 +12,7 @@
 #include <string>
 
 #ifndef LIVE_CHAT_OVERLAY_VERSION
-#define LIVE_CHAT_OVERLAY_VERSION "0.5.0"
+#define LIVE_CHAT_OVERLAY_VERSION "0.6.0"
 #endif
 
 #ifdef _WIN32
