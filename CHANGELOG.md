@@ -4,6 +4,22 @@ All notable changes to Live Chat Overlay are documented in this file. The
 format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions
 use [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- The OBS source plugin no longer disturbs OBS when an overlay is not
+  running. A missing, stale, dead-owner or cleanly-offline mirror now shows
+  a dark **OFFLINE / NOT CONNECTED** placeholder in the source (at the last
+  known size, or 400x200 before the first frame) and switches back to the
+  live frame automatically when the overlay publishes again. The shared
+  mirror header gained an explicit live/offline state (`reserved[1]`) sent
+  by the overlay on setup, publish and clean teardown, and the plugin
+  validates frame dimensions/payload bounds and guards its callbacks so a
+  bad mirror can never abort OBS. This also fixes a heap-corruption abort
+  caused by the custom OBS source icon callback returning storage that OBS
+  frees with `bfree()`; it now returns the `obs_module_file` result directly.
+
 ## [0.6.0] - 2026-12-31
 
 ### Removed

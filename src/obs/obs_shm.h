@@ -28,6 +28,13 @@
 #define LIVE_CHAT_OBS_SHM_MAGIC 0x4c434f42u
 #define LIVE_CHAT_OBS_SHM_VERSION 1u
 #define LIVE_CHAT_OBS_MAX_DIM 4096u
+// Value stored in header.reserved[1]: the overlay process is the authority
+// for whether it is publishing. 0 is legacy/unknown (treat a valid frame as
+// live), 1 is live, 2 is a clean offline signal sent before teardown. A
+// missing file or a dead owner PID also means offline in the plugin.
+#define LIVE_CHAT_OBS_STATE_UNKNOWN 0u
+#define LIVE_CHAT_OBS_STATE_LIVE 1u
+#define LIVE_CHAT_OBS_STATE_OFFLINE 2u
 
 struct LiveChatObsShmHeader {
     uint32_t magic;

@@ -44,6 +44,7 @@ bool setup_obs_mirror()
     hdr->magic = LIVE_CHAT_OBS_SHM_MAGIC;
     hdr->version = LIVE_CHAT_OBS_SHM_VERSION;
     hdr->reserved[0] = static_cast<uint32_t>(GetCurrentProcessId());
+    hdr->reserved[1] = LIVE_CHAT_OBS_STATE_LIVE;
     __atomic_store_n(&hdr->seq, 0u, __ATOMIC_RELEASE);
     g_mirror_hdr = hdr;
     return true;
@@ -51,6 +52,8 @@ bool setup_obs_mirror()
 
 void teardown_obs_mirror()
 {
+    if (g_mirror_hdr)
+        __atomic_store_n(&g_mirror_hdr->reserved[1], LIVE_CHAT_OBS_STATE_OFFLINE, __ATOMIC_RELEASE);
     if (g_mirror_map) {
         UnmapViewOfFile(g_mirror_map);
         g_mirror_map = nullptr;
@@ -116,6 +119,7 @@ bool setup_obs_mirror()
     hdr->magic = LIVE_CHAT_OBS_SHM_MAGIC;
     hdr->version = LIVE_CHAT_OBS_SHM_VERSION;
     hdr->reserved[0] = static_cast<uint32_t>(::getpid());
+    hdr->reserved[1] = LIVE_CHAT_OBS_STATE_LIVE;
     __atomic_store_n(&hdr->seq, 0u, __ATOMIC_RELEASE);
 
     g_mirror_fd = fd;
@@ -126,6 +130,8 @@ bool setup_obs_mirror()
 
 void teardown_obs_mirror()
 {
+    if (g_mirror_hdr)
+        __atomic_store_n(&g_mirror_hdr->reserved[1], LIVE_CHAT_OBS_STATE_OFFLINE, __ATOMIC_RELEASE);
     if (g_mirror_map) {
         ::munmap(g_mirror_map, live_chat_obs_shm_size());
         g_mirror_map = nullptr;
@@ -160,6 +166,7 @@ void clear_obs_mirror(int width, int height)
     auto now = std::chrono::steady_clock::now().time_since_epoch();
     hdr->updated_ns = static_cast<uint64_t>(
         std::chrono::duration_cast<std::chrono::nanoseconds>(now).count());
+    __atomic_store_n(&hdr->reserved[1], LIVE_CHAT_OBS_STATE_LIVE, __ATOMIC_RELEASE);
     __atomic_store_n(&hdr->seq, seq + 2u, __ATOMIC_RELEASE);
 }
 
@@ -188,5 +195,6 @@ void publish_obs_mirror(const void* pixels, int width, int height, int stride)
     auto now = std::chrono::steady_clock::now().time_since_epoch();
     hdr->updated_ns = static_cast<uint64_t>(
         std::chrono::duration_cast<std::chrono::nanoseconds>(now).count());
+    __atomic_store_n(&hdr->reserved[1], LIVE_CHAT_OBS_STATE_LIVE, __ATOMIC_RELEASE);
     __atomic_store_n(&hdr->seq, seq + 2u, __ATOMIC_RELEASE);
 }

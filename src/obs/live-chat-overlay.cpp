@@ -45,9 +45,20 @@ struct LiveChatObsSource {
     uint32_t width = 400;
     uint32_t height = 200;
     std::vector<uint8_t> staging;
+    std::vector<uint8_t> offline_staging;
+    uint32_t offline_width = 0;
+    uint32_t offline_height = 0;
     bool frame_pending = false;
     bool needs_texture_reset = false;
-    bool logged_waiting = false;
+    bool texture_is_offline = false;
+    // True only after a valid live frame has been read recently. While false
+    // the source renders an OFFLINE placeholder instead of nothing (and must
+    // never disturb OBS).
+    bool connected = false;
+    bool logged_offline = false;
+    bool logged_connected = false;
+    std::chrono::steady_clock::time_point last_live_frame{};
+    std::chrono::steady_clock::time_point last_texture_fail{};
 
     gs_texture_t* texture = nullptr;
     uint32_t tex_width = 0;
@@ -57,11 +68,14 @@ struct LiveChatObsSource {
 
     ~LiveChatObsSource()
     {
-        if (texture) {
-            obs_enter_graphics();
-            gs_texture_destroy(texture);
-            obs_leave_graphics();
-            texture = nullptr;
+        try {
+            if (texture) {
+                obs_enter_graphics();
+                gs_texture_destroy(texture);
+                obs_leave_graphics();
+                texture = nullptr;
+            }
+        } catch (...) {
         }
         close_mapping_locked();
     }
@@ -109,6 +123,7 @@ struct LiveChatObsSource {
 #endif
         last_seq = 0;
         frame_pending = false;
+        connected = false;
         needs_texture_reset = true;
     }
 
@@ -135,7 +150,14 @@ struct LiveChatObsSource {
             widget_id = new_wid;
             close_mapping_locked();
             staging.clear();
-            logged_waiting = false;
+            offline_staging.clear();
+            offline_width = 0;
+            offline_height = 0;
+            texture_is_offline = false;
+            connected = false;
+            logged_offline = false;
+            logged_connected = false;
+            last_live_frame = {};
             last_stat = {};
         }
     }
@@ -155,16 +177,8 @@ struct LiveChatObsSource {
             close_mapping_locked();
         }
         HANDLE h = OpenFileMappingW(FILE_MAP_READ, FALSE, wpath.c_str());
-        if (!h) {
-            if (!logged_waiting) {
-                blog(LOG_INFO,
-                     "[live-chat-overlay] waiting for overlay mirror %ls "
-                     "(start the overlays in Live Chat Studio)",
-                     wpath.c_str());
-                logged_waiting = true;
-            }
+        if (!h)
             return;
-        }
         void* new_map = MapViewOfFile(h, FILE_MAP_READ, 0, 0, live_chat_obs_shm_size());
         if (!new_map) {
             CloseHandle(h);
@@ -179,20 +193,11 @@ struct LiveChatObsSource {
         mapping = h;
         map = new_map;
         last_seq = 0;
-        logged_waiting = false;
-        blog(LOG_INFO, "[live-chat-overlay] connected to %ls", wpath.c_str());
 #else
         struct stat st {};
         if (::stat(path.c_str(), &st) != 0) {
             if (map || fd >= 0)
                 close_mapping_locked();
-            if (!logged_waiting) {
-                blog(LOG_INFO,
-                     "[live-chat-overlay] waiting for overlay mirror %s "
-                     "(start the overlays in Live Chat Studio)",
-                     path.c_str());
-                logged_waiting = true;
-            }
             return;
         }
 
@@ -224,8 +229,6 @@ struct LiveChatObsSource {
         dev = fst.st_dev;
         ino = fst.st_ino;
         last_seq = 0;
-        logged_waiting = false;
-        blog(LOG_INFO, "[live-chat-overlay] connected to %s", path.c_str());
 #endif
     }
 
@@ -255,38 +258,244 @@ struct LiveChatObsSource {
 #endif
     }
 
-    void read_frame_locked()
+    // Transition helpers: log once per change so a missing overlay is a
+    // calm "offline" state (placeholder in OBS), never an error path.
+    void set_connected_locked(bool live)
     {
-        if (!map)
-            return;
+        if (live && !connected) {
+            connected = true;
+            logged_offline = false;
+            if (!logged_connected) {
+                logged_connected = true;
+#ifdef _WIN32
+                blog(LOG_INFO, "[live-chat-overlay] connected to %ls", wpath.c_str());
+#else
+                blog(LOG_INFO, "[live-chat-overlay] connected to %s", path.c_str());
+#endif
+            }
+        } else if (!live) {
+            connected = false;
+            logged_connected = false;
+            frame_pending = false;
+            if (!logged_offline) {
+                logged_offline = true;
+#ifdef _WIN32
+                blog(LOG_INFO,
+                     "[live-chat-overlay] overlay offline (%ls not publishing); "
+                     "showing OFFLINE placeholder",
+                     wpath.c_str());
+#else
+                blog(LOG_INFO,
+                     "[live-chat-overlay] overlay offline (%s not publishing); "
+                     "showing OFFLINE placeholder",
+                     path.c_str());
+#endif
+            }
+        }
+    }
+
+    bool read_frame_locked()
+    {
+        if (!map) {
+            set_connected_locked(false);
+            return false;
+        }
         if (!overlay_process_alive_locked()) {
-            // Unlink stale files only if we are sure the owner is gone.
             close_mapping_locked();
-            return;
+            set_connected_locked(false);
+            return false;
         }
         auto* hdr = static_cast<const LiveChatObsShmHeader*>(map);
+        if (hdr->magic != LIVE_CHAT_OBS_SHM_MAGIC || hdr->version != LIVE_CHAT_OBS_SHM_VERSION) {
+            set_connected_locked(false);
+            return false;
+        }
+        // Explicit clean-shutdown signal from the overlay process.
+        uint32_t state = __atomic_load_n(&hdr->reserved[1], __ATOMIC_RELAXED);
+        if (state == LIVE_CHAT_OBS_STATE_OFFLINE) {
+            close_mapping_locked();
+            set_connected_locked(false);
+            return false;
+        }
         uint32_t s1 = __atomic_load_n(&hdr->seq, __ATOMIC_ACQUIRE);
-        if (s1 == 0 || (s1 & 1u) || s1 == last_seq)
-            return;
+        if (s1 == 0 || (s1 & 1u)) {
+            // Mirror created but no complete frame yet: still offline.
+            set_connected_locked(false);
+            return false;
+        }
+        if (s1 == last_seq) {
+            // No new frame: go offline only if the last valid frame is stale.
+            if (last_live_frame.time_since_epoch().count() != 0 &&
+                std::chrono::steady_clock::now() - last_live_frame >
+                    std::chrono::milliseconds(5000))
+                set_connected_locked(false);
+            return connected;
+        }
         uint32_t w = __atomic_load_n(&hdr->width, __ATOMIC_RELAXED);
         uint32_t h = __atomic_load_n(&hdr->height, __ATOMIC_RELAXED);
         uint32_t stride = __atomic_load_n(&hdr->stride, __ATOMIC_RELAXED);
         if (w == 0 || h == 0 || w > LIVE_CHAT_OBS_MAX_DIM || h > LIVE_CHAT_OBS_MAX_DIM)
-            return;
+            return connected;
         if (stride != w * 4u)
-            return;
-        size_t bytes = static_cast<size_t>(w) * h * 4u;
-        if (staging.size() < bytes)
-            staging.resize(bytes);
+            return connected;
+        // Payload must fit inside the mapping we actually have.
+        uint64_t bytes64 = static_cast<uint64_t>(w) * h * 4u;
+        uint64_t capacity = static_cast<uint64_t>(live_chat_obs_shm_size()) -
+                            sizeof(LiveChatObsShmHeader);
+        if (bytes64 == 0 || bytes64 > capacity)
+            return connected;
+        size_t bytes = static_cast<size_t>(bytes64);
+        try {
+            if (staging.size() < bytes)
+                staging.resize(bytes);
+        } catch (...) {
+            return connected;
+        }
         const auto* src = reinterpret_cast<const uint8_t*>(hdr + 1);
         std::memcpy(staging.data(), src, bytes);
         uint32_t s2 = __atomic_load_n(&hdr->seq, __ATOMIC_ACQUIRE);
         if (s2 != s1)
-            return;
+            return connected; // torn read; a later tick will retry
         last_seq = s1;
         width = w;
         height = h;
         frame_pending = true;
+        last_live_frame = std::chrono::steady_clock::now();
+        set_connected_locked(true);
+        return true;
+    }
+
+    // Tiny 5x7 bitmap font (only the glyphs the placeholder needs) so the
+    // OFFLINE screen can be drawn into a CPU texture with no fontconfig or
+    // graphics-font dependency inside OBS.
+    static const uint32_t* glyph_for(char c)
+    {
+        static const uint32_t kA[7] = {0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11};
+        static const uint32_t kC[7] = {0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E};
+        static const uint32_t kD[7] = {0x1C, 0x12, 0x11, 0x11, 0x11, 0x12, 0x1C};
+        static const uint32_t kE[7] = {0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F};
+        static const uint32_t kF[7] = {0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10};
+        static const uint32_t kH[7] = {0x11, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11};
+        static const uint32_t kI[7] = {0x0E, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E};
+        static const uint32_t kL[7] = {0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1F};
+        static const uint32_t kN[7] = {0x11, 0x19, 0x15, 0x13, 0x11, 0x11, 0x11};
+        static const uint32_t kO[7] = {0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E};
+        static const uint32_t kR[7] = {0x1E, 0x11, 0x11, 0x1E, 0x14, 0x12, 0x11};
+        static const uint32_t kS[7] = {0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E};
+        static const uint32_t kT[7] = {0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04};
+        static const uint32_t kV[7] = {0x11, 0x11, 0x11, 0x11, 0x11, 0x0A, 0x04};
+        static const uint32_t kSpace[7] = {0, 0, 0, 0, 0, 0, 0};
+        switch (c) {
+        case 'A': return kA;
+        case 'C': return kC;
+        case 'D': return kD;
+        case 'E': return kE;
+        case 'F': return kF;
+        case 'H': return kH;
+        case 'I': return kI;
+        case 'L': return kL;
+        case 'N': return kN;
+        case 'O': return kO;
+        case 'R': return kR;
+        case 'S': return kS;
+        case 'T': return kT;
+        case 'V': return kV;
+        default: return kSpace;
+        }
+    }
+
+    static void put_pixel(std::vector<uint8_t>&px, uint32_t w, uint32_t h,
+                          int x, int y, uint8_t b, uint8_t g, uint8_t r, uint8_t a)
+    {
+        if (x < 0 || y < 0 || static_cast<uint32_t>(x) >= w ||
+            static_cast<uint32_t>(y) >= h)
+            return;
+        size_t i = (static_cast<size_t>(y) * w + static_cast<uint32_t>(x)) * 4u;
+        if (i + 3 >= px.size())
+            return;
+        px[i] = b;
+        px[i + 1] = g;
+        px[i + 2] = r;
+        px[i + 3] = a;
+    }
+
+    static void draw_text(std::vector<uint8_t>&px, uint32_t w, uint32_t h,
+                          const char* text, int cx, int y, int scale,
+                          uint8_t b, uint8_t g, uint8_t r, uint8_t a)
+    {
+        if (!text || scale < 1)
+            return;
+        int len = 0;
+        for (const char* p = text; *p; ++p)
+            ++len;
+        int tw = len * 6 * scale - scale;
+        int x0 = cx - tw / 2;
+        for (int i = 0; text[i]; ++i) {
+            const uint32_t* gl = glyph_for(text[i]);
+            for (int row = 0; row < 7; ++row) {
+                for (int col = 0; col < 5; ++col) {
+                    if (!(gl[row] & (1u << (4 - col))))
+                        continue;
+                    for (int dy = 0; dy < scale; ++dy)
+                        for (int dx = 0; dx < scale; ++dx)
+                            put_pixel(px, w, h, x0 + (i * 6 + col) * scale + dx,
+                                      y + row * scale + dy, b, g, r, a);
+                }
+            }
+        }
+    }
+
+    // Dark placeholder with OFFLINE / NOT CONNECTED text at the current
+    // source size (BGRA bytes, matching GS_BGRA live frames).
+    void build_offline_pixels_locked()
+    {
+        uint32_t w = width ? width : 400;
+        uint32_t h = height ? height : 200;
+        if (offline_width == w && offline_height == h && !offline_staging.empty())
+            return;
+        offline_staging.assign(static_cast<size_t>(w) * h * 4u, 0);
+        for (uint32_t y = 0; y < h; ++y) {
+            for (uint32_t x = 0; x < w; ++x)
+                put_pixel(offline_staging, w, h, static_cast<int>(x), static_cast<int>(y),
+                          32, 23, 18, 242); // B,G,R,A dark slate
+        }
+        // Accent border frame.
+        int bw = h > 60 ? 3 : 2;
+        for (uint32_t x = 0; x < w; ++x) {
+            for (int t = 0; t < bw; ++t) {
+                put_pixel(offline_staging, w, h, static_cast<int>(x), t, 255, 179, 114, 255);
+                put_pixel(offline_staging, w, h, static_cast<int>(x),
+                          static_cast<int>(h) - 1 - t, 60, 48, 38, 255);
+            }
+        }
+        for (uint32_t y = 0; y < h; ++y) {
+            for (int t = 0; t < bw; ++t) {
+                put_pixel(offline_staging, w, h, t, static_cast<int>(y), 60, 48, 38, 255);
+                put_pixel(offline_staging, w, h, static_cast<int>(w) - 1 - t,
+                          static_cast<int>(y), 60, 48, 38, 255);
+            }
+        }
+        int cx = static_cast<int>(w) / 2;
+        int title_scale = static_cast<int>(h) / 34;
+        if (title_scale < 2)
+            title_scale = 2;
+        int sub_scale = title_scale / 2;
+        if (sub_scale < 1)
+            sub_scale = 1;
+        int title_h = 7 * title_scale;
+        int sub_h = 7 * sub_scale;
+        int gap = sub_scale * 3;
+        int total = title_h + gap + sub_h + gap + sub_h;
+        int y = (static_cast<int>(h) - total) / 2;
+        if (y < bw + 2)
+            y = bw + 2;
+        draw_text(offline_staging, w, h, "OFFLINE", cx, y, title_scale, 245, 245, 245, 255);
+        y += title_h + gap;
+        draw_text(offline_staging, w, h, "LIVE CHAT OVERLAY", cx, y, sub_scale, 170, 170, 170, 255);
+        y += sub_h + gap;
+        draw_text(offline_staging, w, h, "NOT CONNECTED", cx, y, sub_scale, 255, 179, 114, 255);
+        offline_width = w;
+        offline_height = h;
     }
 };
 
@@ -297,88 +506,159 @@ static const char* source_get_name(void*)
 
 static void* source_create(obs_data_t* settings, obs_source_t* source)
 {
-    auto* data = new LiveChatObsSource();
-    data->source = source;
-    {
+    LiveChatObsSource* data = nullptr;
+    try {
+        data = new LiveChatObsSource();
+        data->source = source;
         std::lock_guard<std::mutex> lock(data->mutex);
         data->update_settings_locked(settings);
+    } catch (...) {
+        delete data;
+        return nullptr;
     }
     return data;
 }
 
 static void source_destroy(void* priv)
 {
-    delete static_cast<LiveChatObsSource*>(priv);
+    try {
+        delete static_cast<LiveChatObsSource*>(priv);
+    } catch (...) {
+    }
 }
 
 static uint32_t source_get_width(void* priv)
 {
     auto* data = static_cast<LiveChatObsSource*>(priv);
-    std::lock_guard<std::mutex> lock(data->mutex);
-    return data->width;
+    if (!data)
+        return 400;
+    try {
+        std::lock_guard<std::mutex> lock(data->mutex);
+        return data->width ? data->width : 400;
+    } catch (...) {
+        return 400;
+    }
 }
 
 static uint32_t source_get_height(void* priv)
 {
     auto* data = static_cast<LiveChatObsSource*>(priv);
-    std::lock_guard<std::mutex> lock(data->mutex);
-    return data->height;
+    if (!data)
+        return 200;
+    try {
+        std::lock_guard<std::mutex> lock(data->mutex);
+        return data->height ? data->height : 200;
+    } catch (...) {
+        return 200;
+    }
 }
 
 static void source_update(void* priv, obs_data_t* settings)
 {
     auto* data = static_cast<LiveChatObsSource*>(priv);
-    std::lock_guard<std::mutex> lock(data->mutex);
-    data->update_settings_locked(settings);
+    if (!data)
+        return;
+    try {
+        std::lock_guard<std::mutex> lock(data->mutex);
+        data->update_settings_locked(settings);
+    } catch (...) {
+    }
 }
 
 static void source_video_tick(void* priv, float)
 {
     auto* data = static_cast<LiveChatObsSource*>(priv);
-    std::lock_guard<std::mutex> lock(data->mutex);
-    data->open_if_needed_locked();
-    data->read_frame_locked();
+    if (!data)
+        return;
+    try {
+        std::lock_guard<std::mutex> lock(data->mutex);
+        data->open_if_needed_locked();
+        data->read_frame_locked();
+    } catch (...) {
+        // Never let an overlay/mirror problem abort OBS.
+    }
 }
 
 static void source_video_render(void* priv, gs_effect_t* effect)
 {
     auto* data = static_cast<LiveChatObsSource*>(priv);
-    std::lock_guard<std::mutex> lock(data->mutex);
+    if (!data)
+        return;
+    try {
+        std::lock_guard<std::mutex> lock(data->mutex);
 
-    if (data->needs_texture_reset) {
-        if (data->texture) {
-            gs_texture_destroy(data->texture);
-            data->texture = nullptr;
-        }
-        data->tex_width = 0;
-        data->tex_height = 0;
-        data->needs_texture_reset = false;
-    }
-
-    if (data->frame_pending && data->width > 0 && data->height > 0 && !data->staging.empty()) {
-        bool recreate = !data->texture || data->tex_width != data->width ||
-                        data->tex_height != data->height;
-        if (recreate) {
+        if (data->needs_texture_reset) {
             if (data->texture) {
                 gs_texture_destroy(data->texture);
                 data->texture = nullptr;
             }
-            data->texture = gs_texture_create(data->width, data->height, GS_BGRA, 1, nullptr, GS_DYNAMIC);
-            data->tex_width = data->width;
-            data->tex_height = data->height;
-            if (!data->texture)
-                blog(LOG_ERROR, "[live-chat-overlay] failed to create %ux%u texture",
-                     data->width, data->height);
+            data->tex_width = 0;
+            data->tex_height = 0;
+            data->texture_is_offline = false;
+            data->needs_texture_reset = false;
         }
-        if (data->texture) {
-            gs_texture_set_image(data->texture, data->staging.data(), data->width * 4u, false);
-        }
-        data->frame_pending = false;
-    }
 
-    if (data->texture && effect) {
-        gs_effect_set_texture(gs_effect_get_param_by_name(effect, "image"), data->texture);
-        gs_draw_sprite(data->texture, 0, data->tex_width, data->tex_height);
+        uint32_t w = data->width ? data->width : 400;
+        uint32_t h = data->height ? data->height : 200;
+        if (w > LIVE_CHAT_OBS_MAX_DIM || h > LIVE_CHAT_OBS_MAX_DIM)
+            return;
+
+        auto recreate_texture = [&]() -> bool {
+            if (data->texture) {
+                gs_texture_destroy(data->texture);
+                data->texture = nullptr;
+            }
+            data->tex_width = 0;
+            data->tex_height = 0;
+            data->texture = gs_texture_create(w, h, GS_BGRA, 1, nullptr, GS_DYNAMIC);
+            if (!data->texture) {
+                data->last_texture_fail = std::chrono::steady_clock::now();
+                return false;
+            }
+            data->tex_width = w;
+            data->tex_height = h;
+            return true;
+        };
+
+        bool texture_backoff = data->last_texture_fail.time_since_epoch().count() != 0 &&
+                               std::chrono::steady_clock::now() - data->last_texture_fail <
+                                   std::chrono::milliseconds(1000);
+
+        if (data->connected && data->frame_pending && !data->staging.empty() &&
+            data->staging.size() >= static_cast<size_t>(w) * h * 4u) {
+            bool recreate = !data->texture || data->texture_is_offline ||
+                            data->tex_width != w || data->tex_height != h;
+            if (recreate && !texture_backoff) {
+                if (recreate_texture()) {
+                    data->texture_is_offline = false;
+                    gs_texture_set_image(data->texture, data->staging.data(), w * 4u, false);
+                }
+            } else if (data->texture && !data->texture_is_offline) {
+                gs_texture_set_image(data->texture, data->staging.data(), w * 4u, false);
+            }
+            data->frame_pending = false;
+        } else if (!data->connected) {
+            // Offline placeholder: drawn once per size/transition, then just
+            // re-drawn by OBS each frame. Creating it can never fail OBS.
+            bool recreate = !data->texture || !data->texture_is_offline ||
+                            data->tex_width != w || data->tex_height != h;
+            if (recreate && !texture_backoff) {
+                if (recreate_texture()) {
+                    data->build_offline_pixels_locked();
+                    if (!data->offline_staging.empty())
+                        gs_texture_set_image(data->texture, data->offline_staging.data(),
+                                             w * 4u, false);
+                    data->texture_is_offline = true;
+                }
+            }
+        }
+
+        if (data->texture && effect && data->tex_width > 0 && data->tex_height > 0) {
+            gs_effect_set_texture(gs_effect_get_param_by_name(effect, "image"), data->texture);
+            gs_draw_sprite(data->texture, 0, data->tex_width, data->tex_height);
+        }
+    } catch (...) {
+        // A missing/broken overlay must show OFFLINE next frame, not abort OBS.
     }
 }
 
@@ -394,8 +674,9 @@ static obs_properties_t* source_get_properties(void*)
     obs_properties_add_text(props, "info",
         "Renders one Live Chat Overlay surface inside OBS without screen capture. "
         "Keep the overlay service running from Live Chat Studio; Hide/Show only "
-        "hides a surface from the desktop and OBS keeps receiving it. Add one "
-        "source per surface you want in the scene.",
+        "hides a surface from the desktop and OBS keeps receiving it. If the "
+        "overlay is not running this source shows an OFFLINE placeholder "
+        "instead of failing. Add one source per surface you want in the scene.",
         OBS_TEXT_INFO);
 
     obs_property_t* list = obs_properties_add_list(props, "mode", "Overlay",
@@ -417,15 +698,11 @@ static obs_properties_t* source_get_properties(void*)
 #ifdef HAVE_OBS_SOURCE_ICONS
 static const char* source_get_icon(void*)
 {
-    static std::string path;
-    if (path.empty()) {
-        char* file = obs_module_file("icon.png");
-        if (file) {
-            path = file;
-            bfree(file);
-        }
-    }
-    return path.empty() ? nullptr : path.c_str();
+    // OBS frees the returned path with bfree() (OBSBasic::GetCustomIcon),
+    // so hand over the bmalloc-owned obs_module_file result directly.
+    // Returning storage owned by a std::string/static here corrupts the
+    // heap (double free) and aborts OBS.
+    return obs_module_file("icon.png");
 }
 #endif
 

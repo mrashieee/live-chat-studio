@@ -158,7 +158,7 @@ from MSYS2/MinGW-w64.
   scenes without screen capture or a browser source.
 - Per-surface shared-memory frame mirror on Linux and Windows.
 - Hidden overlays keep feeding OBS while invisible on the desktop.
-- OBS keeps the clean overlay frame: edit-mode buttons, handles and labels are shown only on the desktop, never in the OBS source mirror.
+- OBS keeps the clean overlay frame: edit-mode buttons, handles and labels are shown only on the desktop, never in the OBS source mirror. If an overlay is not running, its OBS source shows a dark **OFFLINE / NOT CONNECTED** placeholder instead of blank/failing, and returns to the live frame automatically.
 - Private widgets clear their OBS mirror to transparent; on Windows they also
   use `WDA_EXCLUDEFROMCAPTURE`.
 
