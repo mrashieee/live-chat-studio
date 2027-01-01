@@ -388,6 +388,7 @@ struct LiveChatObsSource {
         static const uint32_t kS[7] = {0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E};
         static const uint32_t kT[7] = {0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04};
         static const uint32_t kV[7] = {0x11, 0x11, 0x11, 0x11, 0x11, 0x0A, 0x04};
+        static const uint32_t kY[7] = {0x11, 0x11, 0x0A, 0x04, 0x04, 0x04, 0x04};
         static const uint32_t kSpace[7] = {0, 0, 0, 0, 0, 0, 0};
         switch (c) {
         case 'A': return kA;
@@ -404,6 +405,7 @@ struct LiveChatObsSource {
         case 'S': return kS;
         case 'T': return kT;
         case 'V': return kV;
+        case 'Y': return kY;
         default: return kSpace;
         }
     }
@@ -464,12 +466,29 @@ struct LiveChatObsSource {
                           0, 0, 0, 120); // B,G,R,A translucent black
         }
         int cx = static_cast<int>(w) / 2;
-        int title_scale = static_cast<int>(h) / 34;
-        if (title_scale < 2)
-            title_scale = 2;
-        int sub_scale = title_scale / 2;
-        if (sub_scale < 1)
-            sub_scale = 1;
+        auto fit_scale = [&](const char* t, int cap) {
+            int len = 0;
+            for (const char* p = t; *p; ++p)
+                ++len;
+            int units = len * 6 - 1;
+            int margin = static_cast<int>(w) / 16;
+            if (margin < 8)
+                margin = 8;
+            int s = units > 0 ? (static_cast<int>(w) - 2 * margin) / units : cap;
+            if (s < 1)
+                s = 1;
+            if (s > cap)
+                s = cap;
+            return s;
+        };
+        int title_cap = static_cast<int>(h) / 30;
+        if (title_cap < 2)
+            title_cap = 2;
+        int title_scale = fit_scale("OFFLINE", title_cap);
+        int sub_cap = title_scale / 2;
+        if (sub_cap < 1)
+            sub_cap = 1;
+        int sub_scale = fit_scale("LIVE CHAT OVERLAY", sub_cap);
         int title_h = 7 * title_scale;
         int sub_h = 7 * sub_scale;
         int gap = sub_scale * 3;
