@@ -332,6 +332,7 @@ int main(int argc, char** argv)
     }
     apply_style_from_config();
     setup_obs_mirror();
+    write_overlay_state_file();
 
     if (!setup_socket())
         std::fprintf(stderr, "[overlay] warning: could not create IPC socket\n");

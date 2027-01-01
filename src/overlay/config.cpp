@@ -127,6 +127,38 @@ fs::path session_file() { return state_dir() / "session.conf"; }
 fs::path sessions_archive_file() { return state_dir() / "sessions.tsv"; }
 fs::path widget_state_file() { return state_dir() / ("widget-" + widget_id + ".conf"); }
 
+// Small live-state file Studio reads to mark toggle buttons active (white):
+// hidden/edit per surface, plus widget privacy/paused/loop and our pid so
+// Studio can ignore the file once this process is gone.
+void write_overlay_state_file()
+{
+    std::string slug = widget_mode ? ("widget-" + widget_id)
+                       : alerts_mode ? "alerts"
+                       : stats_mode ? "stats"
+                       : media_mode ? "media"
+                                    : "chat";
+    std::error_code ec;
+    fs::create_directories(state_dir(), ec);
+    fs::path tmp = state_dir() / ("overlay-" + slug + ".state.tmp");
+    {
+        std::ofstream out(tmp);
+        if (!out)
+            return;
+#ifdef _WIN32
+        unsigned long pid = GetCurrentProcessId();
+#else
+        long pid = static_cast<long>(::getpid());
+#endif
+        out << "pid=" << pid << "\n"
+            << "hidden=" << (hidden ? "true" : "false") << "\n"
+            << "edit=" << (edit_toggled ? "true" : "false") << "\n"
+            << "privacy=" << (widget_mode && widget_privacy ? "true" : "false") << "\n"
+            << "paused=" << (widget_mode && widget_pip_paused ? "true" : "false") << "\n"
+            << "loop=" << (widget_mode && widget_pip_loop ? "true" : "false") << "\n";
+    }
+    fs::rename(tmp, state_dir() / ("overlay-" + slug + ".state"), ec);
+}
+
 std::vector<std::string> list_widget_ids()
 {
     std::vector<std::string> ids;

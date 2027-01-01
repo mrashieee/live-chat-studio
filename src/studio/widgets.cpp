@@ -363,6 +363,21 @@ static GtkWidget* add_widget_button(AdwActionRow* row, WidgetUi* ui, const char*
     GtkWidget* btn = make_content_button(label, icon, css);
     gtk_widget_set_valign(btn, GTK_ALIGN_CENTER);
     g_object_set_data_full(G_OBJECT(btn), "action", g_strdup(action), g_free);
+    if (ui && !ui->def.id.empty()) {
+        std::string wkey = "widget-" + ui->def.id;
+        if (act == "toggle-privacy")
+            register_state_button(btn, wkey, "privacy");
+        else if (act == "toggle-edit")
+            register_state_button(btn, wkey, "edit");
+        else if (act == "toggle-video-loop" || act == "toggle-pip-loop")
+            register_state_button(btn, wkey, "loop");
+        else if (act == "toggle-video-pause" || act == "toggle-pip-pause")
+            register_state_button(btn, wkey, "paused");
+        else if (act == "toggle-stopwatch")
+            register_state_button(btn, wkey, "running");
+        else if (act == "toggle-countdown")
+            register_state_button(btn, wkey, "countdown_running");
+    }
     g_signal_connect(btn, "clicked", G_CALLBACK(on_widget_button), ui);
     adw_action_row_add_suffix(row, btn);
     return btn;

@@ -188,6 +188,130 @@ static const char* action_icon_for(const char* label, const char* cli_arg)
     return nullptr;
 }
 
+// Buttons whose appearance must reflect live overlay state (white while
+// active): registered with a surface key ("chat", "alerts", "stats",
+// "media", "widget-<id>" or "all"), a state-file field name, and whether
+// the field logic is inverted (edit-off buttons light up while edit is off).
+struct StateButton {
+    GtkWidget* btn = nullptr;
+    std::string key;
+    std::string field;
+    bool invert = false;
+};
+static std::vector<StateButton> g_state_buttons;
+
+void register_state_button(GtkWidget* button, const std::string& key,
+                           const std::string& field, bool invert)
+{
+    if (!button || key.empty() || field.empty())
+        return;
+    for (auto& e : g_state_buttons) {
+        if (e.btn == button && e.key == key && e.field == field && e.invert == invert)
+            return;
+    }
+    g_state_buttons.push_back({button, key, field, invert});
+}
+
+static bool state_pid_alive(long pid)
+{
+    if (pid <= 0)
+        return false;
+#ifdef _WIN32
+    HANDLE proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE,
+                              static_cast<DWORD>(pid));
+    if (!proc)
+        return GetLastError() == ERROR_ACCESS_DENIED;
+    DWORD code = 0;
+    bool alive = GetExitCodeProcess(proc, &code) && code == STILL_ACTIVE;
+    CloseHandle(proc);
+    return alive;
+#else
+    if (::kill(static_cast<pid_t>(pid), 0) == 0)
+        return true;
+    return errno == EPERM;
+#endif
+}
+
+static std::map<std::string, std::string> read_kv_file(const fs::path& path)
+{
+    std::map<std::string, std::string> kv;
+    std::ifstream in(path);
+    std::string line;
+    while (std::getline(in, line)) {
+        auto eq = line.find('=');
+        if (eq == std::string::npos)
+            continue;
+        kv[trim_copy(line.substr(0, eq))] = trim_copy(line.substr(eq + 1));
+    }
+    return kv;
+}
+
+static bool kv_true(const std::map<std::string, std::string>& kv, const std::string& field)
+{
+    auto it = kv.find(field);
+    return it != kv.end() && (it->second == "true" || it->second == "1");
+}
+
+void refresh_state_buttons()
+{
+    // Load every live overlay state file (overlay-<surface>.state with pid).
+    std::map<std::string, std::map<std::string, std::string>> states;
+    std::error_code ec;
+    for (const auto& ent : fs::directory_iterator(history_state_dir(), ec)) {
+        std::string name = ent.path().filename().string();
+        if (name.rfind("overlay-", 0) != 0 || ent.path().extension() != ".state")
+            continue;
+        std::string slug = name.substr(8, name.size() - 8 - 6);
+        auto kv = read_kv_file(ent.path());
+        long pid = 0;
+        auto pit = kv.find("pid");
+        if (pit != kv.end()) {
+            try { pid = std::stol(pit->second); } catch (...) { pid = 0; }
+        }
+        if (pid > 0 && state_pid_alive(pid))
+            states[slug] = std::move(kv);
+    }
+    auto apply = [](GtkWidget* btn, bool active) {
+        if (!btn || !GTK_IS_WIDGET(btn))
+            return;
+        bool on = gtk_widget_has_css_class(btn, "state-on");
+        if (active && !on)
+            gtk_widget_add_css_class(btn, "state-on");
+        else if (!active && on)
+            gtk_widget_remove_css_class(btn, "state-on");
+    };
+    for (const auto& e : g_state_buttons) {
+        bool active = false;
+        if (e.key == "all") {
+            bool any_running = false;
+            bool any_true = false;
+            for (const auto& [slug, kv] : states) {
+                (void)slug;
+                any_running = true;
+                if (kv_true(kv, e.field))
+                    any_true = true;
+            }
+            active = any_running && (e.invert ? !any_true : any_true);
+        } else {
+            auto it = states.find(e.key);
+            if (it != states.end())
+                active = kv_true(it->second, e.field) != e.invert;
+            else if (e.key.rfind("widget-", 0) == 0 &&
+                     (e.field == "running" || e.field == "countdown_running")) {
+                // Stopwatch/countdown running lives in widget-<id>.conf; the
+                // widget process must also be alive (checked via its state
+                // file pid, which every widget process writes).
+                auto wit = states.find(e.key);
+                if (wit != states.end()) {
+                    auto kv = read_kv_file(history_state_dir() / (e.key + ".conf"));
+                    active = kv_true(kv, e.field) != e.invert;
+                }
+            }
+        }
+        apply(e.btn, active);
+    }
+}
+
 void add_action_button(AdwActionRow* row, const char* label, const char* cli_arg,
                               bool suggested, const char* ok_status)
 {
@@ -203,6 +327,22 @@ void add_action_button(AdwActionRow* row, const char* label, const char* cli_arg
     gtk_widget_set_valign(btn, GTK_ALIGN_CENTER);
     g_object_set_data_full(G_OBJECT(btn), "cli-arg", g_strdup(cli_arg), g_free);
     g_object_set_data_full(G_OBJECT(btn), "ok-status", g_strdup(ok_status), g_free);
+    {
+        std::string cli_s = cli_arg ? cli_arg : "";
+        std::string key = cli_s.find("--alerts") != std::string::npos ? "alerts"
+                        : cli_s.find("--stats") != std::string::npos ? "stats"
+                        : cli_s.find("--media") != std::string::npos ? "media"
+                                                                     : "chat";
+        if (cli_s.find("-all") != std::string::npos)
+            key = "all";
+        if (cli_s.find("toggle-visibility") != std::string::npos)
+            register_state_button(btn, key, "hidden");
+        else if (cli_s.find("edit-off") != std::string::npos)
+            register_state_button(btn, key, "edit", true);
+        else if (cli_s.find("edit-on") != std::string::npos ||
+                 cli_s.find("toggle-edit") != std::string::npos)
+            register_state_button(btn, key, "edit");
+    }
     g_signal_connect(btn, "clicked", G_CALLBACK(+[](GtkButton* button, gpointer) {
         const char* cli = static_cast<const char*>(g_object_get_data(G_OBJECT(button), "cli-arg"));
         std::vector<std::string> args = {tool_path("live-chat-overlay")};

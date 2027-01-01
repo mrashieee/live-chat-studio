@@ -1125,4 +1125,5 @@ void refresh_states()
         std::string sub = "Current: " + val;
         adw_expander_row_set_subtitle(ui->expander, sub.c_str());
     }
+    refresh_state_buttons();
 }

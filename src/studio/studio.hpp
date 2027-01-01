@@ -299,6 +299,9 @@ void add_action_button(AdwActionRow* row, const char* label, const char* cli_arg
 GtkWidget* make_content_button(const char* label, const char* icon_name,
                                const char* css_class = nullptr);
 void set_content_button_label(GtkWidget* button, const char* label);
+void register_state_button(GtkWidget* button, const std::string& key,
+                           const std::string& field, bool invert = false);
+void refresh_state_buttons();
 std::string pretty_overlay_name(const std::string& wrapper);
 void add_process_switch(AdwActionRow* row, const char* wrapper, GtkSwitch** out_switch);
 void add_widgets_process_switch(AdwActionRow* row, GtkSwitch** out_switch);

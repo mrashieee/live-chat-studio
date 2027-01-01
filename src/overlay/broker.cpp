@@ -712,6 +712,7 @@ void handle_socket_event()
             handle_alert_command(c);
         } else if (c.rfind("widget-", 0) == 0) {
             handle_widget_command(c);
+            write_overlay_state_file();
         } else if (c.rfind("session-", 0) == 0 || c.rfind("reset-counters", 0) == 0) {
             handle_stats_command(c);
         } else if (c.rfind("toggle-visibility", 0) == 0) {
@@ -722,6 +723,7 @@ void handle_socket_event()
                 update_interactive();
             }
             std::fprintf(stderr, "[%s] visibility: %s\n", mode_tag(), hidden ? "hidden" : "shown");
+            write_overlay_state_file();
             request_render();
         } else if (c.rfind("hide", 0) == 0) {
             hidden = true;
@@ -730,20 +732,25 @@ void handle_socket_event()
                 edit_toggled = false;
                 update_interactive();
             }
+            write_overlay_state_file();
             request_render();
         } else if (c.rfind("show", 0) == 0) {
             hidden = false;
             hidden_committed = false;
+            write_overlay_state_file();
             request_render();
         } else if (c.rfind("edit-on", 0) == 0) {
             edit_toggled = true;
             update_interactive();
+            write_overlay_state_file();
         } else if (c.rfind("edit-off", 0) == 0) {
             edit_toggled = false;
             update_interactive();
+            write_overlay_state_file();
         } else if (c.rfind("toggle-edit", 0) == 0) {
             edit_toggled = !edit_toggled;
             update_interactive();
+            write_overlay_state_file();
         }
     }
 }

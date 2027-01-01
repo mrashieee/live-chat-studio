@@ -401,6 +401,7 @@ fs::path counters_file();
 fs::path session_file();
 fs::path sessions_archive_file();
 fs::path widget_state_file();
+void write_overlay_state_file();
 std::vector<std::string> list_widget_ids();
 bool load_geometry();
 void save_geometry();
