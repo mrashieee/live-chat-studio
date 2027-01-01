@@ -318,17 +318,21 @@ struct LiveChatObsSource {
             return false;
         }
         uint32_t s1 = __atomic_load_n(&hdr->seq, __ATOMIC_ACQUIRE);
-        if (s1 == 0 || (s1 & 1u)) {
+        if (s1 == 0) {
             // Mirror created but no complete frame yet: still offline.
             set_connected_locked(false);
             return false;
         }
+        if (s1 & 1u) {
+            // Writer is mid-frame; keep the current state and retry next tick
+            // instead of flapping to OFFLINE.
+            return connected;
+        }
         if (s1 == last_seq) {
-            // No new frame: go offline only if the last valid frame is stale.
-            if (last_live_frame.time_since_epoch().count() != 0 &&
-                std::chrono::steady_clock::now() - last_live_frame >
-                    std::chrono::milliseconds(5000))
-                set_connected_locked(false);
+            // No new frame since last read, but the owner process is alive
+            // (checked above) and has not signalled OFFLINE: stay connected.
+            // Static widgets publish only on change, so frame advancement
+            // must never be used as the liveness signal.
             return connected;
         }
         uint32_t w = __atomic_load_n(&hdr->width, __ATOMIC_RELAXED);
@@ -457,7 +461,7 @@ struct LiveChatObsSource {
         for (uint32_t y = 0; y < h; ++y) {
             for (uint32_t x = 0; x < w; ++x)
                 put_pixel(offline_staging, w, h, static_cast<int>(x), static_cast<int>(y),
-                          0, 0, 0, 255); // B,G,R,A plain black
+                          0, 0, 0, 120); // B,G,R,A translucent black
         }
         int cx = static_cast<int>(w) / 2;
         int title_scale = static_cast<int>(h) / 34;
