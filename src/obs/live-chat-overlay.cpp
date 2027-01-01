@@ -457,23 +457,7 @@ struct LiveChatObsSource {
         for (uint32_t y = 0; y < h; ++y) {
             for (uint32_t x = 0; x < w; ++x)
                 put_pixel(offline_staging, w, h, static_cast<int>(x), static_cast<int>(y),
-                          32, 23, 18, 242); // B,G,R,A dark slate
-        }
-        // Accent border frame.
-        int bw = h > 60 ? 3 : 2;
-        for (uint32_t x = 0; x < w; ++x) {
-            for (int t = 0; t < bw; ++t) {
-                put_pixel(offline_staging, w, h, static_cast<int>(x), t, 255, 179, 114, 255);
-                put_pixel(offline_staging, w, h, static_cast<int>(x),
-                          static_cast<int>(h) - 1 - t, 60, 48, 38, 255);
-            }
-        }
-        for (uint32_t y = 0; y < h; ++y) {
-            for (int t = 0; t < bw; ++t) {
-                put_pixel(offline_staging, w, h, t, static_cast<int>(y), 60, 48, 38, 255);
-                put_pixel(offline_staging, w, h, static_cast<int>(w) - 1 - t,
-                          static_cast<int>(y), 60, 48, 38, 255);
-            }
+                          0, 0, 0, 255); // B,G,R,A plain black
         }
         int cx = static_cast<int>(w) / 2;
         int title_scale = static_cast<int>(h) / 34;
@@ -487,13 +471,13 @@ struct LiveChatObsSource {
         int gap = sub_scale * 3;
         int total = title_h + gap + sub_h + gap + sub_h;
         int y = (static_cast<int>(h) - total) / 2;
-        if (y < bw + 2)
-            y = bw + 2;
+        if (y < 2)
+            y = 2;
         draw_text(offline_staging, w, h, "OFFLINE", cx, y, title_scale, 245, 245, 245, 255);
         y += title_h + gap;
         draw_text(offline_staging, w, h, "LIVE CHAT OVERLAY", cx, y, sub_scale, 170, 170, 170, 255);
         y += sub_h + gap;
-        draw_text(offline_staging, w, h, "NOT CONNECTED", cx, y, sub_scale, 255, 179, 114, 255);
+        draw_text(offline_staging, w, h, "NOT CONNECTED", cx, y, sub_scale, 160, 160, 160, 255);
         offline_width = w;
         offline_height = h;
     }
